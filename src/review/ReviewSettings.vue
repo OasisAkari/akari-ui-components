@@ -1,7 +1,13 @@
+<script lang="ts">
+export interface ReviewSettingsProps {}
+</script>
+
 <script setup lang="ts">
 import { useComponentI18n } from '../core'
 import { REVIEW_LOCALES } from './i18n'
 import { useReview } from './useReview'
+
+defineProps<ReviewSettingsProps>()
 
 const review = useReview()
 const { t } = useComponentI18n('review', REVIEW_LOCALES)
@@ -93,7 +99,7 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   border-block-start: 1px solid var(--_outline-variant);
 }
 
-:is([scheme='dark'], [data-theme='dark']) .akari-review-settings {
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-review-settings {
   --_on-surface: var(--md-sys-color-on-surface, #e6e0e9);
   --_on-surface-variant: var(--md-sys-color-on-surface-variant, #cac4d0);
   --_outline: var(--md-sys-color-outline, #938f99);

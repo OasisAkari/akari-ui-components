@@ -270,13 +270,26 @@ describe('ImagePreview', () => {
     expect(source).not.toContain('vitepress')
     expect(source).not.toContain('virtual:akari-')
     expect(source).not.toContain('.akari-prose')
+    expect(source).not.toContain('.akari-frame')
+    expect(source).not.toContain('.vp-doc')
+    expect(source).not.toContain(':global(:is(')
     expect(source).not.toContain('html.dark')
     expect(source).not.toContain('useAkariConfig')
+    expect(source).toContain('acquireScrollLock')
+    expect(source).toContain('var(--akari-ui-z-modal, 3000)')
     expect(source).toContain('measurePicture')
     expect(source).toContain('settleThumb')
     expect(source).toContain('onImageError')
     expect(source).toContain('@media (forced-colors: active)')
     expect(source).toContain("emit('update:open'")
     expect(source).not.toMatch(/style="opacity:\s*0"[\s\S]{0,120}:style="overlayStyle"/)
+  })
+
+  it('falls back gracefully when an invalid type variant is provided', async () => {
+    const html = await renderImagePreview(
+      { src: '/img/a.png', alt: 'Demo' },
+      { variants: { ImagePreview: { type: 'invalid' as never } } },
+    )
+    expect(html).toContain('data-type="tinted"')
   })
 })

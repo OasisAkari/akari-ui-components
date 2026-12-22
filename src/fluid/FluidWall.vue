@@ -1,5 +1,148 @@
+<script lang="ts">
+import type { FluidBlendMode } from "./fluid";
+import type { VineBotanicalPart, VinePart } from "./vineMeta";
+
+export type FluidWallType = "interactive" | "ambient" | "static";
+
+export interface FluidWallProps {
+  /** Height of the wall, as any CSS length. */
+  height?: string;
+  /**
+   * The board seed. The flow, lace, texture and vine sequence all derive from
+   * it. Omit it to follow the page seed, so every load differs; a fixed value
+   * reproduces the whole board.
+   */
+  seed?: number | string;
+  /** Which end of the wall the virtual light sits at. */
+  light?: "start" | "center" | "end";
+  /**
+   * The shape of the wall. Each variant is a starting point: the props below
+   * override whatever it sets, so `silk` with another `scale` is still silk.
+   */
+  variant?: string;
+  /** Multiplies the speed of the flow; 1 is the variant's own drift. */
+  speed?: number | string;
+  /** How large a slice of the noise field is shown; larger means finer folds. */
+  scale?: number | string;
+  /** How hard the curl term drags the field; 0 is a plain, undirected flow. */
+  curl?: number | string;
+  /** 0 is the designed contrast, 1 washes the wall out into its surface. */
+  tone?: number | string;
+  /** How far the warped noise drags the field; lower is softer and quieter. */
+  warp?: number | string;
+  /** Cell of the grid laid over the flow, in px; 0 draws no grid. */
+  grid?: number | string;
+  /** Strength of the soft light that follows the pointer; 0 turns it off. */
+  glow?: number | string;
+  /**
+   * How far the folds curl into petal arms; 0 keeps the plain flow, 1 is the
+   * strongest the blossoms get before they read as a drawn flower.
+   */
+  petal?: number | string;
+  /** Overlay drawn above the flow. */
+  texture?: string;
+  /** Cell of that overlay, in px. */
+  textureSize?: number | string;
+  /** Density multiplier of generated texture units; lower values are sparser. */
+  textureDensity?: number | string;
+  /** Density multiplier of the vine layer; lower values grow fewer vines. */
+  vineDensity?: number | string;
+  /** Whether wall vines may grow across the safe zones; false keeps them clear. */
+  wallVinesInSafeZone?: boolean;
+  /** Alpha of the overlay, 0..1; the variant picks a starting value. */
+  textureOpacity?: number | string;
+  /** Whether the overlay is drawn as ink or as light; `auto` follows the scheme. */
+  textureTone?: "auto" | "ink" | "light";
+  /** Colour of the overlay and the vine, as any CSS colour; overrides `textureTone`. */
+  textureColor?: string;
+  /** Per-part vine colours; any part left out follows `textureColor`. */
+  vineColors?: Partial<Record<VinePart | VineBotanicalPart | "base", string>>;
+  /** How the vine layer composites with the flow, as CSS `mix-blend-mode`. */
+  vineBlend?: FluidBlendMode;
+  /** Blend mode for the pop-out shoots beyond their portal; defaults to `vineBlend`. */
+  vinePopoutBlend?: FluidBlendMode;
+  /** Per-part colours of the pop-out shoots beyond their portal. */
+  vinePopoutColors?: Partial<Record<VinePart | VineBotanicalPart | "base", string>>;
+  /** Strength of the ripple at each pop-out portal; 0 turns it off. */
+  ripple?: number | string;
+  /** Animation speed multiplier of that ripple; 1 keeps the default. */
+  rippleSpeed?: number | string;
+  /** Radius multiplier of that ripple. */
+  rippleSize?: number | string;
+  /** Rings across one ripple's radius; higher values pack more waves into the same reach. */
+  rippleRings?: number | string;
+  /** How far a passing ripple pushes the vines; 1 keeps the designed sway. */
+  rippleSway?: number | string;
+  /** Strength of the pointer glow on the vines; 0 turns it off. */
+  vineGlow?: number | string;
+  /** Opacity multiplier for the cast shadow of the pop-out shoots. */
+  shadow?: number | string;
+  /** Size multiplier for the cast shadow of the pop-out shoots. */
+  shadowSize?: number | string;
+  /** Colour of the cast shadow; derived from the vine fill when omitted. */
+  shadowColor?: string;
+  /** Direction of the cast shadow in degrees; 0 is +x, 90 is +y. */
+  shadowAngle?: number | string;
+  /** Blur radius of the cast shadow, in CSS pixels. */
+  shadowBlur?: number | string;
+  /** Opacity multiplier for the shadow cast by vines that stay on the wall. */
+  wallShadow?: number | string;
+  /** Size multiplier for the shadow cast by vines that stay on the wall. */
+  wallShadowSize?: number | string;
+  /** Colour of the shadow cast by vines that stay on the wall. */
+  wallShadowColor?: string;
+  /** Direction offset of the wall shadow, in degrees. */
+  wallShadowAngle?: number | string;
+  /** Blur radius of the wall shadow, in CSS pixels. */
+  wallShadowBlur?: number | string;
+  /** Colour of the additive wash beneath the vine fill. */
+  underlayColor?: string;
+  /** Opacity of the additive wash beneath the vine fill. */
+  underlayOpacity?: number | string;
+  /** Blend mode of the wash beneath the vine fill. */
+  underlayBlend?: string;
+  /** Multiplier for the number of drifting motes. */
+  mote?: number | string;
+  /** Colour of the drifting motes. */
+  moteColor?: string;
+  /** Blend mode of the drifting motes: auto, normal, additive, screen, multiply or subtractive. */
+  moteBlend?: string;
+  /** Interaction mode: full flow + pointer, ambient flow only, or static still frame. */
+  type?: FluidWallType;
+  /** Where the slotted content sits across the wall. */
+  placement?: "start" | "center" | "end";
+  /**
+   * Lets a few vine shoots grow out past the wall's edge. `auto`
+   * follows the switch in `<VineSeedControl>`, which every wall shares.
+   */
+  popout?: boolean | "auto";
+  /**
+   * Pop-out inward as well: a few shoots come up through the wall inside it and
+   * arch toward the viewer. `auto` goes along with `popout`.
+   */
+  inward?: boolean | "auto";
+  /**
+   * Safe zone rects the vines keep clear of.
+   */
+  safeZone?: boolean | string | readonly string[];
+  /**
+   * Outside safe zone rects that pop-out shoots keep clear of.
+   */
+  outsideSafeZone?: boolean | string | readonly string[];
+  /** Selector for Teleport target of pop-out vine layers. Falls back to uiContext.teleportTarget || "body". */
+  teleportTo?: string;
+  /** Optional localStorage key for persisting the board seed. */
+  seedStorageKey?: string;
+  /** Optional localStorage key for reading the pop-out switch. */
+  popoutStorageKey?: string;
+  /** Expose window.__akariFluidSeeds and log seeds to console.info. Defaults to false. */
+  debug?: boolean;
+}
+</script>
+
 <script setup lang="ts">
-import { hasUsableGpu, useUiContext, useUiVariant, whenHostReady } from "../core";
+import { useUiContext, useUiVariant, whenHostReady } from "../core";
+import { hasUsableGpu } from "../gpu";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from "vue";
 
 import {
@@ -21,7 +164,6 @@ import {
   ribbonLacePath,
   ribbonScallopAmplitude,
   ribbonScallopPath,
-  type FluidBlendMode,
   type FluidPalette,
   type FluidRgb,
   type FluidScheme,
@@ -35,17 +177,17 @@ import {
   normalizeVineSeed,
   readBoardSeed,
   readVinePopout,
+  VINE_DEFAULT_SEED,
   VINE_MAX_KEEP,
   VINE_MAX_RIPPLES,
   VINE_POP_ALL,
   VINE_POPOUT_EVENT,
+  VINE_POPOUT_STORAGE_KEY,
   VINE_RIPPLE_RINGS,
   VINE_RIPPLE_SPEED,
   vinePopBleed,
-  type VineBotanicalPart,
   type VineMoteBlend,
   type VinePalette,
-  type VinePart,
   type VineRect,
   type VineUnderlayBlend,
 } from "./vineMeta";
@@ -55,138 +197,7 @@ import type { Vine3dController } from "./vine3d";
 type OverlayKind = Exclude<FluidTexture, "none">;
 
 const props = withDefaults(
-  defineProps<{
-    /** Height of the wall, as any CSS length. */
-    height?: string;
-    /**
-     * The board seed. The flow, lace, texture and vine sequence all derive from
-     * it. Omit it to follow the page seed, so every load differs; a fixed value
-     * reproduces the whole board.
-     */
-    seed?: number | string;
-    /** Which end of the wall the virtual light sits at. */
-    light?: "start" | "center" | "end";
-    /**
-     * The shape of the wall. Each variant is a starting point: the props below
-     * override whatever it sets, so `silk` with another `scale` is still silk.
-     */
-    variant?: string;
-    /** Multiplies the speed of the flow; 1 is the variant's own drift. */
-    speed?: number | string;
-    /** How large a slice of the noise field is shown; larger means finer folds. */
-    scale?: number | string;
-    /** How hard the curl term drags the field; 0 is a plain, undirected flow. */
-    curl?: number | string;
-    /** 0 is the designed contrast, 1 washes the wall out into its surface. */
-    tone?: number | string;
-    /** How far the warped noise drags the field; lower is softer and quieter. */
-    warp?: number | string;
-    /** Cell of the grid laid over the flow, in px; 0 draws no grid. */
-    grid?: number | string;
-    /** Strength of the soft light that follows the pointer; 0 turns it off. */
-    glow?: number | string;
-    /**
-     * How far the folds curl into petal arms; 0 keeps the plain flow, 1 is the
-     * strongest the blossoms get before they read as a drawn flower.
-     */
-    petal?: number | string;
-    /** Overlay drawn above the flow. */
-    texture?: string;
-    /** Cell of that overlay, in px. */
-    textureSize?: number | string;
-    /** Density multiplier of generated texture units; lower values are sparser. */
-    textureDensity?: number | string;
-    /** Density multiplier of the vine layer; lower values grow fewer vines. */
-    vineDensity?: number | string;
-    /** Whether wall vines may grow across the safe zones; false keeps them clear. */
-    wallVinesInSafeZone?: boolean;
-    /** Alpha of the overlay, 0..1; the variant picks a starting value. */
-    textureOpacity?: number | string;
-    /** Whether the overlay is drawn as ink or as light; `auto` follows the scheme. */
-    textureTone?: "auto" | "ink" | "light";
-    /** Colour of the overlay and the vine, as any CSS colour; overrides `textureTone`. */
-    textureColor?: string;
-    /** Per-part vine colours; any part left out follows `textureColor`. */
-    vineColors?: Partial<Record<VinePart | VineBotanicalPart | "base", string>>;
-    /** How the vine layer composites with the flow, as CSS `mix-blend-mode`. */
-    vineBlend?: FluidBlendMode;
-    /** Blend mode for the 出屏 shoots beyond their portal; defaults to `vineBlend`. */
-    vinePopoutBlend?: FluidBlendMode;
-    /** Per-part colours of the 出屏 shoots beyond their portal. */
-    vinePopoutColors?: Partial<Record<VinePart | VineBotanicalPart | "base", string>>;
-    /** Strength of the ripple at each 出屏 portal; 0 turns it off. */
-    ripple?: number | string;
-    /** Animation speed multiplier of that ripple; 1 keeps the default. */
-    rippleSpeed?: number | string;
-    /** Radius multiplier of that ripple. */
-    rippleSize?: number | string;
-    /** Rings across one ripple's radius; higher values pack more waves into the same reach. */
-    rippleRings?: number | string;
-    /** How far a passing ripple pushes the vines; 1 keeps the designed sway. */
-    rippleSway?: number | string;
-    /** Strength of the pointer glow on the vines; 0 turns it off. */
-    vineGlow?: number | string;
-    /** Opacity multiplier for the cast shadow of the 出屏 shoots. */
-    shadow?: number | string;
-    /** Size multiplier for the cast shadow of the 出屏 shoots. */
-    shadowSize?: number | string;
-    /** Colour of the cast shadow; derived from the vine fill when omitted. */
-    shadowColor?: string;
-    /** Direction of the cast shadow in degrees; 0 is +x, 90 is +y. */
-    shadowAngle?: number | string;
-    /** Blur radius of the cast shadow, in CSS pixels. */
-    shadowBlur?: number | string;
-    /** Opacity multiplier for the shadow cast by vines that stay on the wall. */
-    wallShadow?: number | string;
-    /** Size multiplier for the shadow cast by vines that stay on the wall. */
-    wallShadowSize?: number | string;
-    /** Colour of the shadow cast by vines that stay on the wall. */
-    wallShadowColor?: string;
-    /** Direction offset of the wall shadow, in degrees. */
-    wallShadowAngle?: number | string;
-    /** Blur radius of the wall shadow, in CSS pixels. */
-    wallShadowBlur?: number | string;
-    /** Colour of the additive wash beneath the vine fill. */
-    underlayColor?: string;
-    /** Opacity of the additive wash beneath the vine fill. */
-    underlayOpacity?: number | string;
-    /** Blend mode of the wash beneath the vine fill. */
-    underlayBlend?: string;
-    /** Multiplier for the number of drifting motes. */
-    mote?: number | string;
-    /** Colour of the drifting motes. */
-    moteColor?: string;
-    /** Blend mode of the drifting motes: auto, normal, additive, screen, multiply or subtractive. */
-    moteBlend?: string;
-    /** Interaction mode: full flow + pointer, ambient flow only, or static still frame. */
-    type?: "interactive" | "ambient" | "static";
-    /** Where the slotted content sits across the wall. */
-    placement?: "start" | "center" | "end";
-    /**
-     * Lets a few vine shoots grow out past the wall's edge (出屏). `auto`
-     * follows the switch in `<VineSeedControl>`, which every wall shares.
-     */
-    popout?: boolean | "auto";
-    /**
-     * 出屏 inward as well: a few shoots come up through the wall inside it and
-     * arch toward the viewer. `auto` goes along with `popout`.
-     */
-    inward?: boolean | "auto";
-    /**
-     * 安全区, the parts of the wall the vines keep clear of. `auto` keeps clear
-     * of whatever is written on the wall; `none` (or `false`) lets them grow
-     * anywhere. A string lists rects as CSS insets from the wall's edges
-     * (`top right bottom left`, px or %), separated by commas, and may name
-     * `auto` among them: `"auto, 0 0 70% 60%"`.
-     */
-    safeZone?: boolean | string | readonly string[];
-    /**
-     * 墙外安全区: rects outside the wall that 出屏 shoots keep clear of. Uses
-     * the same `top right bottom left` inset syntax as `safeZone`, and
-     * negative insets reach outside the wall.
-     */
-    outsideSafeZone?: boolean | string | readonly string[];
-  }>(),
+  defineProps<FluidWallProps>(),
   {
     height: "clamp(220px, 34vh, 380px)",
     seed: undefined,
@@ -235,11 +246,22 @@ const props = withDefaults(
     popout: "auto",
     inward: "auto",
     safeZone: "auto",
+    teleportTo: undefined,
+    seedStorageKey: undefined,
+    popoutStorageKey: VINE_POPOUT_STORAGE_KEY,
+    debug: false,
   },
 );
 
 const uiContext = useUiContext();
-const resolvedVariant = useUiVariant("FluidWall", props, { type: "interactive" });
+const resolvedVariant = useUiVariant(
+  "FluidWall",
+  props,
+  { type: "interactive" },
+  { type: ["interactive", "ambient", "static"] },
+);
+const teleportTarget = computed(() => props.teleportTo || uiContext.value.teleportTarget || "body");
+const hostReadyEvent = computed(() => uiContext.value.hostReady.event ?? "akari-ready");
 const wallType = computed(() => resolvedVariant.value.type);
 const interactive = computed(() => wallType.value === "interactive");
 const animated = computed(() => wallType.value !== "static");
@@ -722,7 +744,7 @@ const ribbonSize = ref({ width: 0, height: 0 });
 /** The wall size the lace was picked for; a resize stretches it until it passes the stretch limit. */
 const ribbonLayout = ref({ width: 0, height: 0 });
 /** The page board seed; every wall on the page follows it unless the tag fixes one. */
-const pageSeed = ref(readBoardSeed());
+const pageSeed = ref(VINE_DEFAULT_SEED);
 /** The board seed is primary: flow, lace, texture and vines all derive from it. */
 const boardSeed = computed(() => (props.seed === undefined ? pageSeed.value : normalizeVineSeed(props.seed)));
 /** Vines get their own sequence, derived deterministically from the board seed. */
@@ -733,6 +755,7 @@ const fieldSeedOffset = computed(() => fluidSeedOffset(boardSeed.value));
 let loggedSeed = "";
 /** Reproducing a report needs the exact numbers that produced it. */
 function logSeeds(): void {
+  if (!props.debug) return;
   const key = `${boardSeed.value}/${vineSeed.value}`;
   if (key === loggedSeed) return;
   loggedSeed = key;
@@ -744,8 +767,8 @@ function logSeeds(): void {
     + `— pass seed="${seeds.board}" to reproduce`,
   );
 }
-watch([boardSeed, vineSeed], logSeeds, { immediate: true });
-const vinePopoutSwitch = ref(readVinePopout());
+watch([boardSeed, vineSeed, () => props.debug], logSeeds, { immediate: true });
+const vinePopoutSwitch = ref(false);
 /** Edges a 出屏 shoot may leave by, as `1 << edge` bits; 0 keeps the vines inside. */
 const vinePopEdges = ref(0);
 const vineBleed = ref({ left: 0, top: 0, right: 0, bottom: 0 });
@@ -824,8 +847,8 @@ function updateVinePopPortal(): void {
   // so the measurement below drops that translation: the rect already carries
   // it while the page moves, and keeping both would count it twice.
   const rootStyle = document.documentElement.style;
-  const pageX = Number.parseFloat(rootStyle.getPropertyValue("--akari-page-translate-x")) || 0;
-  const pageY = Number.parseFloat(rootStyle.getPropertyValue("--akari-page-translate-y")) || 0;
+  const pageX = Number.parseFloat(rootStyle.getPropertyValue("--akari-ui-page-translate-x")) || 0;
+  const pageY = Number.parseFloat(rootStyle.getPropertyValue("--akari-ui-page-translate-y")) || 0;
   // The corner only changes when the box does, so a sliding wall measured every
   // frame does not have to resolve its style again.
   const radius =
@@ -1867,6 +1890,7 @@ let onScreen = false;
 /** Cleared until the wall has a measurable box, so a late layout never ends up blank. */
 let sized = false;
 let refreshFrame = 0;
+let boundReadyEvent: string | null = null;
 let themeObserver: MutationObserver | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let wallLightObserver: ResizeObserver | null = null;
@@ -1983,6 +2007,7 @@ function currentScheme(): FluidScheme {
     document.documentElement.getAttribute("data-theme");
   if (explicit === "dark") return "dark";
   if (explicit === "light") return "light";
+  if (document.documentElement.classList.contains("dark")) return "dark";
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
@@ -2548,7 +2573,7 @@ async function bootstrap(): Promise<void> {
   themeObserver = new MutationObserver(scheduleRefresh);
   themeObserver.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["scheme", "data-theme", "style"],
+    attributeFilter: ["scheme", "data-theme", "class", "style"],
   });
   if (scope !== document.documentElement) {
     themeObserver.observe(scope, {
@@ -2556,7 +2581,8 @@ async function bootstrap(): Promise<void> {
       attributeFilter: ["color", "variant", "scheme", "data-theme", "contrast"],
     });
   }
-  window.addEventListener("akari-ready", scheduleRefresh);
+  boundReadyEvent = hostReadyEvent.value;
+  window.addEventListener(boundReadyEvent, scheduleRefresh);
 
   resizeObserver = new ResizeObserver(() => {
     if (!resize()) return;
@@ -2778,13 +2804,8 @@ onMounted(() => {
       }
     }, VINE_LEAVE_MS + 400);
   };
-  removeRouteGuard = uiContext.value.onBeforeNavigate(async () => {
-    if (holdNavigation) {
-      holdNavigation = false;
-      await new Promise((resolve) => window.setTimeout(resolve, VINE_LEAVE_MS));
-    }
-  });
-  window.addEventListener("pointerdown", onLinkPress, true);
+  navHooksMounted = true;
+  syncNavigationHooks();
   syncWallLight();
   if (wall.value) {
     wallLightObserver = new ResizeObserver(syncWallLight);
@@ -2794,7 +2815,9 @@ onMounted(() => {
   window.addEventListener(VINE_POPOUT_EVENT, onVinePopoutChange);
   window.addEventListener("resize", checkVinePopEdges, { passive: true });
   window.addEventListener("scroll", onPageScroll, { passive: true });
-  void whenHostReady().then(() => {
+  pageSeed.value = readBoardSeed(props.seedStorageKey);
+  vinePopoutSwitch.value = readVinePopout(props.popoutStorageKey);
+  void whenHostReady(uiContext.value.hostReady).then(() => {
     pageReady = true;
     if (!vineReady.value && vineScene) draw();
   });
@@ -2811,14 +2834,38 @@ let holdNavigation = false;
 let removeRouteGuard: (() => void) | null = null;
 let onLinkPress: ((event: PointerEvent) => void) | null = null;
 
-/** Matches `.akari-doc.is-leaving` so the snapshot leaves with the page. */
-// The router swaps the document children while `.akari-doc` is still fading,
-// so the twin has to be gone before the incoming content paints.
+/** Matches the page leaving curve so the wall and content part together. */
 /** Matches the page's own leave curve so the wall and the content part together. */
 const VINE_LEAVE_MS = 180;
 const VINE_LEAVE_EASING = "cubic-bezier(0.3, 0, 0.8, 0.15)";
 
+let navHooksMounted = false;
+let navHooksAttached = false;
+function syncNavigationHooks(): void {
+  if (!navHooksMounted) return;
+  const shouldAttach = overlay.value === "vine" && wallType.value !== "static";
+  if (shouldAttach && !navHooksAttached && onLinkPress) {
+    removeRouteGuard = uiContext.value.onBeforeNavigate(async () => {
+      if (holdNavigation) {
+        holdNavigation = false;
+        await new Promise((resolve) => window.setTimeout(resolve, VINE_LEAVE_MS));
+      }
+    });
+    window.addEventListener("pointerdown", onLinkPress, true);
+    navHooksAttached = true;
+  } else if (!shouldAttach && navHooksAttached) {
+    removeRouteGuard?.();
+    removeRouteGuard = null;
+    if (onLinkPress) window.removeEventListener("pointerdown", onLinkPress, true);
+    navHooksAttached = false;
+  }
+}
+
+watch([() => overlay.value, () => wallType.value], syncNavigationHooks);
+
 onBeforeUnmount(() => {
+  navHooksMounted = false;
+  navHooksAttached = false;
   removeRouteGuard?.();
   removeRouteGuard = null;
   if (onLinkPress) window.removeEventListener("pointerdown", onLinkPress, true);
@@ -2848,7 +2895,10 @@ onBeforeUnmount(() => {
   pageObserver?.disconnect();
   keepObserver?.disconnect();
   motionQuery?.removeEventListener("change", onMotionChange);
-  window.removeEventListener("akari-ready", scheduleRefresh);
+  if (boundReadyEvent) {
+    window.removeEventListener(boundReadyEvent, scheduleRefresh);
+    boundReadyEvent = null;
+  }
   window.removeEventListener(BOARD_SEED_EVENT, onBoardSeedChange);
   window.removeEventListener(VINE_POPOUT_EVENT, onVinePopoutChange);
   window.removeEventListener("resize", checkVinePopEdges);
@@ -2945,9 +2995,8 @@ onBeforeUnmount(() => {
       :style="{ ...vineBloomBoxStyle, ...vineBudBloomStyle }"
       aria-hidden="true"
     ></div>
-    <Teleport to="body">
+    <Teleport v-if="spec.texture === 'vine' && textureOpacity > 0" :to="teleportTarget">
       <canvas
-        v-if="spec.texture === 'vine' && textureOpacity > 0"
         v-show="vinePopSplit"
         ref="vinePopOutsideCanvas"
         class="akari-fluid-wall__vine-outside akari-fluid-wall__vine-outside--portal"
@@ -2956,7 +3005,7 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       ></canvas>
       <div
-        v-if="spec.texture === 'vine' && textureOpacity > 0 && vinePopSplit"
+        v-if="vinePopSplit"
         ref="vinePopBloomLayer"
         class="akari-fluid-wall__vine-bloom akari-fluid-wall__vine-bloom--outside"
         :class="{ 'is-vine-ready': vineReady }"
@@ -2964,7 +3013,7 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       ></div>
       <div
-        v-if="spec.texture === 'vine' && textureOpacity > 0 && vinePopSplit"
+        v-if="vinePopSplit"
         ref="vinePopBudLayer"
         class="akari-fluid-wall__vine-bloom akari-fluid-wall__vine-bloom--outside akari-fluid-wall__vine-bloom--bud"
         :class="{ 'is-vine-ready': vineReady }"
@@ -3132,7 +3181,7 @@ onBeforeUnmount(() => {
 .akari-fluid-wall {
   position: relative;
   display: block;
-  --_wall-radius: calc(var(--akari-doc-radius, 28px) * 0.72);
+  --_wall-radius: calc(var(--akari-ui-fluid-radius, 28px) * 0.72);
   overflow: hidden;
   block-size: var(--_wall-height, clamp(220px, 34vh, 380px));
   border-radius: var(--_wall-radius);
@@ -3152,7 +3201,7 @@ onBeforeUnmount(() => {
     color-mix(in srgb, var(--md-sys-color-outline-variant, #cac4d0) 26%, transparent);
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall {
   background-color: color-mix(
     in srgb,
     var(--md-sys-color-surface-container-lowest, #0f0d13) 88%,
@@ -3220,10 +3269,10 @@ onBeforeUnmount(() => {
 
 .akari-fluid-wall__vine-outside--portal,
 .akari-fluid-wall__vine-bloom--outside {
-  filter: opacity(var(--akari-page-opacity, 1));
+  filter: opacity(var(--akari-ui-page-opacity, 1));
   transform: translate(
-    var(--akari-page-translate-x, 0px),
-    var(--akari-page-translate-y, 0px)
+    var(--akari-ui-page-translate-x, 0px),
+    var(--akari-ui-page-translate-y, 0px)
   );
 }
 
@@ -3308,7 +3357,7 @@ onBeforeUnmount(() => {
 
 .akari-fluid-wall__bloom-debug b {
   inline-size: 28px;
-  text-align: right;
+  text-align: end;
   font-weight: 500;
 }
 
@@ -3408,12 +3457,12 @@ onBeforeUnmount(() => {
   transition: opacity 460ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall__grid-lit {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__grid-lit {
   --_lit-fine: rgb(from var(--md-sys-color-on-surface, #e6e1e5) r g b / 0.3);
   --_lit-coarse: rgb(from var(--md-sys-color-on-surface, #e6e1e5) r g b / 0.46);
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall__grid {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__grid {
   --_grid-fine: rgb(from var(--md-sys-color-on-surface, #e6e1e5) r g b / calc(0.06 * var(--_grid-alpha, 1)));
   --_grid-coarse: rgb(from var(--md-sys-color-on-surface, #e6e1e5) r g b / calc(0.1 * var(--_grid-alpha, 1)));
 }
@@ -3450,7 +3499,7 @@ onBeforeUnmount(() => {
   opacity: calc(var(--_texture-alpha) * 0.105);
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall__texture-pattern {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__texture-pattern {
   opacity: calc(var(--_texture-alpha) * 0.145);
 }
 
@@ -3458,7 +3507,7 @@ onBeforeUnmount(() => {
   opacity: calc(var(--_texture-alpha) * 0.42);
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall__texture.has-tone .akari-fluid-wall__texture-pattern {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__texture.has-tone .akari-fluid-wall__texture-pattern {
   opacity: calc(var(--_texture-alpha) * 0.55);
 }
 
@@ -3638,7 +3687,7 @@ onBeforeUnmount(() => {
   );
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall__veil {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__veil {
   background-image: linear-gradient(
     100deg,
     color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
@@ -3647,7 +3696,7 @@ onBeforeUnmount(() => {
   );
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
     130% 170% at 50% 62%,
     color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 76%, transparent) 0%,
@@ -3656,7 +3705,7 @@ onBeforeUnmount(() => {
   );
 }
 
-:is([scheme="dark"], [data-theme="dark"]) .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
     color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
@@ -3689,12 +3738,12 @@ onBeforeUnmount(() => {
 
 .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__body {
   align-items: flex-end;
-  text-align: right;
+  text-align: end;
 }
 
 .akari-fluid-wall__block {
   inline-size: 100%;
-  max-inline-size: min(62ch, var(--akari-doc-text-measure, 760px));
+  max-inline-size: min(62ch, var(--akari-ui-fluid-text-measure, 760px));
 }
 
 .akari-fluid-wall__block[data-slot="main"] {

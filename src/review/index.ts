@@ -1,5 +1,12 @@
-export { default as ReviewTool } from './ReviewTool.vue'
-export { default as ReviewSettings } from './ReviewSettings.vue'
+export {
+  default as ReviewTool,
+  type ReviewToolProps,
+  type ReviewToolType,
+} from './ReviewTool.vue'
+export {
+  default as ReviewSettings,
+  type ReviewSettingsProps,
+} from './ReviewSettings.vue'
 export { createReviewPlugin } from './plugin'
 export {
   REVIEW_LOCALES,

@@ -1,5 +1,6 @@
 <script lang="ts">
-import MarkdownIt from 'markdown-it'
+import type MarkdownIt from 'markdown-it'
+import type { Component } from 'vue'
 import { isExternalUrl, isSafeUrl } from '../core'
 
 export type ChatTranscriptType = 'im' | 'minimal' | 'terminal'
@@ -23,6 +24,8 @@ export interface ChatTranscriptProps {
   card?: ChatCard | null
   /** Disable sibling buttons after any one button in the group is clicked. */
   oneShot?: boolean
+  /** Optional custom Markdown renderer; when omitted, `markdown-it` loads lazily on demand. */
+  renderMarkdown?: (text: string) => string
   /** Visual presentation variant (4-tier resolved). */
   type?: ChatTranscriptType
 }
@@ -56,12 +59,15 @@ function resolveSafeHref(raw: string, resolveUrl: (href: string) => string): str
 }
 
 /**
- * Module-level singleton Markdown renderer for transcript bubbles.
+ * Lazily compiled singleton Markdown renderer for transcript bubbles.
  * Raw HTML is disabled, URLs are validated with `isSafeUrl`, and external links
  * gain safe `target`/`rel` attributes. Per-render context arrives via `env`.
  */
-function createChatMarkdownRenderer(): MarkdownIt {
-  const md = new MarkdownIt({
+let cachedMarkdownRenderer: MarkdownIt | null = null
+let markdownRendererPromise: Promise<MarkdownIt> | null = null
+
+function configureChatMarkdownRenderer(MarkdownItCtor: typeof MarkdownIt): MarkdownIt {
+  const md = new MarkdownItCtor({
     html: false,
     linkify: true,
     breaks: true,
@@ -145,7 +151,24 @@ function createChatMarkdownRenderer(): MarkdownIt {
   return md
 }
 
-const chatMarkdown = createChatMarkdownRenderer()
+function loadChatMarkdownRenderer(): Promise<MarkdownIt> {
+  if (cachedMarkdownRenderer) {
+    return Promise.resolve(cachedMarkdownRenderer)
+  }
+  if (!markdownRendererPromise) {
+    markdownRendererPromise = import('markdown-it')
+      .then((mod) => {
+        const Ctor = (mod as { default?: typeof MarkdownIt }).default ?? (mod as unknown as typeof MarkdownIt)
+        cachedMarkdownRenderer = configureChatMarkdownRenderer(Ctor)
+        return cachedMarkdownRenderer
+      })
+      .catch((err) => {
+        markdownRendererPromise = null
+        throw err
+      })
+  }
+  return markdownRendererPromise
+}
 </script>
 
 <script setup lang="ts">
@@ -157,7 +180,7 @@ import '@m3e/icons/outlined/zoom_in'
 import '@m3e/icons/outlined/terminal'
 import '@m3e/icons/outlined/chevron_right'
 
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useComponentI18n, useUiContext, useUiVariant } from '../core'
 import DocHint from '../primitives/DocHint.vue'
 import ImagePreview from '../primitives/ImagePreview.vue'
@@ -178,6 +201,8 @@ import {
 } from './chat'
 import { CHAT_TRANSCRIPT_LOCALES } from './i18n'
 
+const CHAT_TRANSCRIPT_TYPES: readonly ChatTranscriptType[] = ['im', 'minimal', 'terminal']
+
 const props = withDefaults(defineProps<ChatTranscriptProps>(), {
   log: () => [],
   messages: () => [],
@@ -188,10 +213,11 @@ const props = withDefaults(defineProps<ChatTranscriptProps>(), {
   imageWidth: 0,
   card: null,
   oneShot: false,
+  renderMarkdown: undefined,
 })
 
 const uiContext = useUiContext()
-const variant = useUiVariant('ChatTranscript', props, { type: 'im' })
+const variant = useUiVariant('ChatTranscript', props, { type: 'im' }, { type: CHAT_TRANSCRIPT_TYPES })
 const resolvedType = computed<ChatTranscriptType>(() => variant.value.type)
 const { t } = useComponentI18n('chat', CHAT_TRANSCRIPT_LOCALES)
 
@@ -222,12 +248,22 @@ function avatarFor(role: string): string {
   return src ? resolveMediaUrl(src) : ''
 }
 
-function iconFor(role: string): string {
+function iconFor(role: string): string | Component {
   const participant = participantFor(role)
   if (participant.icon) {
     return participant.icon
   }
   return role === 'assistant' ? 'smart_toy' : 'person'
+}
+
+function stringIconName(role: string): string | null {
+  const icon = iconFor(role)
+  return typeof icon === 'string' ? icon : null
+}
+
+function componentIcon(role: string): Component | null {
+  const icon = iconFor(role)
+  return typeof icon === 'string' ? null : icon
 }
 
 function labelFor(role: string): string {
@@ -351,14 +387,41 @@ function segments(text: string) {
   return chatSegments(text)
 }
 
-function renderMarkdown(text: string): string {
+const markdownVersion = ref(cachedMarkdownRenderer ? 1 : 0)
+
+watch(
+  () => !props.renderMarkdown && timeline.value.some((bubble) => bubble.markdown === true),
+  (needed) => {
+    if (!needed || cachedMarkdownRenderer || typeof window === 'undefined') {
+      return
+    }
+    void loadChatMarkdownRenderer()
+      .then(() => {
+        markdownVersion.value += 1
+      })
+      .catch(() => {
+        // Keep safely escaped plain text fallback when markdown-it cannot load.
+      })
+  },
+  { immediate: true },
+)
+
+function renderMarkdownHtml(text: string): string {
+  if (props.renderMarkdown) {
+    return props.renderMarkdown(text)
+  }
+  // Establish reactive dependency so bubbles re-render once lazy load finishes.
+  void markdownVersion.value
+  if (!cachedMarkdownRenderer) {
+    return escapeHtml(text).replace(/\r?\n/g, '<br>')
+  }
   const env: ChatMarkdownEnv = {
     resolveUrl: uiContext.value.resolveUrl,
     viewImage: (alt: string) => t('viewImage', { alt }),
     viewImageNoAlt: t('viewImageNoAlt'),
     viewLarge: t('viewLarge'),
   }
-  return chatMarkdown.render(text, env).trim()
+  return cachedMarkdownRenderer.render(text, env).trim()
 }
 
 function isImageOnly(text: string): boolean {
@@ -665,8 +728,16 @@ function terminalPrompt(role: string): string {
               :class="`chat-transcript__avatar--${bubble.role}`"
               aria-hidden="true"
             >
-              <img v-if="avatarFor(bubble.role)" :src="avatarFor(bubble.role)" alt="" loading="lazy" />
-              <m3e-icon v-else :name="iconFor(bubble.role)"></m3e-icon>
+              <slot
+                name="avatar"
+                :role="bubble.role"
+                :participant="participantFor(bubble.role)"
+                :avatar="avatarFor(bubble.role)"
+              >
+                <img v-if="avatarFor(bubble.role)" :src="avatarFor(bubble.role)" alt="" loading="lazy" />
+                <component :is="componentIcon(bubble.role)" v-else-if="componentIcon(bubble.role)" />
+                <m3e-icon v-else :name="stringIconName(bubble.role) ?? 'person'"></m3e-icon>
+              </slot>
             </span>
 
             <div
@@ -707,7 +778,7 @@ function terminalPrompt(role: string): string {
                 <div
                   v-if="bubble.markdown"
                   class="chat-transcript__markdown"
-                  v-html="renderMarkdown(bubble.text)"
+                  v-html="renderMarkdownHtml(bubble.text)"
                 ></div>
                 <template v-else>
                   <template v-for="(segment, segmentIndex) in segments(bubble.text)" :key="segmentIndex">
@@ -763,8 +834,16 @@ function terminalPrompt(role: string): string {
               :class="`chat-transcript__avatar--${bubble.role}`"
               aria-hidden="true"
             >
-              <img v-if="avatarFor(bubble.role)" :src="avatarFor(bubble.role)" alt="" loading="lazy" />
-              <m3e-icon v-else :name="iconFor(bubble.role)"></m3e-icon>
+              <slot
+                name="avatar"
+                :role="bubble.role"
+                :participant="participantFor(bubble.role)"
+                :avatar="avatarFor(bubble.role)"
+              >
+                <img v-if="avatarFor(bubble.role)" :src="avatarFor(bubble.role)" alt="" loading="lazy" />
+                <component :is="componentIcon(bubble.role)" v-else-if="componentIcon(bubble.role)" />
+                <m3e-icon v-else :name="stringIconName(bubble.role) ?? 'person'"></m3e-icon>
+              </slot>
             </span>
           </div>
 
@@ -803,10 +882,18 @@ function terminalPrompt(role: string): string {
             class="chat-transcript__avatar chat-transcript__avatar--assistant"
             aria-hidden="true"
           >
-            <img v-if="avatarFor('assistant')" :src="avatarFor('assistant')" alt="" loading="lazy" />
-            <m3e-icon v-else :name="iconFor('assistant')"></m3e-icon>
+            <slot
+              name="avatar"
+              role="assistant"
+              :participant="participantFor('assistant')"
+              :avatar="avatarFor('assistant')"
+            >
+              <img v-if="avatarFor('assistant')" :src="avatarFor('assistant')" alt="" loading="lazy" />
+              <component :is="componentIcon('assistant')" v-else-if="componentIcon('assistant')" />
+              <m3e-icon v-else :name="stringIconName('assistant') ?? 'smart_toy'"></m3e-icon>
+            </slot>
           </span>
-          <LinkCard v-bind="cardView" />
+          <LinkCard v-bind="cardView" :type="cardView.type ?? 'compact'" />
         </div>
 
         <div
@@ -818,8 +905,16 @@ function terminalPrompt(role: string): string {
             v-if="resolvedType === 'im'"
             class="chat-transcript__avatar chat-transcript__avatar--assistant"
           >
-            <img v-if="avatarFor('assistant')" :src="avatarFor('assistant')" alt="" loading="lazy" />
-            <m3e-icon v-else :name="iconFor('assistant')"></m3e-icon>
+            <slot
+              name="avatar"
+              role="assistant"
+              :participant="participantFor('assistant')"
+              :avatar="avatarFor('assistant')"
+            >
+              <img v-if="avatarFor('assistant')" :src="avatarFor('assistant')" alt="" loading="lazy" />
+              <component :is="componentIcon('assistant')" v-else-if="componentIcon('assistant')" />
+              <m3e-icon v-else :name="stringIconName('assistant') ?? 'smart_toy'"></m3e-icon>
+            </slot>
           </span>
           <div class="chat-transcript__bubble chat-transcript__bubble--loading">
             <span>{{ pendingLabel }}</span>
@@ -1136,7 +1231,7 @@ function terminalPrompt(role: string): string {
   font-family: var(--akari-ui-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 
-:global(:is([scheme="dark"], [data-theme="dark"])) .chat-transcript--type-terminal {
+:is([scheme='dark'], [data-theme='dark'], .dark) .chat-transcript--type-terminal {
   background: var(--md-sys-color-surface-container-lowest, #0f0d13);
 }
 

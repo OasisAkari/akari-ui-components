@@ -12,6 +12,7 @@ import {
   type AkariVariantMap,
 } from '../../src/core'
 import {
+  AKARI_REFERENCE_DATA_KEY,
   AliasBar,
   ApiCatalog,
   CapabilityMatrix,
@@ -22,6 +23,7 @@ import {
   FactLine,
   InlineTagList,
   provideReferenceData,
+  useReferenceData,
   type ReferenceApiGroup,
   type ReferenceCliCommand,
   type ReferenceData,
@@ -86,7 +88,7 @@ function renderWithProviders(
 }
 
 describe('AliasBar', () => {
-  it('renders array and comma-separated aliases and hides when empty', async () => {
+  it('renders array and comma-separated aliases, supports inline/pills types, and hides when empty', async () => {
     const empty = await renderWithProviders(AliasBar)
     expect(empty).not.toContain('akari-alias-bar')
 
@@ -95,14 +97,30 @@ describe('AliasBar', () => {
       label: 'Also known as:',
     })
     expect(html).toContain('data-akari-block="flow"')
+    expect(html).toContain('data-type="inline"')
     expect(html).toContain('Also known as:')
     expect(html).toContain('>alpha<')
     expect(html).toContain('>beta<')
+
+    const pills = await renderWithProviders(
+      AliasBar,
+      { names: ['x', 'y'] },
+      { variants: { AliasBar: { type: 'pills' } } },
+    )
+    expect(pills).toContain('data-type="pills"')
+    expect(pills).toContain('akari-alias-bar--pills')
+
+    const invalid = await renderWithProviders(
+      AliasBar,
+      { names: ['z'] },
+      { variants: { AliasBar: { type: 'unknown' } } as unknown as AkariVariantMap },
+    )
+    expect(invalid).toContain('data-type="inline"')
   })
 })
 
 describe('FactLine', () => {
-  it('supports segments, paragraphs, text templates, and type switching', async () => {
+  it('supports segments, paragraphs, text templates with safe links, and type switching', async () => {
     const fromSegments = await renderWithProviders(FactLine, {
       segments: [{ text: 'Reads ' }, { code: 'settings.toml' }],
     })
@@ -111,13 +129,16 @@ describe('FactLine', () => {
 
     const fromText = await renderWithProviders(
       FactLine,
-      { text: 'First `a.json` line.\nSecond `b.json` line.' },
+      { text: 'First `a.json` line.\nSecond [docs](https://example.com/docs) and [bad](javascript:alert(1)).' },
       { variants: { FactLine: { type: 'tinted' } } },
     )
     expect(fromText).toContain('data-type="tinted"')
     expect(fromText).toContain('akari-fact-line--tinted')
     expect(fromText).toContain('>a.json<')
-    expect(fromText).toContain('>b.json<')
+    expect(fromText).toContain('href="https://example.com/docs"')
+    expect(fromText).toContain('rel="noopener noreferrer"')
+    expect(fromText).not.toContain('href="javascript:')
+    expect(fromText).toContain('[bad](javascript:alert(1))')
 
     const fromParagraphs = await renderWithProviders(FactLine, {
       paragraphs: [[{ text: 'Line 1' }], [{ text: 'Line 2' }]],
@@ -181,7 +202,10 @@ describe('InlineTagList', () => {
 })
 
 describe('EntityMeta', () => {
-  it('renders custom taxonomies, aliases, notes, and card/inline modes', async () => {
+  it('renders custom taxonomies, component icons, #badge-icon slot, aliases, notes, and card/inline modes', async () => {
+    const TierIcon = defineComponent({
+      render: () => h('svg', { class: 'tier-svg-icon' }),
+    })
     const html = await renderWithProviders(
       EntityMeta,
       {
@@ -200,7 +224,7 @@ describe('EntityMeta', () => {
       {
         referenceData: {
           taxonomies: {
-            tier: { core: { label: 'Core', tone: 'primary', icon: 'bolt' } },
+            tier: { core: { label: 'Core', tone: 'primary', icon: TierIcon } },
             access: { internal: { label: 'Internal', tone: 'secondary' } },
           },
         },
@@ -210,17 +234,28 @@ describe('EntityMeta', () => {
     expect(html).toContain('data-type="inline"')
     expect(html).toContain('akari-entity-meta--inline')
     expect(html).toContain('Core')
+    expect(html).toContain('tier-svg-icon')
     expect(html).toContain('akari-meta-badge--tone-primary')
     expect(html).toContain('Access: Internal')
     expect(html).toContain('Runs on startup')
     expect(html).toContain('>idx<')
 
-    const card = await renderWithProviders(EntityMeta, {
-      items: [{ name: 'worker' }],
-      type: 'card',
-    })
-    expect(card).toContain('data-type="card"')
-    expect(card).toContain('akari-entity-meta--card')
+    const slotted = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(
+            EntityMeta,
+            { items: [{ name: 'worker', badges: [{ label: 'BG' }] }], type: 'card' },
+            {
+              'badge-icon': ({ badge }: { badge: { label: string } }) =>
+                h('span', { class: 'entity-slot-icon', 'data-label': badge.label }),
+            },
+          ),
+      }),
+    )
+    expect(slotted).toContain('data-type="card"')
+    expect(slotted).toContain('akari-entity-meta--card')
+    expect(slotted).toContain('entity-slot-icon')
   })
 })
 
@@ -509,8 +544,62 @@ describe('DependencyList', () => {
   })
 })
 
+describe('provideReferenceData nested merging & local key', () => {
+  it('exposes strongly typed AKARI_REFERENCE_DATA_KEY and merges api groups by name', async () => {
+    expect(AKARI_REFERENCE_DATA_KEY).toBe(Symbol.for('akari:reference-data'))
+
+    const Leaf = defineComponent({
+      setup() {
+        const data = useReferenceData()
+        return () =>
+          h(
+            'pre',
+            { class: 'merged-groups' },
+            (data.value.apis ?? []).map((g) => `${g.name}:${g.entries.map((e) => e.name).join(',')}`).join('|'),
+          )
+      },
+    })
+
+    const Inner = defineComponent({
+      props: { replace: { type: Boolean, default: false } },
+      setup(props) {
+        provideReferenceData(
+          {
+            apis: [
+              { name: 'Core', entries: [{ name: 'ClientV2', kind: 'class' }] },
+              { name: 'Plugins', entries: [{ name: 'definePlugin', kind: 'function' }] },
+            ],
+          },
+          { replaceApis: props.replace },
+        )
+        return () => h(Leaf)
+      },
+    })
+
+    const Outer = (replace: boolean) =>
+      defineComponent({
+        setup() {
+          provideReferenceData({
+            apis: [
+              { name: 'Core', entries: [{ name: 'ClientV1', kind: 'class' }] },
+              { name: 'Utils', entries: [{ name: 'clamp', kind: 'function' }] },
+            ],
+          })
+          return () => h(Inner, { replace })
+        },
+      })
+
+    const mergedHtml = await renderToString(createSSRApp(Outer(false)))
+    expect(mergedHtml).toContain('Core:ClientV2|Utils:clamp|Plugins:definePlugin')
+
+    const replacedHtml = await renderToString(createSSRApp(Outer(true)))
+    expect(replacedHtml).toContain('Core:ClientV2|Plugins:definePlugin')
+    expect(replacedHtml).not.toContain('Utils:clamp')
+  })
+})
+
 describe('reference subpackage zero-coupling guard', () => {
-  it('contains no vitepress, virtual imports, prose coupling, html.dark, or domain hardcoding', () => {
+  it('contains no vitepress, virtual imports, prose coupling, html.dark, or :global(:is(', () => {
     const dir = resolve(process.cwd(), 'src/reference')
     const files = readdirSync(dir)
     expect(files.length).toBe(14)
@@ -521,6 +610,7 @@ describe('reference subpackage zero-coupling guard', () => {
       'useAkariConfig',
       '.akari-prose',
       'html.dark',
+      ':global(:is(',
     ]
 
     for (const file of files) {

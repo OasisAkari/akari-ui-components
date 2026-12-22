@@ -61,3 +61,48 @@ export function nextLayoutFrame(): Promise<void> {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
   })
 }
+
+interface ScrollLockEntry {
+  count: number
+  previousOverflow: string
+}
+
+const scrollLocks = new WeakMap<Document, ScrollLockEntry>()
+
+/**
+ * Reference-counted scroll lock on `doc.documentElement.style.overflow`.
+ * Restores the previous overflow only when all acquired locks are released.
+ * Returned release function is idempotent.
+ */
+export function acquireScrollLock(doc?: Document): () => void {
+  const target = doc ?? (typeof document !== 'undefined' ? document : undefined)
+  const root = target?.documentElement
+  if (!target || !root?.style) {
+    return () => {}
+  }
+
+  let entry = scrollLocks.get(target)
+  if (!entry) {
+    entry = { count: 0, previousOverflow: root.style.overflow }
+    scrollLocks.set(target, entry)
+  }
+
+  if (entry.count === 0) {
+    entry.previousOverflow = root.style.overflow
+    root.style.overflow = 'hidden'
+  }
+  entry.count += 1
+
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    const current = scrollLocks.get(target)
+    if (!current) return
+    current.count -= 1
+    if (current.count <= 0) {
+      root.style.overflow = current.previousOverflow
+      scrollLocks.delete(target)
+    }
+  }
+}

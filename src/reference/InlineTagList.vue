@@ -15,9 +15,12 @@ import { REFERENCE_LOCALES } from './i18n'
 
 const props = defineProps<InlineTagListProps>()
 
-const variant = useUiVariant('InlineTagList', props, {
-  type: 'conjunction' as InlineTagListType,
-})
+const variant = useUiVariant(
+  'InlineTagList',
+  props,
+  { type: 'conjunction' as InlineTagListType },
+  { type: ['conjunction', 'chips'] as const },
+)
 
 const { locale, t } = useComponentI18n('reference', REFERENCE_LOCALES)
 

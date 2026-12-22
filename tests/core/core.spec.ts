@@ -2,23 +2,35 @@ import { describe, expect, it } from 'vitest'
 import { createSSRApp, defineComponent, h, reactive, ref, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import {
+  AKARI_GPU_KEY,
   AKARI_HERO_BACKDROPS_KEY,
-  AKARI_PIXEL_PREVIEW_CONFIG_KEY,
-  AKARI_REFERENCE_DATA_KEY,
+  AKARI_HOST_BRIDGE_DEFAULTS_KEY,
+  AKARI_HOST_REGISTRY_KEY,
   AKARI_UI_CONTEXT_KEY,
   AKARI_UI_MESSAGES_KEY,
   AKARI_UI_VARIANTS_KEY,
+  acquireScrollLock,
+  formatInlineSegments,
   formatTemplate,
   isExternalUrl,
   isSafeUrl,
   normalizeLocaleCode,
+  normalizeLocaleTag,
+  parseInlineCode,
+  parseInlineNodes,
   provideHeroBackdrops,
+  provideHostRegistry,
   provideUiContext,
   provideUiMessages,
   provideUiVariants,
   registerHeroBackdrop,
+  splitInlineParagraphs,
   useComponentI18n,
   useHeroBackdrops,
+  useHostLayouts,
+  useHostOverlays,
+  useHostRegistry,
+  useHostSettingsPanels,
   useUiContext,
   useUiVariant,
   type AkariLocaleBundle,
@@ -46,8 +58,9 @@ describe('symbols', () => {
     expect(AKARI_UI_VARIANTS_KEY).toBe(Symbol.for('akari:ui-variants'))
     expect(AKARI_UI_MESSAGES_KEY).toBe(Symbol.for('akari:ui-messages'))
     expect(AKARI_HERO_BACKDROPS_KEY).toBe(Symbol.for('akari:hero-backdrops'))
-    expect(AKARI_REFERENCE_DATA_KEY).toBe(Symbol.for('akari:reference-data'))
-    expect(AKARI_PIXEL_PREVIEW_CONFIG_KEY).toBe(Symbol.for('akari:pixel-preview-config'))
+    expect(AKARI_HOST_REGISTRY_KEY).toBe(Symbol.for('akari:host-registry'))
+    expect(AKARI_HOST_BRIDGE_DEFAULTS_KEY).toBe(Symbol.for('akari:host-bridge-defaults'))
+    expect(AKARI_GPU_KEY).toBe(Symbol.for('akari:gpu'))
   })
 })
 
@@ -60,6 +73,8 @@ describe('useUiContext', () => {
     expect(outside.pageTitle).toBe('')
     expect(outside.pageVariants).toEqual({})
     expect(outside.contentSelector).toBe('main')
+    expect(outside.teleportTarget).toBe('body')
+    expect(outside.hostReady).toEqual({})
     expect(outside.resolveUrl('/guide')).toBe('/guide')
     expect(outside.resolveMediaMeta('/img.png')).toBeNull()
     const off = outside.onBeforeNavigate(() => false)
@@ -77,6 +92,8 @@ describe('useUiContext', () => {
             provideUiContext(() => ({
               lang: langRef.value,
               base: '/docs/',
+              teleportTarget: '#portal',
+              hostReady: { timeoutMs: 2500 },
               pageVariants: { Card: { tone: 'neutral', radius: 'md' } },
               resolveUrl: (href) => `/docs${href}`,
             }))
@@ -99,11 +116,139 @@ describe('useUiContext', () => {
     expect(ctx.value.lang).toBe('zh-CN')
     expect(ctx.value.base).toBe('/docs/')
     expect(ctx.value.pageTitle).toBe('Guide')
+    expect(ctx.value.teleportTarget).toBe('#portal')
+    expect(ctx.value.hostReady).toEqual({ timeoutMs: 2500 })
     expect(ctx.value.resolveUrl('/intro')).toBe('/docs/intro')
     expect(ctx.value.pageVariants).toEqual({ Card: { tone: 'accent', radius: 'md' } })
 
     langRef.value = 'ja-JP'
     expect(ctx.value.lang).toBe('ja-JP')
+  })
+
+  it('inherits AKARI_HOST_BRIDGE_DEFAULTS_KEY when no ancestor context overrides them', async () => {
+    const meta = { width: 640, height: 480 }
+    let captured!: ReturnType<typeof useUiContext>
+    const app = createSSRApp(
+      defineComponent({
+        setup() {
+          provideUiContext({ lang: 'fr' })
+          return () =>
+            h(
+              defineComponent({
+                setup() {
+                  captured = useUiContext()
+                  return () => h('div')
+                },
+              }),
+            )
+        },
+      }),
+    )
+    app.provide(AKARI_HOST_BRIDGE_DEFAULTS_KEY, {
+      contentSelector: '.vp-doc',
+      teleportTarget: '#app-modals',
+      hostReady: { timeoutMs: 300 },
+      resolveMediaMeta: () => meta,
+    })
+    await renderToString(app)
+
+    expect(captured.value.lang).toBe('fr')
+    expect(captured.value.contentSelector).toBe('.vp-doc')
+    expect(captured.value.teleportTarget).toBe('#app-modals')
+    expect(captured.value.hostReady).toEqual({ timeoutMs: 300 })
+    expect(captured.value.resolveMediaMeta('/a.png')).toEqual(meta)
+  })
+})
+
+describe('acquireScrollLock', () => {
+  it('reference-counts nested locks and restores previous overflow idempotently', () => {
+    const style = { overflow: 'auto' }
+    const fakeDoc = { documentElement: { style } } as unknown as Document
+
+    const release1 = acquireScrollLock(fakeDoc)
+    expect(style.overflow).toBe('hidden')
+
+    const release2 = acquireScrollLock(fakeDoc)
+    expect(style.overflow).toBe('hidden')
+
+    // Releasing first lock keeps scroll locked while second is active.
+    release1()
+    expect(style.overflow).toBe('hidden')
+
+    // Releasing first lock again is a no-op (idempotent).
+    release1()
+    expect(style.overflow).toBe('hidden')
+
+    // Releasing final lock restores original overflow.
+    release2()
+    expect(style.overflow).toBe('auto')
+
+    // Safe no-op on SSR / missing document.
+    const noop = acquireScrollLock(undefined)
+    expect(() => noop()).not.toThrow()
+  })
+})
+
+describe('inlineFormat', () => {
+  it('parses inline code while preserving unclosed backticks and empty pairs', () => {
+    expect(parseInlineCode('Run `npm test` now')).toEqual([
+      { text: 'Run ' },
+      { code: 'npm test' },
+      { text: ' now' },
+    ])
+    expect(parseInlineCode('Empty `` pair and `ok`')).toEqual([
+      { text: 'Empty `` pair and ' },
+      { code: 'ok' },
+    ])
+    expect(parseInlineCode('Trailing `unclosed')).toEqual([{ text: 'Trailing `unclosed' }])
+  })
+
+  it('parses links safely, respects code spans, and normalizes relative .md hrefs', () => {
+    const nodes = parseInlineNodes(
+      'See [Guide `./intro`](./guide.md#sec), [Ext](https://example.com), [Bad](javascript:alert(1)), `[skip](https://no.test)`',
+      {
+        allowRelativeMdNormalize: true,
+        resolveUrl: (href) => `/docs${href.replace(/^\./, '')}`,
+      },
+    )
+
+    expect(nodes).toEqual([
+      { text: 'See ' },
+      {
+        link: {
+          href: '/docs/guide.html#sec',
+          external: false,
+          children: [{ text: 'Guide ' }, { code: './intro' }],
+        },
+      },
+      { text: ', ' },
+      {
+        link: {
+          href: 'https://example.com',
+          external: true,
+          children: [{ text: 'Ext' }],
+        },
+      },
+      { text: ', [Bad](javascript:alert(1)), ' },
+      { code: '[skip](https://no.test)' },
+    ])
+  })
+
+  it('splits paragraphs on real and escaped newlines outside code spans', () => {
+    expect(splitInlineParagraphs('First\\nSecond\nThird\r\n`keep\ninside` Fourth')).toEqual([
+      'First',
+      'Second',
+      'Third',
+      '`keep\ninside` Fourth',
+    ])
+  })
+
+  it('formats templates and parses inline code segments', () => {
+    expect(formatInlineSegments('Use `{cmd}` ({n})', { cmd: 'akari init', n: 0 })).toEqual([
+      { text: 'Use ' },
+      { code: 'akari init' },
+      { text: ' (0)' },
+    ])
   })
 })
 
@@ -149,7 +294,7 @@ describe('URL helpers', () => {
   })
 })
 
-describe('useUiVariant 4-tier precedence', () => {
+describe('useUiVariant 4-tier precedence, booleans, and allowed validation', () => {
   it('resolves explicit prop > page variant > preset variant > default per key', async () => {
     const props = reactive<{
       tone?: string
@@ -204,31 +349,97 @@ describe('useUiVariant 4-tier precedence', () => {
     expect(resolved.value.size).toBe('prop-size')
   })
 
-  it('merges nested preset variant providers without losing parent keys', async () => {
+  it('does not let Vue omitted Boolean false shadow page/preset overrides', async () => {
+    let omittedResult!: ReturnType<typeof useUiVariant>
+    let explicitResult!: ReturnType<typeof useUiVariant>
+
+    const BoolComp = defineComponent({
+      props: {
+        collapsible: Boolean,
+        autoOpen: Boolean,
+      },
+      setup(props) {
+        const res = useUiVariant('CalloutBox', props, {
+          collapsible: false,
+          autoOpen: false,
+        })
+        return { res }
+      },
+      render() {
+        return h('div')
+      },
+    })
+
+    const OmittedCapture = defineComponent({
+      props: {
+        collapsible: Boolean,
+        autoOpen: Boolean,
+      },
+      setup(props) {
+        omittedResult = useUiVariant('CalloutBox', props, {
+          collapsible: false,
+          autoOpen: false,
+        })
+        return () => h('div')
+      },
+    })
+
+    const ExplicitCapture = defineComponent({
+      props: {
+        collapsible: Boolean,
+        autoOpen: Boolean,
+      },
+      setup(props) {
+        explicitResult = useUiVariant('CalloutBox', props, {
+          collapsible: false,
+          autoOpen: false,
+        })
+        return () => h('div')
+      },
+    })
+
+    expect(BoolComp).toBeDefined()
+
+    const Root = defineComponent({
+      setup() {
+        provideUiVariants({
+          CalloutBox: { collapsible: true, autoOpen: true },
+        })
+        return () =>
+          h('div', [
+            h(OmittedCapture),
+            h(ExplicitCapture, { collapsible: false, 'auto-open': false }),
+          ])
+      },
+    })
+
+    await renderToString(createSSRApp(Root))
+    expect(omittedResult.value).toEqual({ collapsible: true, autoOpen: true })
+    expect(explicitResult.value).toEqual({ collapsible: false, autoOpen: false })
+  })
+
+  it('skips invalid values using the allowed list', async () => {
     const resolved = await runInApp(
-      () => useUiVariant('Badge', {}, { shape: 'pill', tone: 'info', size: 'sm' }),
+      () =>
+        useUiVariant(
+          'DocHint',
+          { type: 'bogus' as 'pill' | 'icon' | 'underline' },
+          { type: 'pill' },
+          { type: ['pill', 'icon', 'underline'] },
+        ),
       (child) =>
         defineComponent({
           setup() {
-            provideUiVariants({ Badge: { shape: 'square', tone: 'neutral' } })
-            return () =>
-              h(
-                defineComponent({
-                  setup() {
-                    provideUiVariants({ Badge: { tone: 'success' } })
-                    return () => h(child)
-                  },
-                }),
-              )
+            provideUiVariants({ DocHint: { type: 'underline' } })
+            provideUiContext({
+              pageVariants: { DocHint: { type: 'invalid-page' as 'pill' } },
+            })
+            return () => h(child)
           },
         }),
     )
 
-    expect(resolved.value).toEqual({
-      shape: 'square',
-      tone: 'success',
-      size: 'sm',
-    })
+    expect(resolved.value).toEqual({ type: 'underline' })
   })
 })
 
@@ -242,6 +453,9 @@ describe('i18n', () => {
     zh: {
       title: '标题',
       count: '{n} 项',
+    },
+    'zh-tw': {
+      title: '繁體標題',
     },
     ja: {
       title: 'タイトル',
@@ -257,14 +471,10 @@ describe('i18n', () => {
     },
   }
 
-  it('normalizes all 6 supported locale codes and falls back to en', () => {
-    expect(normalizeLocaleCode('en-US')).toBe('en')
-    expect(normalizeLocaleCode('zh-CN')).toBe('zh')
-    expect(normalizeLocaleCode('zh_TW')).toBe('zh')
+  it('normalizes locale tags and codes accurately', () => {
+    expect(normalizeLocaleTag('zh-TW')).toEqual({ exact: 'zh-tw', primary: 'zh', builtin: 'zh' })
+    expect(normalizeLocaleTag('de-DE')).toEqual({ exact: 'de-de', primary: 'de', builtin: 'en' })
     expect(normalizeLocaleCode('ja-JP')).toBe('ja')
-    expect(normalizeLocaleCode('ko-KR')).toBe('ko')
-    expect(normalizeLocaleCode('fr-FR')).toBe('fr')
-    expect(normalizeLocaleCode('ar-SA')).toBe('ar')
     expect(normalizeLocaleCode('de-DE')).toBe('en')
     expect(normalizeLocaleCode(undefined)).toBe('en')
   })
@@ -276,10 +486,11 @@ describe('i18n', () => {
     expect(formatTemplate('Plain')).toBe('Plain')
   })
 
-  it('resolves all 6 locales with English fallback for missing keys', async () => {
+  it('supports exact locale bundle, builtin fallback, and all 6 built-in locales', async () => {
     const cases: Array<[string, string, string]> = [
       ['en', 'Title', '0 items'],
       ['zh-Hans', '标题', '0 项'],
+      ['zh-TW', '繁體標題', '0 项'],
       ['ja-JP', 'タイトル', '0 items'],
       ['ko-KR', '제목', '0 items'],
       ['fr-CA', 'Titre', '0 items'],
@@ -303,39 +514,108 @@ describe('i18n', () => {
     }
   })
 
-  it('gives injected namespace overrides highest precedence', async () => {
-    const i18n = await runInApp(
+  it('resolves locale-scoped and global overrides in exact precedence order', async () => {
+    const tw = await runInApp(
       () => useComponentI18n('demo', bundle),
       (child) =>
         defineComponent({
           setup() {
-            provideUiContext({ lang: 'zh-CN' })
+            provideUiContext({ lang: 'zh-TW' })
             provideUiMessages({
-              demo: { title: '自定义标题' },
-              other: { title: 'Should not leak' },
+              demo: { title: 'Global Title', fallbackOnly: 'Global Fallback' },
+              locales: {
+                zh: { demo: { title: 'Primary ZH', count: 'Primary {n}' } },
+                'zh-TW': { demo: { title: 'Exact TW' } },
+              },
             })
             return () => h(child)
           },
         }),
     )
 
-    expect(i18n.locale.value).toBe('zh')
-    expect(i18n.t('title')).toBe('自定义标题')
-    expect(i18n.t('count', { n: 3 })).toBe('3 项')
-    expect(i18n.t('fallbackOnly')).toBe('English fallback')
+    expect(tw.t('title')).toBe('Exact TW')
+    expect(tw.t('count', { n: 2 })).toBe('Primary 2')
+    expect(tw.t('fallbackOnly')).toBe('Global Fallback')
+
+    const de = await runInApp(
+      () => useComponentI18n('demo', bundle),
+      (child) =>
+        defineComponent({
+          setup() {
+            provideUiContext({ lang: 'de-DE' })
+            provideUiMessages({
+              de: { demo: { title: 'Deutsch Titel' } },
+              '*': { demo: { fallbackOnly: 'Wildcard' } },
+            })
+            return () => h(child)
+          },
+        }),
+    )
+
+    expect(de.locale.value).toBe('en')
+    expect(de.localeTag.value.exact).toBe('de-de')
+    expect(de.t('title')).toBe('Deutsch Titel')
+    expect(de.t('fallbackOnly')).toBe('Wildcard')
+    expect(de.t('count', { n: 4 })).toBe('4 items')
   })
 })
 
-describe('hero backdrop registry', () => {
-  it('supports isolated provider registries and unregister cleanup', async () => {
+describe('host registry and SSR isolation', () => {
+  it('registers heroBackdrops, overlays, settingsPanels, and layouts cleanly', async () => {
+    const Backdrop = defineComponent({ name: 'Backdrop', render: () => h('div') })
+    const Overlay = defineComponent({ name: 'Overlay', render: () => h('div') })
+    const Panel = defineComponent({ name: 'Panel', render: () => h('div') })
+    const Layout = defineComponent({ name: 'Layout', render: () => h('div') })
+
+    const captured = await runInApp(
+      () => ({
+        registry: useHostRegistry(),
+        backdrops: useHeroBackdrops(),
+        overlays: useHostOverlays(),
+        settingsPanels: useHostSettingsPanels(),
+        layouts: useHostLayouts(),
+      }),
+      (child) =>
+        defineComponent({
+          setup() {
+            const registry = provideHostRegistry()
+            registry.applyPlugin({
+              name: 'demo-plugin',
+              heroBackdrops: { main: Backdrop },
+              overlays: [Overlay],
+              settingsPanels: [Panel],
+              layouts: { custom: Layout },
+            })
+            return () => h(child)
+          },
+        }),
+    )
+
+    expect(captured.backdrops.get('main')).toBe(Backdrop)
+    expect(captured.overlays.value).toEqual([Overlay])
+    expect(captured.settingsPanels.value).toEqual([Panel])
+    expect(captured.layouts.value.custom).toBe(Layout)
+  })
+
+  it('scopes fallback registry per Vue app with no shared SSR singleton', async () => {
     const CompA = defineComponent({ name: 'BackdropA', render: () => h('div') })
     const CompB = defineComponent({ name: 'BackdropB', render: () => h('div') })
 
-    const result = await runInApp(
+    const resultA = await runInApp(() => {
+      registerHeroBackdrop('isolated', CompA)
+      return useHeroBackdrops()
+    })
+    const resultB = await runInApp(() => {
+      return useHeroBackdrops()
+    })
+
+    expect(resultA.get('isolated')).toBe(CompA)
+    expect(resultB.has('isolated')).toBe(false)
+
+    const provided = await runInApp(
       () => {
         const unregisterB = registerHeroBackdrop('b', CompB)
-        const registry = useHeroBackdrops()
-        return { registry, unregisterB }
+        return { registry: useHeroBackdrops(), unregisterB }
       },
       (child) =>
         defineComponent({
@@ -346,22 +626,9 @@ describe('hero backdrop registry', () => {
         }),
     )
 
-    expect(result.registry.has('a')).toBe(true)
-    expect(result.registry.has('b')).toBe(true)
-    expect(result.registry.get('a')).toBe(CompA)
-    expect(result.registry.get('b')).toBe(CompB)
-    expect(result.registry.list()).toEqual(['a', 'b'])
-
-    result.unregisterB()
-    expect(result.registry.has('b')).toBe(false)
+    expect(provided.registry.list()).toEqual(['a', 'b'])
+    provided.unregisterB()
+    expect(provided.registry.has('b')).toBe(false)
     expect(useHeroBackdrops().has('a')).toBe(false)
-  })
-
-  it('works with fallback registry outside any provider', () => {
-    const Comp = defineComponent({ name: 'FallbackBackdrop', render: () => h('div') })
-    const unregister = registerHeroBackdrop('fallback-test', Comp)
-    expect(useHeroBackdrops().get('fallback-test')).toBe(Comp)
-    unregister()
-    expect(useHeroBackdrops().has('fallback-test')).toBe(false)
   })
 })

@@ -9,7 +9,33 @@ import {
 } from 'vue'
 import { AKARI_UI_CONTEXT_KEY, AKARI_UI_VARIANTS_KEY } from './symbols'
 
-export type AkariVariantMap = Record<string, Record<string, unknown>>
+export interface AkariComponentVariants {
+  DocHint?: { type?: 'pill' | 'icon' | 'underline'; [key: string]: unknown }
+  ImagePreview?: { type?: 'tinted' | 'neutral'; [key: string]: unknown }
+  CalloutBox?: { type?: 'tonal' | 'outlined' | 'accent-bar'; [key: string]: unknown }
+  LinkCard?: {
+    type?: 'compact' | 'cover' | 'post'
+    imageFit?: 'contain' | 'cover' | 'pixelated'
+    [key: string]: unknown
+  }
+  ChatTranscript?: { type?: 'im' | 'minimal' | 'terminal'; [key: string]: unknown }
+  CommandSpec?: { type?: 'card' | 'inline'; syntax?: 'cli' | 'prefix' | 'pattern'; [key: string]: unknown }
+  CliOptionsTable?: { type?: 'table' | 'list'; [key: string]: unknown }
+  ConfigSchemaTable?: { type?: 'table' | 'cards'; [key: string]: unknown }
+  CapabilityMatrix?: { type?: 'auto' | 'matrix' | 'single'; [key: string]: unknown }
+  ApiCatalog?: { type?: 'detailed' | 'compact'; [key: string]: unknown }
+  DependencyList?: { type?: 'auto' | 'collapsible' | 'pills'; [key: string]: unknown }
+  EntityMeta?: { type?: 'card' | 'inline'; [key: string]: unknown }
+  AliasBar?: { type?: 'inline' | 'pills'; [key: string]: unknown }
+  FactLine?: { type?: 'subtle' | 'tinted'; [key: string]: unknown }
+  InlineTagList?: { type?: 'conjunction' | 'chips'; [key: string]: unknown }
+  FluidWall?: { type?: 'interactive' | 'ambient' | 'static'; [key: string]: unknown }
+  ReviewTool?: { type?: 'floating' | 'compact'; [key: string]: unknown }
+  PixelPreview?: { type?: 'studio' | 'stage-only'; [key: string]: unknown }
+  [componentName: string]: Record<string, unknown> | undefined
+}
+
+export type AkariVariantMap = AkariComponentVariants
 
 export function mergeVariantMaps(
   base?: AkariVariantMap,
@@ -48,33 +74,67 @@ export function provideUiVariants(
   return merged
 }
 
+function hyphenate(name: string): string {
+  return name.replace(/\B([A-Z])/g, '-$1').toLowerCase()
+}
+
+function hasVnodeProp(
+  vnodeProps: Record<string, unknown> | null | undefined,
+  key: string,
+): boolean {
+  if (!vnodeProps) return false
+  return (
+    Object.prototype.hasOwnProperty.call(vnodeProps, key) ||
+    Object.prototype.hasOwnProperty.call(vnodeProps, hyphenate(key))
+  )
+}
+
 export function useUiVariant<P extends Record<string, unknown>, K extends keyof P>(
   componentName: string,
   props: P,
   defaults: { [T in K]-?: Exclude<P[T], undefined> },
+  allowed?: Partial<{ [T in K]: readonly Exclude<P[T], undefined>[] }>,
 ): ComputedRef<{ [T in K]: Exclude<P[T], undefined> }> {
-  const hasInstance = getCurrentInstance() !== null
-  const uiContext = hasInstance ? inject(AKARI_UI_CONTEXT_KEY, null) : null
-  const presetVariants = hasInstance ? inject(AKARI_UI_VARIANTS_KEY, null) : null
+  const instance = getCurrentInstance()
+  const uiContext = instance ? inject(AKARI_UI_CONTEXT_KEY, null) : null
+  const presetVariants = instance ? inject(AKARI_UI_VARIANTS_KEY, null) : null
 
   return computed(() => {
     const pageEntry = uiContext?.value.pageVariants[componentName]
     const presetEntry = presetVariants?.value[componentName]
+    const vnodeProps = instance?.vnode.props as Record<string, unknown> | null | undefined
     const resolved = {} as { [T in K]: Exclude<P[T], undefined> }
     const target = resolved as Record<K, unknown>
 
+    const isAllowed = (key: K, value: unknown): boolean => {
+      const list = allowed?.[key]
+      if (!list) return true
+      return list.includes(value as Exclude<P[K], undefined>)
+    }
+
     for (const key of Object.keys(defaults) as K[]) {
+      const keyStr = key as string
       const propValue = props[key]
-      if (propValue !== undefined) {
+      // Avoid Vue casting omitted Boolean props to `false` and shadowing page/preset overrides.
+      const isOmittedBoolean =
+        typeof defaults[key] === 'boolean' &&
+        propValue === false &&
+        instance !== null &&
+        !hasVnodeProp(vnodeProps, keyStr)
+
+      if (propValue !== undefined && !isOmittedBoolean && isAllowed(key, propValue)) {
         target[key] = propValue
         continue
       }
-      const keyStr = key as string
-      if (pageEntry && pageEntry[keyStr] !== undefined) {
+      if (pageEntry && pageEntry[keyStr] !== undefined && isAllowed(key, pageEntry[keyStr])) {
         target[key] = pageEntry[keyStr]
         continue
       }
-      if (presetEntry && presetEntry[keyStr] !== undefined) {
+      if (
+        presetEntry &&
+        presetEntry[keyStr] !== undefined &&
+        isAllowed(key, presetEntry[keyStr])
+      ) {
         target[key] = presetEntry[keyStr]
         continue
       }

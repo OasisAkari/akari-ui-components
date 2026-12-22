@@ -7,6 +7,7 @@ export {
 
 export {
   default as LinkCard,
+  type LinkCardImageFit,
   type LinkCardProps,
   type LinkCardType,
 } from './LinkCard.vue'

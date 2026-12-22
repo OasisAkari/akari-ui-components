@@ -1,8 +1,8 @@
 export {
   AKARI_GPU_KEY,
   AKARI_HERO_BACKDROPS_KEY,
-  AKARI_PIXEL_PREVIEW_CONFIG_KEY,
-  AKARI_REFERENCE_DATA_KEY,
+  AKARI_HOST_BRIDGE_DEFAULTS_KEY,
+  AKARI_HOST_REGISTRY_KEY,
   AKARI_UI_CONTEXT_KEY,
   AKARI_UI_MESSAGES_KEY,
   AKARI_UI_VARIANTS_KEY,
@@ -13,6 +13,7 @@ export {
   isSafeUrl,
   provideUiContext,
   useUiContext,
+  type AkariHostBridgeDefaults,
   type AkariMediaMeta,
   type AkariNavigateGuard,
   type AkariUiContext,
@@ -23,31 +24,58 @@ export {
   mergeVariantMaps,
   provideUiVariants,
   useUiVariant,
+  type AkariComponentVariants,
   type AkariVariantMap,
 } from './variants'
 
 export {
   formatTemplate,
   normalizeLocaleCode,
+  normalizeLocaleTag,
   provideUiMessages,
   useComponentI18n,
   type AkariComponentI18n,
   type AkariLocaleBundle,
   type AkariLocaleCode,
+  type AkariLocaleMessagesMap,
+  type AkariLocaleTag,
   type AkariMessagesOverride,
+  type AkariNamespaceMessages,
+  type NormalizedAkariMessagesOverride,
 } from './i18n'
 
 export {
+  formatInlineSegments,
+  parseInlineCode,
+  parseInlineNodes,
+  splitInlineParagraphs,
+  type InlineImageNode,
+  type InlineLinkNode,
+  type InlineNode,
+  type InlineTextSegment,
+  type ParseInlineOptions,
+  type RichInlineNode,
+} from './inlineFormat'
+
+export {
   createHeroBackdropRegistry,
+  createHostRegistry,
   provideHeroBackdrops,
+  provideHostRegistry,
   registerHeroBackdrop,
   useHeroBackdrops,
+  useHostLayouts,
+  useHostOverlays,
+  useHostRegistry,
+  useHostSettingsPanels,
   type AkariHeroBackdropRegistry,
   type AkariHostPlugin,
   type AkariHostPluginContext,
+  type AkariHostRegistry,
 } from './plugin'
 
 export {
+  acquireScrollLock,
   nextLayoutFrame,
   whenHostReady,
   type HostReadyOptions,
@@ -57,20 +85,7 @@ export {
   provideGpuTier,
   useGpuTier,
   type AkariGpuState,
-} from './gpu'
-
-export {
-  configureGpuDetector,
-  detectGpuTier,
-  getGpuTier,
-  hasUsableGpu,
-  probeGpuEnvironment,
-  resetGpuTierCache,
-  type GpuClassifierMatch,
-  type GpuClassifierRule,
-  type GpuDetectOptions,
   type GpuDetectionResult,
-  type GpuProbeSnapshot,
   type GpuTier,
   type GpuTierServiceOptions,
-} from '../gpu'
+} from './gpu'

@@ -42,50 +42,6 @@ function logDebug(msg: string, debug: boolean): void {
   }
 }
 
-function checkWebGL1(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(window.WebGLRenderingContext && canvas.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
-
-function checkWebGL2(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(window.WebGL2RenderingContext && canvas.getContext('webgl2'))
-  } catch {
-    return false
-  }
-}
-
-function getWebGLInfo(): { vendor: string; renderer: string } {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl')
-    if (!gl) {
-      return { vendor: '', renderer: '' }
-    }
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
-    if (/Firefox/.test(ua)) {
-      return {
-        vendor: String(gl.getParameter(gl.VENDOR) ?? ''),
-        renderer: String(gl.getParameter(gl.RENDERER) ?? ''),
-      }
-    }
-    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
-    if (debugInfo != null) {
-      return {
-        vendor: String(gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) ?? ''),
-        renderer: String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? ''),
-      }
-    }
-    return { vendor: '', renderer: '' }
-  } catch {
-    return { vendor: '', renderer: '' }
-  }
-}
-
 async function checkWebGpuSupport(): Promise<boolean> {
   if (typeof navigator === 'undefined') return false
   const nav = navigator as Navigator & {
@@ -128,9 +84,50 @@ export function probeGpuEnvironment(): GpuProbeSnapshot {
   const nav = typeof navigator !== 'undefined' ? navigator : window.navigator
   const userAgent = nav?.userAgent ?? ''
   const navVendor = nav?.vendor ?? ''
-  const webgl1 = checkWebGL1()
-  const webgl2 = webgl1 ? checkWebGL2() : false
-  const { vendor, renderer } = webgl1 && webgl2 ? getWebGLInfo() : { vendor: '', renderer: '' }
+
+  let webgl1 = false
+  let webgl2 = false
+  let vendor = ''
+  let renderer = ''
+
+  try {
+    const canvas = document.createElement('canvas')
+    let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null
+
+    if (window.WebGL2RenderingContext) {
+      gl = canvas.getContext('webgl2') as WebGL2RenderingContext | null
+      if (gl) {
+        webgl2 = true
+        webgl1 = true
+      }
+    }
+
+    if (!gl && window.WebGLRenderingContext) {
+      gl = canvas.getContext('webgl') as WebGLRenderingContext | null
+      if (gl) {
+        webgl1 = true
+      }
+    }
+
+    if (gl) {
+      try {
+        if (/Firefox/.test(userAgent)) {
+          vendor = String(gl.getParameter(gl.VENDOR) ?? '')
+          renderer = String(gl.getParameter(gl.RENDERER) ?? '')
+        } else {
+          const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
+          if (debugInfo != null) {
+            vendor = String(gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) ?? '')
+            renderer = String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? '')
+          }
+        }
+      } finally {
+        gl.getExtension('WEBGL_lose_context')?.loseContext()
+      }
+    }
+  } catch {
+    // Keep safe defaults when canvas/WebGL probing fails.
+  }
 
   return {
     webgl1,

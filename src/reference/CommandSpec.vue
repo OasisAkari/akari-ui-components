@@ -2,7 +2,8 @@
 import type { ParamSpec } from './commandParser'
 import type { EntityBadge } from './context'
 
-export type CommandSpecType = 'cli' | 'prefix' | 'pattern'
+export type CommandSpecSyntax = 'cli' | 'prefix' | 'pattern'
+export type CommandSpecType = 'card' | 'inline'
 
 export interface CommandSpecOption {
   flag: string
@@ -12,6 +13,7 @@ export interface CommandSpecOption {
 export interface CommandSpecProps {
   usage: string | string[]
   prefix?: string
+  syntax?: CommandSpecSyntax
   type?: CommandSpecType
   kind?: string
   badges?: EntityBadge[]
@@ -48,19 +50,30 @@ const props = withDefaults(defineProps<CommandSpecProps>(), {
   params: () => [],
 })
 
-const variant = useUiVariant('CommandSpec', props, {
-  type: 'cli' as CommandSpecType,
-})
+const variant = useUiVariant(
+  'CommandSpec',
+  props,
+  { type: 'card' as CommandSpecType },
+  { type: ['card', 'inline'] as const },
+)
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()
 
 const resolvedType = computed<CommandSpecType>(() => variant.value.type)
 
+const effectiveSyntax = computed<CommandSpecSyntax>(() => {
+  if (props.syntax) {
+    return props.syntax
+  }
+  const hasPrefix = Boolean(props.prefix || refData.value.commandPrefix)
+  return hasPrefix ? 'prefix' : 'cli'
+})
+
 const usages = computed<string[]>(() => (Array.isArray(props.usage) ? props.usage : [props.usage]))
 
 const effectivePrefix = computed<string>(() => {
-  if (resolvedType.value !== 'prefix') {
+  if (effectiveSyntax.value === 'pattern') {
     return ''
   }
   return props.prefix !== undefined ? props.prefix : (refData.value.commandPrefix ?? '')
@@ -206,7 +219,9 @@ onBeforeUnmount(() => {
 <template>
   <section
     class="akari-command-spec"
+    :class="`akari-command-spec--${resolvedType}`"
     data-akari-block="flow"
+    :data-syntax="effectiveSyntax"
     :data-type="resolvedType"
   >
     <p v-if="resolvedBadges.length" class="akari-command-spec__meta">
@@ -219,12 +234,20 @@ onBeforeUnmount(() => {
           badge.classKey ? `akari-command-spec__badge--${badge.classKey}` : '',
         ]"
       >
-        <m3e-icon
-          v-if="badge.icon"
-          class="akari-command-spec__badge-icon"
-          :name.attr="badge.icon"
-          aria-hidden="true"
-        ></m3e-icon>
+        <slot name="badge-icon" :badge="badge">
+          <component
+            v-if="badge.icon && typeof badge.icon !== 'string'"
+            :is="badge.icon"
+            class="akari-command-spec__badge-icon"
+            aria-hidden="true"
+          />
+          <m3e-icon
+            v-else-if="typeof badge.icon === 'string' && badge.icon"
+            class="akari-command-spec__badge-icon"
+            :name.attr="badge.icon"
+            aria-hidden="true"
+          ></m3e-icon>
+        </slot>
         <span>{{ badge.label }}</span>
       </span>
     </p>
@@ -316,6 +339,19 @@ onBeforeUnmount(() => {
 .akari-command-spec {
   margin: var(--akari-ui-command-spec-margin, 8px 0 16px);
   color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-command-spec--card {
+  padding: var(--akari-ui-command-spec-padding, 12px 16px);
+  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border-radius: var(--akari-ui-command-spec-radius, var(--md-sys-shape-corner-large, 20px));
+  background: var(--md-sys-color-surface-container-low, #f7f2fa);
+}
+
+.akari-command-spec--inline {
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
 .akari-command-spec__meta {
@@ -446,7 +482,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset-block-start: calc(100% + 8px);
   inset-inline-start: 0;
-  z-index: 30;
+  z-index: var(--akari-ui-z-popover, 30);
   display: flex;
   flex-direction: column;
   gap: 2px;

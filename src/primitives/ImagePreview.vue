@@ -16,9 +16,13 @@ export type ImagePreviewProps = {
   origin?: HTMLElement | null
   /** Optional dimensions and dominant color overriding `resolveMediaMeta`. */
   meta?: AkariMediaMeta | null
+  /** Optional teleport target selector overriding `uiContext.teleportTarget`. */
+  teleportTo?: string
   /** Loading placeholder variant (4-tier resolved). */
   type?: ImagePreviewType
 }
+
+const IMAGE_PREVIEW_TYPES = ['tinted', 'neutral'] as const
 </script>
 
 <script setup lang="ts">
@@ -33,7 +37,13 @@ import '@m3e/icons/outlined/restart_alt'
 import '@m3e/icons/outlined/close'
 
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
-import { useComponentI18n, useUiContext, useUiVariant, type AkariMediaMeta as MediaMeta } from '../core'
+import {
+  acquireScrollLock,
+  useComponentI18n,
+  useUiContext,
+  useUiVariant,
+  type AkariMediaMeta as MediaMeta,
+} from '../core'
 import { IMAGE_PREVIEW_LOCALES } from './i18n'
 import {
   IMAGE_PREVIEW_ZOOM_STEP,
@@ -61,11 +71,17 @@ const props = withDefaults(defineProps<ImagePreviewProps>(), {
   open: null,
   origin: null,
   meta: undefined,
+  teleportTo: undefined,
 })
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const uiContext = useUiContext()
-const variant = useUiVariant('ImagePreview', props, { type: 'tinted' })
+const variant = useUiVariant(
+  'ImagePreview',
+  props,
+  { type: 'tinted' },
+  { type: IMAGE_PREVIEW_TYPES },
+)
 const resolvedType = computed<ImagePreviewType>(() => variant.value.type)
 const { t } = useComponentI18n('imagePreview', IMAGE_PREVIEW_LOCALES)
 
@@ -141,12 +157,7 @@ const overlayStyle = computed<Record<string, string>>(() => ({
     : {}),
 }))
 
-const teleportTarget = computed<string>(() => {
-  if (typeof document !== 'undefined' && document.querySelector('.akari-frame')) {
-    return '.akari-frame'
-  }
-  return 'body'
-})
+const teleportTarget = computed<string>(() => props.teleportTo || uiContext.value.teleportTarget || 'body')
 
 const SCRIM_IN: KeyframeAnimationOptions = {
   duration: 350,
@@ -172,7 +183,7 @@ let morph: Animation | null = null
 let scrim: Animation | null = null
 let closing = false
 let lastTrigger: HTMLElement | null = null
-let previousRootOverflow = ''
+let releaseScrollLock: (() => void) | null = null
 let thumbElement: HTMLImageElement | null = null
 let thumbSource: string | null = null
 let drag: {
@@ -426,6 +437,7 @@ function fadeScrim(from: number, to: number, options: KeyframeAnimationOptions):
   }
   scrim?.cancel()
   scrim = element.animate([{ opacity: from }, { opacity: to }], options)
+  scrim.finished?.catch(() => undefined)
   return scrim
 }
 
@@ -615,12 +627,14 @@ watch(visible, async (value, previous) => {
     emit('update:open', value)
   }
   if (value) {
-    previousRootOverflow = document.documentElement.style.overflow
-    document.documentElement.style.overflow = 'hidden'
+    if (!releaseScrollLock) {
+      releaseScrollLock = acquireScrollLock()
+    }
     await nextTick()
     dialog.value?.focus({ preventScroll: true })
   } else if (previous) {
-    document.documentElement.style.overflow = previousRootOverflow
+    releaseScrollLock?.()
+    releaseScrollLock = null
     await nextTick()
     lastTrigger?.focus({ preventScroll: true })
   }
@@ -652,9 +666,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
   thumbElement?.removeEventListener('load', onThumbSettled)
   thumbElement?.removeEventListener('error', onThumbSettled)
-  if (visible.value) {
-    document.documentElement.style.overflow = previousRootOverflow
-  }
+  releaseScrollLock?.()
+  releaseScrollLock = null
 })
 </script>
 
@@ -920,7 +933,7 @@ onBeforeUnmount(() => {
 .akari-image-preview__overlay {
   position: fixed;
   inset: 0;
-  z-index: 3000;
+  z-index: var(--akari-ui-z-modal, 3000);
   display: grid;
   place-items: center;
   padding: 24px;

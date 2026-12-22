@@ -13,18 +13,27 @@ export interface FactLineProps {
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useUiVariant } from '../core'
-import { templateSegments } from './commandParser'
+import {
+  parseInlineNodes,
+  splitInlineParagraphs,
+  useUiContext,
+  useUiVariant,
+  type InlineNode,
+} from '../core'
 
 const props = defineProps<FactLineProps>()
 
-const variant = useUiVariant('FactLine', props, {
-  type: 'subtle' as FactLineType,
-})
+const variant = useUiVariant(
+  'FactLine',
+  props,
+  { type: 'subtle' as FactLineType },
+  { type: ['subtle', 'tinted'] as const },
+)
 
+const uiContext = useUiContext()
 const resolvedType = computed<FactLineType>(() => variant.value.type)
 
-const lines = computed<FactSegment[][]>(() => {
+const lines = computed<InlineNode[][]>(() => {
   if (props.paragraphs?.length) {
     return props.paragraphs
   }
@@ -32,12 +41,9 @@ const lines = computed<FactSegment[][]>(() => {
     return [props.segments]
   }
   if (props.text) {
-    return props.text
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => templateSegments(line))
-      .filter((segs) => segs.length > 0)
+    return splitInlineParagraphs(props.text)
+      .map((line) => parseInlineNodes(line, { resolveUrl: uiContext.value.resolveUrl }))
+      .filter((nodes) => nodes.length > 0)
   }
   return []
 })
@@ -52,9 +58,21 @@ const lines = computed<FactSegment[][]>(() => {
     :data-type="resolvedType"
   >
     <p v-for="(line, lineIndex) in lines" :key="lineIndex" class="akari-fact-line__text">
-      <template v-for="(segment, index) in line" :key="index">
-        <code v-if="'code' in segment" class="akari-fact-line__code">{{ segment.code }}</code>
-        <span v-else>{{ segment.text }}</span>
+      <template v-for="(node, index) in line" :key="index">
+        <a
+          v-if="'link' in node"
+          class="akari-fact-line__link"
+          :href="node.link.href"
+          :target="node.link.external ? '_blank' : undefined"
+          :rel="node.link.external ? 'noopener noreferrer' : undefined"
+        >
+          <template v-for="(child, childIndex) in node.link.children" :key="childIndex">
+            <code v-if="'code' in child" class="akari-fact-line__code">{{ child.code }}</code>
+            <span v-else>{{ child.text }}</span>
+          </template>
+        </a>
+        <code v-else-if="'code' in node" class="akari-fact-line__code">{{ node.code }}</code>
+        <span v-else>{{ node.text }}</span>
       </template>
     </p>
   </div>
@@ -91,6 +109,16 @@ const lines = computed<FactSegment[][]>(() => {
   overflow-wrap: anywhere;
 }
 
+.akari-fact-line__link {
+  color: var(--md-sys-color-primary, #6750a4);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.akari-fact-line__link:hover {
+  text-decoration-thickness: 2px;
+}
+
 .akari-fact-line__code {
   padding: 2px 7px;
   border: none;
@@ -101,7 +129,7 @@ const lines = computed<FactSegment[][]>(() => {
   font-size: 0.8125rem;
 }
 
-:global(:is([scheme='dark'], [data-theme='dark'])) .akari-fact-line__code {
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line__code {
   background-color: var(--md-sys-color-surface-container, #211f26);
 }
 </style>

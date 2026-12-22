@@ -1,7 +1,9 @@
 import { useData, useRoute, useRouter, withBase } from 'vitepress'
 import {
   computed,
+  getCurrentInstance,
   getCurrentScope,
+  inject,
   onScopeDispose,
   type App,
   type Component,
@@ -10,32 +12,44 @@ import {
 } from 'vue'
 import {
   AKARI_HERO_BACKDROPS_KEY,
-  createHeroBackdropRegistry,
+  AKARI_HOST_BRIDGE_DEFAULTS_KEY,
+  AKARI_HOST_REGISTRY_KEY,
+  createHostRegistry,
   isExternalUrl,
   isSafeUrl,
   provideUiContext,
   type AkariHeroBackdropRegistry,
   type AkariHostPlugin,
+  type AkariHostRegistry,
   type AkariMediaMeta,
   type AkariNavigateGuard,
   type AkariVariantMap,
+  type HostReadyOptions,
   type ResolvedAkariUiContext,
 } from '../core'
 
 export interface VitePressUiBridgeOptions {
   resolveMediaMeta?: (src: string) => AkariMediaMeta | null
   contentSelector?: string
+  teleportTarget?: string
+  hostReady?: HostReadyOptions
 }
 
 export interface VitePressUiPluginOptions {
   components?: Record<string, Component>
   plugins?: AkariHostPlugin[]
   resolveMediaMeta?: (src: string) => AkariMediaMeta | null
+  contentSelector?: string
+  teleportTarget?: string
   router?: unknown
 }
 
 export interface VitePressUiPlugin extends ObjectPlugin {
+  readonly registry: AkariHostRegistry
   readonly heroBackdrops: AkariHeroBackdropRegistry
+  readonly overlays: readonly Component[]
+  readonly settingsPanels: readonly Component[]
+  readonly layouts: Readonly<Record<string, Component>>
   readonly resolveMediaMeta?: (src: string) => AkariMediaMeta | null
   install(app: App): void
 }
@@ -64,6 +78,7 @@ export function provideVitePressUiBridge(
   const { lang, site, title, page, frontmatter } = useData()
   const route = useRoute()
   const router = useRouter()
+  const bridgeDefaults = getCurrentInstance() ? inject(AKARI_HOST_BRIDGE_DEFAULTS_KEY, null) : null
 
   const guards = new Set<AkariNavigateGuard>()
   let previousHandler: RouteChangeHandler | undefined
@@ -74,10 +89,9 @@ export function provideVitePressUiBridge(
       const prevResult = await previousHandler(to)
       if (prevResult === false) return false
     }
-    for (const guard of Array.from(guards)) {
-      const result = await guard(to)
-      if (result === false) return false
-    }
+    if (guards.size === 0) return undefined
+    const results = await Promise.all(Array.from(guards, (guard) => guard(to)))
+    if (results.some((result) => result === false)) return false
     return undefined
   }
 
@@ -132,9 +146,11 @@ export function provideVitePressUiBridge(
       }
       return withBase(href)
     },
-    resolveMediaMeta: options.resolveMediaMeta,
+    resolveMediaMeta: options.resolveMediaMeta ?? bridgeDefaults?.resolveMediaMeta,
     onBeforeNavigate,
-    contentSelector: options.contentSelector,
+    contentSelector: options.contentSelector ?? bridgeDefaults?.contentSelector ?? '.vp-doc',
+    teleportTarget: options.teleportTarget ?? bridgeDefaults?.teleportTarget ?? 'body',
+    hostReady: options.hostReady ?? bridgeDefaults?.hostReady,
   }))
 
   return provideUiContext(context)
@@ -143,13 +159,30 @@ export function provideVitePressUiBridge(
 export function createVitePressUiPlugin(
   options: VitePressUiPluginOptions = {},
 ): VitePressUiPlugin {
-  const heroBackdrops = createHeroBackdropRegistry()
+  const registry = createHostRegistry()
+
+  // Register static plugin contributions eagerly so plugin.* fields are readable before install().
+  if (options.plugins) {
+    for (const plugin of options.plugins) {
+      registry.applyPlugin(plugin)
+    }
+  }
 
   return {
-    heroBackdrops,
+    registry,
+    heroBackdrops: registry.heroBackdrops,
+    overlays: registry.overlays,
+    settingsPanels: registry.settingsPanels,
+    layouts: registry.layouts,
     resolveMediaMeta: options.resolveMediaMeta,
     install(app: App) {
-      app.provide(AKARI_HERO_BACKDROPS_KEY, heroBackdrops)
+      app.provide(AKARI_HOST_REGISTRY_KEY, registry)
+      app.provide(AKARI_HERO_BACKDROPS_KEY, registry.heroBackdrops)
+      app.provide(AKARI_HOST_BRIDGE_DEFAULTS_KEY, {
+        resolveMediaMeta: options.resolveMediaMeta,
+        contentSelector: options.contentSelector ?? '.vp-doc',
+        teleportTarget: options.teleportTarget ?? 'body',
+      })
 
       if (options.components) {
         for (const [name, component] of Object.entries(options.components)) {
@@ -159,11 +192,6 @@ export function createVitePressUiPlugin(
 
       if (options.plugins) {
         for (const plugin of options.plugins) {
-          if (plugin.heroBackdrops) {
-            for (const [name, component] of Object.entries(plugin.heroBackdrops)) {
-              heroBackdrops.register(name, component)
-            }
-          }
           plugin.setup?.({ app, router: options.router })
         }
       }

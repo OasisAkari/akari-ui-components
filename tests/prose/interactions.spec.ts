@@ -1,0 +1,204 @@
+// @vitest-environment happy-dom
+import { createApp, defineComponent, h, nextTick } from 'vue'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import { provideUiContext } from '../../src/core'
+import { CalloutBox, ChatTranscript, type ChatTranscriptProps } from '../../src/prose'
+
+const cleanups: Array<() => void> = []
+
+beforeAll(() => {
+  if (typeof HTMLElement.prototype.attachInternals !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+      configurable: true,
+      value() {
+        return {
+          states: new Set<string>(),
+          setFormValue() {},
+          setValidity() {},
+          checkValidity: () => true,
+          reportValidity: () => true,
+          role: null,
+          ariaDisabled: null,
+        }
+      },
+    })
+  }
+})
+
+afterEach(() => {
+  while (cleanups.length) {
+    cleanups.pop()?.()
+  }
+  document.body.innerHTML = ''
+  vi.useRealTimers()
+})
+
+function mountComponent<T extends object>(
+  component: unknown,
+  props: T,
+  setupContext?: () => void,
+): HTMLElement {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const app = createApp(
+    defineComponent({
+      setup() {
+        setupContext?.()
+        return () => h(component as never, props)
+      },
+    }),
+  )
+  app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+  app.mount(host)
+  cleanups.push(() => app.unmount())
+  return host
+}
+
+describe('prose DOM interactions (happy-dom)', () => {
+  it('toggles CalloutBox collapsible body visibility and aria-expanded', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render() {
+          return h(
+            CalloutBox,
+            { collapsible: true, defaultOpen: false, title: 'More info' },
+            { default: () => h('p', 'Hidden details') },
+          )
+        },
+      }),
+    )
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    app.mount(host)
+    cleanups.push(() => app.unmount())
+
+    const toggle = host.querySelector<HTMLButtonElement>('.callout-box__toggle')
+    const body = host.querySelector<HTMLElement>('.callout-box__body')
+    expect(toggle).not.toBeNull()
+    expect(body).not.toBeNull()
+    expect(toggle!.getAttribute('aria-expanded')).toBe('false')
+    expect(body!.style.display).toBe('none')
+
+    toggle!.click()
+    await nextTick()
+    expect(toggle!.getAttribute('aria-expanded')).toBe('true')
+    expect(body!.style.display).toBe('')
+
+    toggle!.click()
+    await nextTick()
+    expect(toggle!.getAttribute('aria-expanded')).toBe('false')
+    expect(body!.style.display).toBe('none')
+  })
+
+  it('handles ChatTranscript button reply, oneShot disabling, dismiss, and reset', async () => {
+    vi.useFakeTimers()
+
+    const host = mountComponent<ChatTranscriptProps>(ChatTranscript, {
+      log: ['user: start', 'assistant: choose an option'],
+      oneShot: true,
+      buttons: [
+        {
+          label: 'Option A',
+          reply: ['assistant: Loaded A'],
+          buttons: [{ label: 'Dismiss', dismiss: true }],
+        },
+        {
+          label: 'Option B',
+          reply: ['assistant: Loaded B'],
+        },
+      ],
+    })
+
+    const initialButtons = host.querySelectorAll<HTMLButtonElement>('.chat-transcript__button')
+    expect(initialButtons).toHaveLength(2)
+    expect(host.textContent).not.toContain('Loaded A')
+
+    const resetBtn = host.querySelector<HTMLButtonElement>('.chat-transcript__reset')
+    expect(resetBtn).not.toBeNull()
+    expect(resetBtn!.disabled).toBe(true)
+
+    initialButtons[0]!.click()
+    await vi.advanceTimersByTimeAsync(400)
+    await nextTick()
+
+    expect(host.textContent).toContain('Loaded A')
+    // Sibling button disabled under oneShot mode
+    const afterClickButtons = host.querySelectorAll<HTMLButtonElement>('.chat-transcript__button')
+    expect(afterClickButtons[0]!.disabled).toBe(true)
+    expect(afterClickButtons[1]!.disabled).toBe(true)
+    expect(resetBtn!.disabled).toBe(false)
+
+    // Reset restores initial state and re-enables buttons
+    resetBtn!.click()
+    await nextTick()
+    expect(resetBtn!.disabled).toBe(true)
+    expect(host.textContent).not.toContain('Loaded A')
+    const resetButtons = host.querySelectorAll<HTMLButtonElement>('.chat-transcript__button')
+    expect(resetButtons[0]!.disabled).toBe(false)
+    expect(resetButtons[1]!.disabled).toBe(false)
+
+    // Clicking Option A again and dismissing removes the appended group
+    resetButtons[0]!.click()
+    await vi.advanceTimersByTimeAsync(400)
+    await nextTick()
+    expect(host.textContent).toContain('Loaded A')
+    const dismissBtn = host.querySelectorAll<HTMLButtonElement>('.chat-transcript__button')[2]!
+    expect(dismissBtn.textContent?.trim()).toBe('Dismiss')
+    dismissBtn.click()
+    await nextTick()
+    expect(host.textContent).not.toContain('Loaded A')
+    expect(resetBtn!.disabled).toBe(true)
+  })
+
+  it('lazily loads markdown-it only for markdown bubbles and sanitizes output', async () => {
+    const host = mountComponent<ChatTranscriptProps>(
+      ChatTranscript,
+      {
+        messages: [
+          {
+            role: 'assistant',
+            markdown: true,
+            text:
+              '**Bold text**\n' +
+              '<script>alert(1)</script>\n' +
+              '[Evil](javascript:alert(2))\n' +
+              '[Docs](https://example.com)\n' +
+              '[Local](/guide)\n' +
+              '![Bad](javascript:alert(3))\n' +
+              '![Shot](/img/shot.png){natural}',
+          },
+        ],
+      },
+      () => {
+        provideUiContext({ resolveUrl: (href) => `/base${href}` })
+      },
+    )
+
+    // Allow dynamic import('markdown-it') to settle and re-render reactively.
+    await vi.waitFor(
+      () => {
+        expect(host.querySelector('.chat-transcript__markdown strong')?.textContent).toBe('Bold text')
+      },
+      { timeout: 3000 },
+    )
+
+    const markdownBlocks = host.querySelectorAll('.chat-transcript__markdown')
+    expect(markdownBlocks).toHaveLength(2)
+    const html = Array.from(markdownBlocks)
+      .map((el) => el.innerHTML)
+      .join('\n')
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).not.toContain('href="javascript:')
+    expect(html).not.toContain('src="javascript:')
+    expect(html).toContain('href="https://example.com"')
+    expect(html).toContain('target="_blank"')
+    expect(html).toContain('rel="noreferrer noopener"')
+    expect(html).toContain('href="/base/guide"')
+    expect(html).toContain('chat-transcript__image--natural')
+    expect(html).toContain('data-akari-media="managed"')
+    expect(html).toContain('src="/base/img/shot.png"')
+  })
+})

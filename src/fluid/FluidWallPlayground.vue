@@ -1,3 +1,10 @@
+<script lang="ts">
+export interface FluidWallPlaygroundProps {
+  /** Optional localStorage key for saved presets. */
+  storageKey?: string;
+}
+</script>
+
 <script setup lang="ts">
 /**
  * Live playground for `<FluidWall>`: the wall below is the real tag, and
@@ -27,6 +34,10 @@ import type { VineBotanicalPart, VinePart } from "./vineMeta";
 import { useComponentI18n } from "../core";
 import { FLUID_DEMO_LOCALES } from "./i18n";
 import FluidWall from "./FluidWall.vue";
+
+const props = withDefaults(defineProps<FluidWallPlaygroundProps>(), {
+  storageKey: "akari.fluid.wall.playground.presets.v1",
+});
 
 const { t } = useComponentI18n("fluidDemo", FLUID_DEMO_LOCALES);
 
@@ -725,7 +736,7 @@ function randomize(): void {
   }
 }
 
-const PRESET_STORE = "akari.fluid.wall.playground.presets.v1";
+
 
 function snapshotPlayground(): FluidPlaygroundSnapshot {
   return {
@@ -828,7 +839,7 @@ function applyPlaygroundSnapshot(config: FluidPlaygroundSnapshot): void {
 
 function readPresets(): void {
   try {
-    const raw = window.localStorage.getItem(PRESET_STORE);
+    const raw = window.localStorage.getItem(props.storageKey);
     if (!raw) return;
     const parsed = JSON.parse(raw) as FluidPlaygroundPreset[];
     if (Array.isArray(parsed)) {
@@ -842,7 +853,7 @@ function readPresets(): void {
 
 function persistPresets(): void {
   try {
-    window.localStorage.setItem(PRESET_STORE, JSON.stringify(presets.value));
+    window.localStorage.setItem(props.storageKey, JSON.stringify(presets.value));
   } catch {
     // Storage can be blocked; the presets still work for this tab.
   }
@@ -986,7 +997,7 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
           <label class="fluid-playground__field">
             <span>{{ t("fluidDemoTextureTone") }}</span>
             <select v-model="textureTone" :disabled="overlayDisabled">
-              <option value="auto">{{ t("dockDemoAuto") }}</option>
+              <option value="auto">{{ t("fluidDemoAuto") }}</option>
               <option value="ink">{{ t("fluidDemoToneInk") }}</option>
               <option value="light">{{ t("fluidDemoToneLight") }}</option>
             </select>
@@ -1071,9 +1082,9 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
           <label class="fluid-playground__field">
             <span>{{ t("fluidDemoLight") }}</span>
             <select v-model="light">
-              <option value="start">{{ t("dockDemoStart") }}</option>
-              <option value="center">{{ t("dockDemoCenter") }}</option>
-              <option value="end">{{ t("dockDemoEnd") }}</option>
+              <option value="start">{{ t("fluidDemoStart") }}</option>
+              <option value="center">{{ t("fluidDemoCenter") }}</option>
+              <option value="end">{{ t("fluidDemoEnd") }}</option>
             </select>
           </label>
           <label
@@ -1118,7 +1129,7 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
             <label class="fluid-playground__field">
               <span>{{ t("fluidDemoPopout") }}</span>
               <select v-model="popout">
-                <option value="auto">{{ t("dockDemoAuto") }}</option>
+                <option value="auto">{{ t("fluidDemoAuto") }}</option>
                 <option value="on">{{ t("fluidDemoOn") }}</option>
                 <option value="off">{{ t("fluidDemoOff") }}</option>
               </select>
@@ -1126,7 +1137,7 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
             <label class="fluid-playground__field">
               <span>{{ t("fluidDemoInward") }}</span>
               <select v-model="inward">
-                <option value="auto">{{ t("dockDemoAuto") }}</option>
+                <option value="auto">{{ t("fluidDemoAuto") }}</option>
                 <option value="on">{{ t("fluidDemoOn") }}</option>
                 <option value="off">{{ t("fluidDemoOff") }}</option>
               </select>
@@ -1252,7 +1263,7 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
             <label class="fluid-playground__field">
               <span>{{ t("fluidDemoMoteBlend") }}</span>
               <select v-model="moteBlend">
-                <option value="auto">{{ t("dockDemoAuto") }}</option>
+                <option value="auto">{{ t("fluidDemoAuto") }}</option>
                 <option value="normal">{{ t("fluidDemoBlendNormal") }}</option>
                 <option value="additive">{{ t("fluidDemoBlendScreen") }}</option>
                 <option value="multiply">{{ t("fluidDemoBlendMultiply") }}</option>
@@ -1409,7 +1420,7 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
 
 .fluid-playground__stage {
   position: sticky;
-  top: calc(var(--akari-doc-app-bar-height, 64px) + 20px);
+  top: calc(var(--akari-ui-fluid-app-bar-height, 64px) + 20px);
   align-self: start;
   z-index: 2;
   display: grid;

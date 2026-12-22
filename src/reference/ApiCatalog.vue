@@ -23,9 +23,12 @@ import { REFERENCE_LOCALES, type ReferenceMessages } from './i18n'
 
 const props = defineProps<ApiCatalogProps>()
 
-const variant = useUiVariant('ApiCatalog', props, {
-  type: 'detailed' as ApiCatalogType,
-})
+const variant = useUiVariant(
+  'ApiCatalog',
+  props,
+  { type: 'detailed' as ApiCatalogType },
+  { type: ['detailed', 'compact'] as const },
+)
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()

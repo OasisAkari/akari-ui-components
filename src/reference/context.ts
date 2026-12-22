@@ -4,17 +4,17 @@ import {
   inject,
   provide,
   toValue,
+  type Component,
   type ComputedRef,
   type InjectionKey,
   type MaybeRefOrGetter,
 } from 'vue'
-import { AKARI_REFERENCE_DATA_KEY } from '../core'
 
 export type EntityBadgeTone = 'neutral' | 'primary' | 'secondary' | 'tertiary' | 'error'
 
 export interface TaxonomyEntry {
   label: string
-  icon?: string
+  icon?: string | Component
   tone?: EntityBadgeTone
 }
 
@@ -23,13 +23,13 @@ export interface EntityBadge {
   taxonomy?: string
   key?: string
   prefix?: string
-  icon?: string
+  icon?: string | Component
   tone?: EntityBadgeTone
 }
 
 export interface ResolvedEntityBadge {
   label: string
-  icon?: string
+  icon?: string | Component
   tone: EntityBadgeTone
   classKey?: string
 }
@@ -133,22 +133,64 @@ export interface ReferenceData {
   taxonomies?: Record<string, Record<string, TaxonomyEntry>>
 }
 
-const REFERENCE_DATA_KEY = AKARI_REFERENCE_DATA_KEY as InjectionKey<ComputedRef<ReferenceData>>
+export type ResolvedReferenceData = ReferenceData
 
-const EMPTY_REFERENCE_DATA: ReferenceData = {}
+export interface ProvideReferenceDataOptions {
+  replaceApis?: boolean
+}
+
+export const AKARI_REFERENCE_DATA_KEY: InjectionKey<ComputedRef<ResolvedReferenceData>> =
+  Symbol.for('akari:reference-data')
+
+const EMPTY_REFERENCE_DATA: ResolvedReferenceData = {}
+
+function mergeApiGroups(
+  base?: ReferenceApiGroup[],
+  override?: ReferenceApiGroup[],
+): ReferenceApiGroup[] | undefined {
+  if (!base && !override) return undefined
+  if (!base) return override ? [...override] : undefined
+  if (!override) return [...base]
+
+  const merged = [...base]
+  const indexByName = new Map<string, number>()
+  for (let i = 0; i < merged.length; i += 1) {
+    const group = merged[i]
+    if (group) {
+      indexByName.set(group.name, i)
+    }
+  }
+  for (const group of override) {
+    const existingIndex = indexByName.get(group.name)
+    if (existingIndex !== undefined) {
+      merged[existingIndex] = group
+    } else {
+      indexByName.set(group.name, merged.length)
+      merged.push(group)
+    }
+  }
+  return merged
+}
 
 export function provideReferenceData(
   data: ReferenceData | MaybeRefOrGetter<ReferenceData>,
-): ComputedRef<ReferenceData> {
-  const parent = getCurrentInstance() ? inject(REFERENCE_DATA_KEY, null) : null
-  const resolved = computed<ReferenceData>(() => {
+  options?: ProvideReferenceDataOptions,
+): ComputedRef<ResolvedReferenceData> {
+  const parent = getCurrentInstance() ? inject(AKARI_REFERENCE_DATA_KEY, null) : null
+  const resolved = computed<ResolvedReferenceData>(() => {
     const base = parent?.value ?? EMPTY_REFERENCE_DATA
     const input = toValue(data)
+    const apis =
+      input.apis !== undefined
+        ? options?.replaceApis
+          ? input.apis
+          : mergeApiGroups(base.apis, input.apis)
+        : base.apis
     return {
       commandPrefix: input.commandPrefix !== undefined ? input.commandPrefix : base.commandPrefix,
       schemas: input.schemas !== undefined ? { ...base.schemas, ...input.schemas } : base.schemas,
       cli: input.cli !== undefined ? { ...base.cli, ...input.cli } : base.cli,
-      apis: input.apis !== undefined ? input.apis : base.apis,
+      apis,
       capabilities:
         input.capabilities !== undefined
           ? { ...base.capabilities, ...input.capabilities }
@@ -164,16 +206,16 @@ export function provideReferenceData(
       taxonomies: mergeTaxonomies(base.taxonomies, input.taxonomies),
     }
   })
-  provide(REFERENCE_DATA_KEY, resolved)
+  provide(AKARI_REFERENCE_DATA_KEY, resolved)
   return resolved
 }
 
-export function useReferenceData(): ComputedRef<ReferenceData> {
-  const injected = getCurrentInstance() ? inject(REFERENCE_DATA_KEY, null) : null
+export function useReferenceData(): ComputedRef<ResolvedReferenceData> {
+  const injected = getCurrentInstance() ? inject(AKARI_REFERENCE_DATA_KEY, null) : null
   if (injected) {
     return injected
   }
-  return computed<ReferenceData>(() => EMPTY_REFERENCE_DATA)
+  return computed<ResolvedReferenceData>(() => EMPTY_REFERENCE_DATA)
 }
 
 function mergeTaxonomies(

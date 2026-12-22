@@ -51,7 +51,9 @@ const props = withDefaults(defineProps<CalloutBoxProps>(), {
   defaultOpen: true,
 })
 
-const variant = useUiVariant('CalloutBox', props, { type: 'tonal' })
+const CALLOUT_TYPES: readonly CalloutType[] = ['tonal', 'outlined', 'accent-bar']
+
+const variant = useUiVariant('CalloutBox', props, { type: 'tonal' }, { type: CALLOUT_TYPES })
 const resolvedType = computed<CalloutType>(() => variant.value.type)
 const { t } = useComponentI18n('callout', CALLOUT_LOCALES)
 
@@ -165,7 +167,7 @@ function toggle(): void {
   background: color-mix(in srgb, var(--callout-color) 10%, var(--callout-surface));
 }
 
-:global(:is([scheme="dark"], [data-theme="dark"])) .callout-box--type-tonal {
+:is([scheme='dark'], [data-theme='dark'], .dark) .callout-box--type-tonal {
   background: color-mix(in srgb, var(--callout-color) 14%, var(--md-sys-color-surface-container-high, #2b2930));
 }
 
@@ -175,7 +177,7 @@ function toggle(): void {
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
 }
 
-:global(:is([scheme="dark"], [data-theme="dark"])) .callout-box--type-outlined {
+:is([scheme='dark'], [data-theme='dark'], .dark) .callout-box--type-outlined {
   background: var(--md-sys-color-surface-container-low, #1d1b20);
 }
 
@@ -188,7 +190,7 @@ function toggle(): void {
   background: color-mix(in srgb, var(--callout-color) 6%, var(--md-sys-color-surface-container-low, #f7f2fa));
 }
 
-:global(:is([scheme="dark"], [data-theme="dark"])) .callout-box--type-accent-bar {
+:is([scheme='dark'], [data-theme='dark'], .dark) .callout-box--type-accent-bar {
   background: color-mix(in srgb, var(--callout-color) 10%, var(--md-sys-color-surface-container-low, #1d1b20));
 }
 

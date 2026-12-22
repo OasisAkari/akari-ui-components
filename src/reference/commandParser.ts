@@ -2,7 +2,9 @@
  * Pure parsing and formatting helpers for technical reference blocks.
  */
 
-export type FactSegment = { text: string } | { code: string }
+import { formatInlineSegments, parseInlineCode, type InlineTextSegment } from '../core'
+
+export type FactSegment = InlineTextSegment
 
 export type UsageSegment =
   | { kind: 'text'; text: string }
@@ -25,27 +27,7 @@ const OPTION_FLAG_BOUNDARY = /[\s\[(|/,]/
  * Splits a string containing inline backtick spans into plain text and code segments.
  */
 export function templateSegments(rendered: string): FactSegment[] {
-  if (!rendered) {
-    return []
-  }
-  const segments: FactSegment[] = []
-  const pattern = /`([^`]+)`/g
-  let cursor = 0
-  for (const match of rendered.matchAll(pattern)) {
-    const start = match.index ?? 0
-    if (start > cursor) {
-      segments.push({ text: rendered.slice(cursor, start) })
-    }
-    const code = match[1]
-    if (code !== undefined) {
-      segments.push({ code })
-    }
-    cursor = start + match[0].length
-  }
-  if (cursor < rendered.length) {
-    segments.push({ text: rendered.slice(cursor) })
-  }
-  return segments
+  return rendered ? parseInlineCode(rendered) : []
 }
 
 /**
@@ -55,13 +37,7 @@ export function formatFactSegments(
   template: string,
   params: Readonly<Record<string, string | number>> = {},
 ): FactSegment[] {
-  if (!template) {
-    return []
-  }
-  const rendered = template.replace(/\{([a-zA-Z0-9_.-]+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match,
-  )
-  return templateSegments(rendered)
+  return template ? formatInlineSegments(template, params) : []
 }
 
 /**

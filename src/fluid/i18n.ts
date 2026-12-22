@@ -1,10 +1,10 @@
 import type { AkariLocaleBundle } from '../core'
 
 export interface FluidDemoMessages extends Record<string, string> {
-  dockDemoAuto: string
-  dockDemoCenter: string
-  dockDemoEnd: string
-  dockDemoStart: string
+  fluidDemoAuto: string
+  fluidDemoCenter: string
+  fluidDemoEnd: string
+  fluidDemoStart: string
   fluidDemoAlpha: string
   fluidDemoBlendDifference: string
   fluidDemoBlendMultiply: string
@@ -106,10 +106,10 @@ export interface FluidDemoMessages extends Record<string, string> {
 
 export const FLUID_DEMO_LOCALES: AkariLocaleBundle<FluidDemoMessages> = {
   en: {
-    dockDemoAuto: "Auto",
-    dockDemoCenter: "Center",
-    dockDemoEnd: "End",
-    dockDemoStart: "Start",
+    fluidDemoAuto: "Auto",
+    fluidDemoCenter: "Center",
+    fluidDemoEnd: "End",
+    fluidDemoStart: "Start",
     fluidDemoAlpha: "Opacity",
     fluidDemoBlendDifference: "Difference",
     fluidDemoBlendMultiply: "Multiply",
@@ -209,10 +209,10 @@ export const FLUID_DEMO_LOCALES: AkariLocaleBundle<FluidDemoMessages> = {
     vineSeedPopout: "Pop-out",
   },
   zh: {
-    dockDemoAuto: "自动",
-    dockDemoCenter: "居中",
-    dockDemoEnd: "末尾",
-    dockDemoStart: "起始",
+    fluidDemoAuto: "自动",
+    fluidDemoCenter: "居中",
+    fluidDemoEnd: "末尾",
+    fluidDemoStart: "起始",
     fluidDemoAlpha: "透明度",
     fluidDemoBlendDifference: "差值",
     fluidDemoBlendMultiply: "正片叠底",
@@ -312,10 +312,10 @@ export const FLUID_DEMO_LOCALES: AkariLocaleBundle<FluidDemoMessages> = {
     vineSeedPopout: "出屏",
   },
   ja: {
-    dockDemoAuto: "自動",
-    dockDemoCenter: "中央",
-    dockDemoEnd: "末尾",
-    dockDemoStart: "先頭",
+    fluidDemoAuto: "自動",
+    fluidDemoCenter: "中央",
+    fluidDemoEnd: "末尾",
+    fluidDemoStart: "先頭",
     fluidDemoAlpha: "不透明度",
     fluidDemoBlendDifference: "差の絶対値",
     fluidDemoBlendMultiply: "乗算",
@@ -415,10 +415,10 @@ export const FLUID_DEMO_LOCALES: AkariLocaleBundle<FluidDemoMessages> = {
     vineSeedPopout: "はみ出し",
   },
   ko: {
-    dockDemoAuto: "자동",
-    dockDemoCenter: "가운데",
-    dockDemoEnd: "끝",
-    dockDemoStart: "시작",
+    fluidDemoAuto: "자동",
+    fluidDemoCenter: "가운데",
+    fluidDemoEnd: "끝",
+    fluidDemoStart: "시작",
     fluidDemoAlpha: "불투명도",
     fluidDemoBlendDifference: "차이",
     fluidDemoBlendMultiply: "곱하기",
@@ -518,10 +518,10 @@ export const FLUID_DEMO_LOCALES: AkariLocaleBundle<FluidDemoMessages> = {
     vineSeedPopout: "돌출",
   },
   fr: {
-    dockDemoAuto: "Auto",
-    dockDemoCenter: "Centre",
-    dockDemoEnd: "Fin",
-    dockDemoStart: "Début",
+    fluidDemoAuto: "Auto",
+    fluidDemoCenter: "Centre",
+    fluidDemoEnd: "Fin",
+    fluidDemoStart: "Début",
     fluidDemoAlpha: "Opacité",
     fluidDemoBlendDifference: "Différence",
     fluidDemoBlendMultiply: "Produit",
@@ -621,10 +621,10 @@ export const FLUID_DEMO_LOCALES: AkariLocaleBundle<FluidDemoMessages> = {
     vineSeedPopout: "Débordement",
   },
   ar: {
-    dockDemoAuto: "تلقائي",
-    dockDemoCenter: "الوسط",
-    dockDemoEnd: "النهاية",
-    dockDemoStart: "البداية",
+    fluidDemoAuto: "تلقائي",
+    fluidDemoCenter: "الوسط",
+    fluidDemoEnd: "النهاية",
+    fluidDemoStart: "البداية",
     fluidDemoAlpha: "العتامة",
     fluidDemoBlendDifference: "فرق",
     fluidDemoBlendMultiply: "مضاعفة",

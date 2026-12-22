@@ -32,6 +32,7 @@ export {
   type ChatTranscriptMessages,
   type ChatTranscriptProps,
   type ChatTranscriptType,
+  type LinkCardImageFit,
   type LinkCardMessages,
   type LinkCardProps,
   type LinkCardType,

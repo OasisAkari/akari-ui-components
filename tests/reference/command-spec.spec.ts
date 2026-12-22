@@ -150,38 +150,43 @@ describe('commandParser utilities', () => {
 })
 
 describe('CommandSpec', () => {
-  it('omits prefix in cli and pattern modes, applies it in prefix mode', async () => {
-    const cliHtml = await renderWithProviders(
-      CommandSpec,
-      { usage: 'build', prefix: '/' },
-      { referenceData: { commandPrefix: '!' } },
-    )
-    expect(cliHtml).toContain('data-akari-block="flow"')
-    expect(cliHtml).toContain('data-type="cli"')
-    expect(cliHtml).toContain('>build<')
-    expect(cliHtml).not.toContain('/build')
-    expect(cliHtml).not.toContain('!build')
+  it('decouples syntax from visual type and applies prefix unless pattern', async () => {
+    const cliDefault = await renderWithProviders(CommandSpec, { usage: 'build' })
+    expect(cliDefault).toContain('data-akari-block="flow"')
+    expect(cliDefault).toContain('data-syntax="cli"')
+    expect(cliDefault).toContain('data-type="card"')
+    expect(cliDefault).toContain('akari-command-spec--card')
+    expect(cliDefault).toContain('>build<')
+
+    const explicitPrefixNoSyntax = await renderWithProviders(CommandSpec, {
+      usage: 'status',
+      prefix: '~',
+    })
+    expect(explicitPrefixNoSyntax).toContain('data-syntax="prefix"')
+    expect(explicitPrefixNoSyntax).toContain('>~status<')
 
     const patternHtml = await renderWithProviders(
       CommandSpec,
-      { usage: '^task-[0-9]+$', type: 'pattern', prefix: '/' },
+      { usage: '^task-[0-9]+$', syntax: 'pattern', type: 'inline', prefix: '/' },
       { referenceData: { commandPrefix: '!' } },
     )
-    expect(patternHtml).toContain('data-type="pattern"')
+    expect(patternHtml).toContain('data-syntax="pattern"')
+    expect(patternHtml).toContain('data-type="inline"')
+    expect(patternHtml).toContain('akari-command-spec--inline')
     expect(patternHtml).toContain('>^task-[0-9]+$<')
     expect(patternHtml).not.toContain('/^task')
 
     const prefixFromContext = await renderWithProviders(
       CommandSpec,
-      { usage: 'status', type: 'prefix' },
+      { usage: 'status', syntax: 'prefix' },
       { referenceData: { commandPrefix: '!' } },
     )
-    expect(prefixFromContext).toContain('data-type="prefix"')
+    expect(prefixFromContext).toContain('data-syntax="prefix"')
     expect(prefixFromContext).toContain('>!status<')
 
     const prefixInline = await renderWithProviders(
       CommandSpec,
-      { usage: 'status', type: 'prefix', prefix: '~' },
+      { usage: 'status', prefix: '~' },
       { referenceData: { commandPrefix: '!' } },
     )
     expect(prefixInline).toContain('>~status<')
@@ -209,7 +214,10 @@ describe('CommandSpec', () => {
     expect(html).toContain('Angle brackets denote required arguments')
   })
 
-  it('renders custom taxonomy badges and aliases', async () => {
+  it('renders custom taxonomy badges, component icons, #badge-icon slot, and aliases', async () => {
+    const CustomIcon = defineComponent({
+      render: () => h('svg', { class: 'custom-badge-svg' }),
+    })
     const html = await renderWithProviders(
       CommandSpec,
       {
@@ -221,7 +229,7 @@ describe('CommandSpec', () => {
       {
         referenceData: {
           taxonomies: {
-            kind: { admin_cmd: { label: 'Admin Action', icon: 'shield', tone: 'error' } },
+            kind: { admin_cmd: { label: 'Admin Action', icon: CustomIcon, tone: 'error' } },
             scope: { org: { label: 'Organization', icon: 'public', tone: 'tertiary' } },
           },
         },
@@ -229,11 +237,27 @@ describe('CommandSpec', () => {
     )
     expect(html).toContain('Admin Action')
     expect(html).toContain('akari-command-spec__badge--tone-error')
+    expect(html).toContain('custom-badge-svg')
     expect(html).toContain('Scope: Organization')
     expect(html).toContain('akari-command-spec__badge--tone-tertiary')
     expect(html).toContain('akari-alias-bar')
     expect(html).toContain('>rm<')
     expect(html).toContain('>delete<')
+
+    const slotted = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(
+            CommandSpec,
+            { usage: 'sync', kind: 'job' },
+            {
+              'badge-icon': ({ badge }: { badge: { label: string } }) =>
+                h('span', { class: 'slot-badge-icon', 'data-label': badge.label }),
+            },
+          ),
+      }),
+    )
+    expect(slotted).toContain('slot-badge-icon')
   })
 
   it('stacks multiple usage lines when one has no parameters', async () => {
@@ -259,41 +283,49 @@ describe('CommandSpec', () => {
     expect(html).not.toContain('height:')
   })
 
-  it('follows 4-tier variant override precedence', async () => {
+  it('follows 4-tier variant override precedence and ignores invalid values', async () => {
+    const asVariants = (v: Record<string, Record<string, unknown>>) =>
+      v as unknown as AkariVariantMap
+
     const presetHtml = await renderWithProviders(
       CommandSpec,
       { usage: 'ping' },
       {
-        variants: { CommandSpec: { type: 'prefix' } },
-        referenceData: { commandPrefix: '$' },
+        variants: asVariants({ CommandSpec: { type: 'inline' } }),
       },
     )
-    expect(presetHtml).toContain('data-type="prefix"')
-    expect(presetHtml).toContain('>$ping<')
+    expect(presetHtml).toContain('data-type="inline"')
+    expect(presetHtml).toContain('akari-command-spec--inline')
 
     const pageHtml = await renderWithProviders(
       CommandSpec,
       { usage: 'ping' },
       {
-        variants: { CommandSpec: { type: 'prefix' } },
-        context: { pageVariants: { CommandSpec: { type: 'pattern' } } },
-        referenceData: { commandPrefix: '$' },
+        variants: asVariants({ CommandSpec: { type: 'inline' } }),
+        context: { pageVariants: asVariants({ CommandSpec: { type: 'card' } }) },
       },
     )
-    expect(pageHtml).toContain('data-type="pattern"')
-    expect(pageHtml).toContain('>ping<')
+    expect(pageHtml).toContain('data-type="card"')
+    expect(pageHtml).toContain('akari-command-spec--card')
 
     const propHtml = await renderWithProviders(
       CommandSpec,
-      { usage: 'ping', type: 'cli' },
+      { usage: 'ping', type: 'inline' },
       {
-        variants: { CommandSpec: { type: 'prefix' } },
-        context: { pageVariants: { CommandSpec: { type: 'pattern' } } },
-        referenceData: { commandPrefix: '$' },
+        variants: asVariants({ CommandSpec: { type: 'card' } }),
+        context: { pageVariants: asVariants({ CommandSpec: { type: 'card' } }) },
       },
     )
-    expect(propHtml).toContain('data-type="cli"')
-    expect(propHtml).not.toContain('$ping')
+    expect(propHtml).toContain('data-type="inline"')
+
+    const invalidFallback = await renderWithProviders(
+      CommandSpec,
+      { usage: 'ping' },
+      {
+        variants: asVariants({ CommandSpec: { type: 'bogus' } }),
+      },
+    )
+    expect(invalidFallback).toContain('data-type="card"')
   })
 
   it('supports all 6 locales and message overrides', async () => {

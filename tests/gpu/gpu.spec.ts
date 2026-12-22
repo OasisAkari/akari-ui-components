@@ -13,6 +13,7 @@ import {
   detectGpuTier,
   getGpuTier,
   hasUsableGpu,
+  probeGpuEnvironment,
   resetGpuTierCache,
   type GpuProbeSnapshot,
 } from '../../src/gpu'
@@ -36,23 +37,28 @@ function stubBrowser({
   webgl1 = true,
   webgl2 = true,
 }: GpuStub) {
+  const loseContext = vi.fn()
   const debugInfo = { UNMASKED_VENDOR_WEBGL: 0x9245, UNMASKED_RENDERER_WEBGL: 0x9246 }
   const gl = {
     VENDOR: 0x1f00,
     RENDERER: 0x1f01,
-    getExtension: (name: string) => (name === 'WEBGL_debug_renderer_info' ? debugInfo : null),
+    getExtension: (name: string) => {
+      if (name === 'WEBGL_debug_renderer_info') return debugInfo
+      if (name === 'WEBGL_lose_context') return { loseContext }
+      return null
+    },
     getParameter: (param: number) => {
       if (param === 0x1f00 || param === 0x9245) return vendor
       return renderer
     },
   }
-  const canvas = {
-    getContext: (type: string) => {
-      if (type === 'webgl') return webgl1 ? gl : null
-      if (type === 'webgl2') return webgl2 ? gl : null
-      return null
-    },
-  }
+  const getContext = vi.fn((type: string) => {
+    if (type === 'webgl') return webgl1 ? gl : null
+    if (type === 'webgl2') return webgl2 ? gl : null
+    return null
+  })
+  const canvas = { getContext }
+  const createElement = vi.fn(() => canvas)
   const dataset: Record<string, string> = {}
   const attributes = new Set<string>()
   const listeners = new Map<string, Set<() => void>>()
@@ -69,7 +75,7 @@ function stubBrowser({
         }
       },
     },
-    createElement: () => canvas,
+    createElement,
   }
 
   const win = {
@@ -106,7 +112,7 @@ function stubBrowser({
     gpu: webgpu ? { requestAdapter: async () => ({}) } : undefined,
   })
 
-  return { doc, win, dataset, attributes }
+  return { doc, win, dataset, attributes, createElement, getContext, loseContext }
 }
 
 async function tierOf(stub: GpuStub) {
@@ -211,7 +217,7 @@ describe('detectGpuTier classification', () => {
   })
 
   it('handles WebGL1/2 absence, Quest headsets, Apple Safari versions, Adreno, Xclipse, and PowerVR', async () => {
-    await expect(tierOf({ renderer: 'NVIDIA RTX', webgl1: false })).resolves.toEqual({
+    await expect(tierOf({ renderer: 'NVIDIA RTX', webgl1: false, webgl2: false })).resolves.toEqual({
       tier: 'BAD',
       reason: 'Not supporting WebGL',
     })
@@ -271,6 +277,18 @@ describe('detectGpuTier classification', () => {
     })
     expect(result.tier).toBe('GOOD')
     expect(result.reason).toBe('Custom override')
+  })
+
+  it('allocates at most one canvas when WebGL2 succeeds and loses context immediately', () => {
+    const env = stubBrowser({ renderer: 'NVIDIA GeForce RTX 4090' })
+    const snapshot = probeGpuEnvironment()
+    expect(snapshot.webgl1).toBe(true)
+    expect(snapshot.webgl2).toBe(true)
+    expect(snapshot.renderer).toBe('NVIDIA GeForce RTX 4090')
+    expect(env.createElement).toHaveBeenCalledTimes(1)
+    expect(env.getContext).toHaveBeenCalledTimes(1)
+    expect(env.getContext).toHaveBeenCalledWith('webgl2')
+    expect(env.loseContext).toHaveBeenCalledTimes(1)
   })
 })
 

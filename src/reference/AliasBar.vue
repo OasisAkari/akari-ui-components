@@ -1,7 +1,10 @@
 <script lang="ts">
+export type AliasBarType = 'inline' | 'pills'
+
 export interface AliasBarProps {
   names?: string | string[]
   label?: string
+  type?: AliasBarType
 }
 </script>
 
@@ -10,20 +13,34 @@ import '@m3e/web/icon'
 import '@m3e/icons/outlined/sell'
 
 import { computed } from 'vue'
-import { useComponentI18n } from '../core'
+import { useComponentI18n, useUiVariant } from '../core'
 import { aliasNames } from './commandParser'
 import { REFERENCE_LOCALES } from './i18n'
 
 const props = defineProps<AliasBarProps>()
 
+const variant = useUiVariant(
+  'AliasBar',
+  props,
+  { type: 'inline' as AliasBarType },
+  { type: ['inline', 'pills'] as const },
+)
+
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 
+const resolvedType = computed<AliasBarType>(() => variant.value.type)
 const items = computed(() => aliasNames(props.names))
 const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
 </script>
 
 <template>
-  <p v-if="items.length" class="akari-alias-bar" data-akari-block="flow">
+  <p
+    v-if="items.length"
+    class="akari-alias-bar"
+    :class="`akari-alias-bar--${resolvedType}`"
+    data-akari-block="flow"
+    :data-type="resolvedType"
+  >
     <span class="akari-alias-bar__label">
       <m3e-icon class="akari-alias-bar__icon" name="sell" aria-hidden="true"></m3e-icon>
       <span>{{ resolvedLabel }}</span>
@@ -68,5 +85,12 @@ const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
   font-size: 0.8125rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.akari-alias-bar--pills .akari-alias-bar__code {
+  padding: 2px 10px;
+  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
 }
 </style>

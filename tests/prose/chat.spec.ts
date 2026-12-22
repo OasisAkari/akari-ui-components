@@ -268,36 +268,84 @@ describe('ChatTranscript', () => {
     expect(html).toContain('src="/bob.png"')
   })
 
-  it('sanitizes HTML and unsafe URLs inside markdown and plain bubbles', async () => {
-    const html = await renderChat(
+  it('sanitizes HTML and unsafe URLs inside markdown and plain bubbles without eager markdown-it', async () => {
+    // In SSR without custom renderMarkdown, markdown-it is NOT loaded eagerly and HTML is safely escaped.
+    const ssrHtml = await renderChat(
       {
         messages: [
           {
             role: 'assistant',
             markdown: true,
-            text:
-              '<script>alert(1)</script>\n' +
-              '[Evil](javascript:alert(2))\n' +
-              '[Docs](https://example.com)\n' +
-              '[Local](/guide)\n' +
-              '![Bad](javascript:alert(3))\n' +
-              '![Shot](/img/shot.png){natural}',
+            text: '<script>alert(1)</script>\n[Evil](javascript:alert(2))\n![Bad](javascript:alert(3))',
           },
         ],
       },
       { context: { resolveUrl: (href) => `/base${href}` } },
     )
-    expect(html).not.toContain('<script>alert(1)</script>')
-    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-    expect(html).not.toContain('href="javascript:')
-    expect(html).not.toContain('src="javascript:')
-    expect(html).toContain('href="https://example.com"')
-    expect(html).toContain('target="_blank"')
-    expect(html).toContain('rel="noreferrer noopener"')
-    expect(html).toContain('href="/base/guide"')
-    expect(html).toContain('chat-transcript__image--natural')
-    expect(html).toContain('data-akari-media="managed"')
-    expect(html).toContain('src="/base/img/shot.png"')
+    expect(ssrHtml).not.toContain('<script>alert(1)</script>')
+    expect(ssrHtml).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(ssrHtml).not.toContain('href="javascript:')
+    expect(ssrHtml).not.toContain('src="javascript:')
+
+    // Custom renderMarkdown prop executes synchronously in SSR.
+    const customHtml = await renderChat({
+      renderMarkdown: (text) => `<em class="custom-md">${text}</em>`,
+      messages: [{ role: 'assistant', markdown: true, text: 'hello' }],
+    })
+    expect(customHtml).toContain('<em class="custom-md">hello</em>')
+  })
+
+  it('keeps embedded LinkCard compact even when global preset sets LinkCard to post', async () => {
+    const html = await renderChat(
+      {
+        log: ['user: link please'],
+        card: { title: 'Doc', url: 'https://example.com' },
+      },
+      { variants: { LinkCard: { type: 'post' } } },
+    )
+    expect(html).toContain('data-type="compact"')
+    expect(html).not.toContain('link-card--type-post')
+
+    const explicitPost = await renderChat(
+      {
+        log: ['user: post please'],
+        card: { title: 'Article', type: 'post' },
+      },
+      { variants: { LinkCard: { type: 'compact' } } },
+    )
+    expect(explicitPost).toContain('link-card--type-post')
+  })
+
+  it('supports Component participant icons and #avatar slot override', async () => {
+    const CustomBadge = defineComponent({
+      render() {
+        return h('span', { class: 'custom-participant-icon' }, '★')
+      },
+    })
+    const iconHtml = await renderChat({
+      participants: {
+        guide: { label: 'Guide', align: 'start', icon: CustomBadge },
+      },
+      log: ['guide: Welcome!'],
+    })
+    expect(iconHtml).toContain('class="custom-participant-icon"')
+
+    const Root = defineComponent({
+      setup() {
+        return () =>
+          h(
+            ChatTranscript,
+            { log: ['assistant: hello'] },
+            {
+              avatar: ({ role }: { role: string }) =>
+                h('span', { class: 'slot-avatar' }, role),
+            },
+          )
+      },
+    })
+    const slotHtml = await renderToString(createSSRApp(Root))
+    expect(slotHtml).toContain('<span class="slot-avatar"')
+    expect(slotHtml).toContain('>assistant</span>')
   })
 
   it('keeps shorthand log as plain text without markdown parsing', async () => {

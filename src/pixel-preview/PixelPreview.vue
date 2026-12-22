@@ -1,3 +1,21 @@
+<script lang="ts">
+export type PixelPreviewType = 'studio' | 'stage-only'
+
+export interface PixelPreviewProps {
+  initialClip?: string
+  initialSize?: number
+  autoStart?: boolean
+  runtimeUrl?: string
+  workerUrl?: string
+  pyodideUrl?: string
+  captions?: Record<string, string>
+  faces?: Record<string, string>
+  eventLabels?: Record<string, string>
+  oneShotClips?: readonly string[]
+  type?: PixelPreviewType
+}
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import '@m3e/web/button'
@@ -35,15 +53,16 @@ import '@m3e/icons/outlined/skip_previous'
 import { useComponentI18n, useUiContext, useUiVariant } from '../core'
 import { PIXEL_PREVIEW_LOCALES, type PixelPreviewMessages } from './i18n'
 import {
-  CAPTIONS,
   DIRECTIONS,
-  FACES,
-  ONE_SHOT_CLIPS,
   PRESET_SIZES,
   TRIO_SIZES,
   createPyodideWorkerClient,
   groundRow,
   releaseClipBitmap,
+  resolvePixelCaptions,
+  resolvePixelEventLabels,
+  resolvePixelFaces,
+  resolvePixelOneShotClips,
   resolvePixelPreviewConfig,
   standingHeight,
   summarizeError,
@@ -97,30 +116,22 @@ const EVENT_MESSAGE_KEYS: Record<string, keyof PixelPreviewMessages & string> = 
   recovered: 'eventRecovered',
 }
 
-const props = withDefaults(
-  defineProps<{
-    initialClip?: string
-    initialSize?: number
-    autoStart?: boolean
-    runtimeUrl?: string
-    workerUrl?: string
-    pyodideUrl?: string
-    type?: 'studio' | 'stage-only'
-  }>(),
-  {
-    initialClip: 'read',
-    initialSize: 50,
-    autoStart: true,
-  },
-)
-
-const resolvedVariant = useUiVariant('PixelPreview', props, {
-  type: 'studio',
+const props = withDefaults(defineProps<PixelPreviewProps>(), {
+  initialClip: 'read',
+  initialSize: 50,
+  autoStart: true,
 })
+
+const resolvedVariant = useUiVariant(
+  'PixelPreview',
+  props as Record<string, unknown> & { type?: PixelPreviewType },
+  { type: 'studio' },
+  { type: ['studio', 'stage-only'] },
+)
 const isStageOnly = computed(() => resolvedVariant.value.type === 'stage-only')
 
 const uiContext = useUiContext()
-const { t } = useComponentI18n('pixel-preview', PIXEL_PREVIEW_LOCALES)
+const { locale, t } = useComponentI18n('pixelPreview', PIXEL_PREVIEW_LOCALES)
 
 const uid = useId()
 const sizeInputId = `${uid}-size`
@@ -139,9 +150,29 @@ const pixelConfig = computed<PixelPreviewConfig | null>(() =>
       runtimeUrl: props.runtimeUrl,
       workerUrl: props.workerUrl,
       pyodideUrl: props.pyodideUrl,
+      captions: props.captions,
+      faces: props.faces,
+      eventLabels: props.eventLabels,
+      oneShotClips: props.oneShotClips,
     },
     injectedConfig.value,
   ),
+)
+
+const effectiveCaptions = computed<Record<string, string>>(() =>
+  resolvePixelCaptions(locale.value, injectedConfig.value?.captions, props.captions),
+)
+
+const effectiveFaces = computed<Record<string, string>>(() =>
+  resolvePixelFaces(locale.value, injectedConfig.value?.faces, props.faces),
+)
+
+const effectiveEventLabels = computed<Record<string, string>>(() =>
+  resolvePixelEventLabels(locale.value, injectedConfig.value?.eventLabels, props.eventLabels),
+)
+
+const effectiveOneShotClips = computed<Set<string>>(() =>
+  resolvePixelOneShotClips(injectedConfig.value?.oneShotClips, props.oneShotClips),
 )
 
 const zoomOptions = computed(() =>
@@ -157,8 +188,12 @@ function directionLabel(index: number): string {
 }
 
 function eventLabel(kind: string): string {
+  const custom =
+    props.eventLabels?.[kind] ?? injectedConfig.value?.eventLabels?.[kind]
+  if (custom) return custom
   const key = EVENT_MESSAGE_KEYS[kind]
-  return key ? t(key) : ''
+  if (key) return t(key)
+  return effectiveEventLabels.value[kind] ?? ''
 }
 
 const rootEl = ref<HTMLElement | null>(null)
@@ -212,7 +247,7 @@ const faceOptions = ref<Array<{ value: string; label: string }>>([])
 const markers = ref<PixelMarker[]>([])
 const currentMarker = ref(-1)
 
-const stageTitle = ref(CAPTIONS[props.initialClip] || props.initialClip)
+const stageTitle = ref(effectiveCaptions.value[props.initialClip] || props.initialClip)
 const infoText = ref('')
 const clockText = ref('')
 const noteText = ref(t('cacheHint'))
@@ -228,7 +263,7 @@ const exportingFormat = ref<'' | 'apng' | 'webp' | 'gif' | 'png'>('')
 const faceLocked = computed(
   () =>
     clipName.value === 'random' ||
-    clipName.value in FACES ||
+    clipName.value in effectiveFaces.value ||
     ['expressions', 'interrupt'].includes(clipName.value),
 )
 
@@ -239,7 +274,7 @@ const actualSizeLabel = computed(() => `${size.value} × ${size.value} px`)
 const renderedClipOptions = computed(() =>
   clipOptions.value.length > 0
     ? clipOptions.value
-    : [{ value: clipName.value, label: CAPTIONS[clipName.value] || clipName.value }],
+    : [{ value: clipName.value, label: effectiveCaptions.value[clipName.value] || clipName.value }],
 )
 
 interface ActiveRenderState {
@@ -346,7 +381,7 @@ watch(inverseStage, () => {
 })
 
 watch(
-  () => uiContext.value.lang,
+  [() => uiContext.value.lang, effectiveCaptions, effectiveFaces],
   () => {
     if (connectionState.value === 'idle') connectionLabel.value = t('statusIdle')
     else if (connectionState.value === 'live') connectionLabel.value = t('statusLive')
@@ -356,6 +391,20 @@ watch(
     if (!started.value) {
       loadingText.value = t('loadingRuntime')
       noteText.value = t('cacheHint')
+    }
+    if (!motion.value) {
+      stageTitle.value = directionLabel(angle.value)
+    } else if (clipName.value !== 'random') {
+      stageTitle.value = effectiveCaptions.value[clipName.value] || clipName.value
+    }
+    if (catalog) {
+      clipOptions.value = Object.entries(effectiveCaptions.value)
+        .filter(([key]) => catalog?.clips.includes(key))
+        .map(([value, label]) => ({ value, label }))
+      faceOptions.value = catalog.faces.map((name) => ({
+        value: name,
+        label: effectiveFaces.value[name] || name,
+      }))
     }
   },
 )
@@ -592,11 +641,11 @@ function display(moment: number): void {
     .map((item) => eventLabel(item.kind))
     .filter(Boolean)
   const choice = activeState.choice
-  let name = CAPTIONS[choice.name] || choice.name
-  let expression = FACES[choice.face] || ''
+  let name = effectiveCaptions.value[choice.name] || choice.name
+  let expression = effectiveFaces.value[choice.face] || ''
   if (choice.name === 'expressions' && catalog) {
     const faceKey = catalog.faces[Math.floor(moment / 1200)]
-    expression = faceKey ? FACES[faceKey] || '' : ''
+    expression = faceKey ? effectiveFaces.value[faceKey] || '' : ''
   }
   if (choice.name === 'random' && clip.markers?.length) {
     let markerIndex = 0
@@ -610,8 +659,8 @@ function display(moment: number): void {
     const activeMarker = clip.markers[markerIndex]
     if (activeMarker) {
       const [, action, markerFace] = activeMarker
-      name = CAPTIONS[action] || action
-      expression = FACES[markerFace] || markerFace
+      name = effectiveCaptions.value[action] || action
+      expression = effectiveFaces.value[markerFace] || markerFace
       stageTitle.value = name
       if (currentMarker.value !== markerIndex) {
         currentMarker.value = markerIndex
@@ -725,7 +774,7 @@ async function refresh(): Promise<void> {
   if (!motion.value) {
     stageTitle.value = directionLabel(angle.value)
   } else if (clipName.value !== 'random') {
-    stageTitle.value = CAPTIONS[clipName.value] || clipName.value
+    stageTitle.value = effectiveCaptions.value[clipName.value] || clipName.value
   }
 
   loadingTimer = setTimeout(() => {
@@ -921,7 +970,7 @@ function advance(delta: number): void {
   if (!clip) return
   const duration = clip.duration_ms
   const target = frameTime() + stepMs * delta
-  const nextMoment = ONE_SHOT_CLIPS.has(activeState.choice.name)
+  const nextMoment = effectiveOneShotClips.value.has(activeState.choice.name)
     ? Math.max(0, Math.min(target, duration - stepMs))
     : (target + duration) % duration
   seek(nextMoment)
@@ -933,7 +982,7 @@ function togglePlayback(): void {
     ready.value &&
     motion.value &&
     activeState?.clip &&
-    ONE_SHOT_CLIPS.has(activeState.choice.name) &&
+    effectiveOneShotClips.value.has(activeState.choice.name) &&
     frameTime() === activeState.clip.duration_ms - stepMs
   ) {
     seek(0)
@@ -1133,7 +1182,7 @@ function tick(now: number): void {
       const before = Math.floor(timelineMs / stepMs)
       const duration = clip.duration_ms
       timelineMs += (now - lastTimestamp) * speed.value
-      if (timelineMs >= duration && ONE_SHOT_CLIPS.has(activeState.choice.name)) {
+      if (timelineMs >= duration && effectiveOneShotClips.value.has(activeState.choice.name)) {
         setPlayingState(false)
         seek(Math.max(0, duration - stepMs))
       } else if (timelineMs >= duration && clipName.value === 'random' && autoNext.value) {
@@ -1196,10 +1245,13 @@ async function bootRuntime(): Promise<void> {
     client = created
     catalog = created.catalog
     stepMs = catalog.step_ms
-    clipOptions.value = Object.entries(CAPTIONS)
+    clipOptions.value = Object.entries(effectiveCaptions.value)
       .filter(([key]) => catalog?.clips.includes(key))
       .map(([value, label]) => ({ value, label }))
-    faceOptions.value = catalog.faces.map((name) => ({ value: name, label: FACES[name] || name }))
+    faceOptions.value = catalog.faces.map((name) => ({
+      value: name,
+      label: effectiveFaces.value[name] || name,
+    }))
     const firstClip = clipOptions.value[0]
     if (!catalog.clips.includes(clipName.value) && firstClip) {
       clipName.value = firstClip.value
@@ -1923,7 +1975,7 @@ onBeforeUnmount(() => {
                     :selected.prop="currentMarker === index"
                     :disabled.attr="controlsDisabled || !ready ? '' : null"
                   >
-                    {{ String(index + 1).padStart(2, '0') }} {{ CAPTIONS[item[1]] || item[1] }}
+                    {{ String(index + 1).padStart(2, '0') }} {{ effectiveCaptions[item[1]] || item[1] }}
                   </m3e-filter-chip>
                 </m3e-filter-chip-set>
               </div>
@@ -2075,7 +2127,7 @@ onBeforeUnmount(() => {
   container-type: inline-size;
 }
 
-:is([scheme='dark'], [data-theme='dark']) .akari-pixel-preview {
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-pixel-preview {
   --_on-surface: var(--md-sys-color-on-surface, #e6e0e9);
   --_on-surface-variant: var(--md-sys-color-on-surface-variant, #cac4d0);
   --_surface-low: var(--md-sys-color-surface-container-low, #1d1b20);

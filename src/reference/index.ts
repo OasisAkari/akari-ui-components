@@ -1,4 +1,8 @@
-export { default as AliasBar, type AliasBarProps } from './AliasBar.vue'
+export {
+  default as AliasBar,
+  type AliasBarProps,
+  type AliasBarType,
+} from './AliasBar.vue'
 export { default as FactLine, type FactLineProps, type FactLineType } from './FactLine.vue'
 export {
   default as InlineTagList,
@@ -10,6 +14,7 @@ export {
   default as CommandSpec,
   type CommandSpecOption,
   type CommandSpecProps,
+  type CommandSpecSyntax,
   type CommandSpecType,
 } from './CommandSpec.vue'
 export {
@@ -35,6 +40,7 @@ export {
 } from './DependencyList.vue'
 
 export {
+  AKARI_REFERENCE_DATA_KEY,
   normalizeFieldHint,
   provideReferenceData,
   resolveEntityBadge,
@@ -46,6 +52,7 @@ export {
   type FieldHint,
   type FieldHintInput,
   type FieldHintKind,
+  type ProvideReferenceDataOptions,
   type ReferenceApiEntry,
   type ReferenceApiEntryKind,
   type ReferenceApiGroup,
@@ -59,6 +66,7 @@ export {
   type ReferenceConfigSchema,
   type ReferenceData,
   type ResolvedEntityBadge,
+  type ResolvedReferenceData,
   type TaxonomyEntry,
 } from './context'
 

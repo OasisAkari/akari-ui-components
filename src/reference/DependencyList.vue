@@ -32,9 +32,12 @@ const props = withDefaults(defineProps<DependencyListProps>(), {
   collapseThreshold: 8,
 })
 
-const variant = useUiVariant('DependencyList', props, {
-  type: 'auto' as DependencyListType,
-})
+const variant = useUiVariant(
+  'DependencyList',
+  props,
+  { type: 'auto' as DependencyListType },
+  { type: ['auto', 'collapsible', 'pills'] as const },
+)
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()
@@ -186,7 +189,7 @@ function toggleOpen(): void {
     0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 5%, transparent);
 }
 
-:global(:is([scheme='dark'], [data-theme='dark'])) .akari-dependency-list__card.is-open {
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__card.is-open {
   box-shadow:
     0 4px 14px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 34%, transparent),
     0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
@@ -381,11 +384,11 @@ function toggleOpen(): void {
   );
 }
 
-:global(:is([scheme='dark'], [data-theme='dark'])) .akari-dependency-list__tile {
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__tile {
   background: var(--md-sys-color-surface-container, #211f26);
 }
 
-:global(:is([scheme='dark'], [data-theme='dark'])) .akari-dependency-list__tile:hover {
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__tile:hover {
   background: color-mix(
     in srgb,
     var(--md-sys-color-primary, #d0bcff) 12%,

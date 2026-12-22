@@ -22,9 +22,12 @@ import { REFERENCE_LOCALES } from './i18n'
 
 const props = defineProps<CliOptionsTableProps>()
 
-const variant = useUiVariant('CliOptionsTable', props, {
-  type: 'table' as CliOptionsTableType,
-})
+const variant = useUiVariant(
+  'CliOptionsTable',
+  props,
+  { type: 'table' as CliOptionsTableType },
+  { type: ['table', 'list'] as const },
+)
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()
@@ -102,7 +105,34 @@ function optionDefault(option: ReferenceCliOption): string {
         </span>
       </div>
 
-      <table v-if="options.length && resolvedType === 'table'" class="akari-cli-options__table">
+      <dl v-if="options.length && resolvedType === 'list'" class="akari-cli-options__list">
+        <div
+          v-for="(option, index) in options"
+          :key="optionNames(option) || index"
+          class="akari-cli-options__list-item"
+        >
+          <dt class="akari-cli-options__list-term">
+            <code class="akari-cli-options__code">{{ optionNames(option) }}</code>
+            <span v-if="option.isFlag" class="akari-cli-options__flag">{{
+              t('cliFlagLabel')
+            }}</span>
+            <code v-else-if="option.metavar?.trim()" class="akari-cli-options__metavar">{{
+              option.metavar.trim()
+            }}</code>
+            <span v-if="option.required" class="akari-cli-options__tag">{{
+              t('cliRequiredTag')
+            }}</span>
+            <span v-if="option.default" class="akari-cli-options__default">
+              {{ t('apiDefaultPrefix', { value: option.default }) }}
+            </span>
+          </dt>
+          <dd v-if="option.description" class="akari-cli-options__list-desc">
+            {{ option.description }}
+          </dd>
+        </div>
+      </dl>
+
+      <table v-else-if="options.length" class="akari-cli-options__table">
         <thead>
           <tr>
             <th scope="col">{{ t('cliOptionColumn') }}</th>
@@ -137,33 +167,6 @@ function optionDefault(option: ReferenceCliOption): string {
           </tr>
         </tbody>
       </table>
-
-      <dl v-else-if="options.length && resolvedType === 'list'" class="akari-cli-options__list">
-        <div
-          v-for="(option, index) in options"
-          :key="optionNames(option) || index"
-          class="akari-cli-options__list-item"
-        >
-          <dt class="akari-cli-options__list-term">
-            <code class="akari-cli-options__code">{{ optionNames(option) }}</code>
-            <span v-if="option.isFlag" class="akari-cli-options__flag">{{
-              t('cliFlagLabel')
-            }}</span>
-            <code v-else-if="option.metavar?.trim()" class="akari-cli-options__metavar">{{
-              option.metavar.trim()
-            }}</code>
-            <span v-if="option.required" class="akari-cli-options__tag">{{
-              t('cliRequiredTag')
-            }}</span>
-            <span v-if="option.default" class="akari-cli-options__default">
-              {{ t('apiDefaultPrefix', { value: option.default }) }}
-            </span>
-          </dt>
-          <dd v-if="option.description" class="akari-cli-options__list-desc">
-            {{ option.description }}
-          </dd>
-        </div>
-      </dl>
     </template>
   </div>
 </template>

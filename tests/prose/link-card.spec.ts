@@ -212,4 +212,18 @@ describe('LinkCard', () => {
     expect(overridden).toContain('3m')
     expect(Object.keys(LINK_CARD_LOCALES)).toEqual(['en', 'zh', 'ja', 'ko', 'fr', 'ar'])
   })
+
+  it('supports imageFit prop and falls back cleanly on invalid variant values', async () => {
+    const html = await renderLinkCard(
+      {
+        title: 'Pixel Art',
+        image: '/sprite.png',
+        imageFit: 'pixelated',
+        type: 'unknown' as LinkCardType,
+      },
+      { variants: { LinkCard: { type: 'invalid' as LinkCardType } } },
+    )
+    expect(html).toContain('data-type="compact"')
+    expect(html).toContain('link-card__img--fit-pixelated')
+  })
 })

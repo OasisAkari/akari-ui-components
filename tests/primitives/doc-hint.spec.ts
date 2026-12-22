@@ -70,7 +70,7 @@ function renderDocHint(
       },
     }),
   )
-  return renderToString(app)
+  return renderToString(app).then((html) => html.replace(/ data-v-[a-z0-9]+/gi, ''))
 }
 
 describe('DocHint', () => {
@@ -223,7 +223,7 @@ describe('DocHint', () => {
         },
         {
           context: {
-            resolveUrl: (href) => `/docs${href}`,
+            resolveUrl: (href) => (href.startsWith('/') ? `/docs${href}` : href),
           },
         },
       )
@@ -232,22 +232,23 @@ describe('DocHint', () => {
     expect(html).toContain(
       '<a class="doc-hint__link" href="/docs/core/api/config#repair"><code class="doc-hint__code">Config.repair()</code></a>',
     )
-    expect(html).toContain('<a class="doc-hint__link" href="guide#sec">Guide</a>')
+    expect(html).toContain('<a class="doc-hint__link" href="guide.html#sec">Guide</a>')
     expect(html).toContain(
       '<a class="doc-hint__link" href="https://example.com" target="_blank" rel="noreferrer noopener">Docs</a>',
     )
-    expect(html).not.toContain('javascript:alert(1)')
-    expect(html).not.toContain('data:text/html')
+    expect(html).not.toContain('href="javascript:')
+    expect(html).not.toContain('href="data:')
+    expect(html).not.toContain('<script>')
     expect(html).toContain('Bad')
     expect(html).toContain('AlsoBad')
   })
 
-  it('normalizes index.md links and keeps unmatched brackets as text', async () => {
+  it('normalizes relative .md links and keeps unmatched brackets as text', async () => {
     const html = await renderDocHint(
       { text: 'See [Home](/guide/index.md#top) and [optional] param.' },
-      { context: { resolveUrl: (href) => `/docs${href}` } },
+      { context: { resolveUrl: (href) => (href.startsWith('/') ? `/docs${href}` : href) } },
     )
-    expect(html).toContain('href="/docs/guide/#top"')
+    expect(html).toContain('href="/docs/guide/index.html#top"')
     expect(html).toContain('[optional] param.')
   })
 
@@ -332,9 +333,17 @@ describe('DocHint', () => {
     expect(source).not.toContain('vitepress')
     expect(source).not.toContain('virtual:akari-')
     expect(source).not.toContain('.akari-prose')
+    expect(source).not.toContain('.akari-frame')
+    expect(source).not.toContain('.vp-doc')
+    expect(source).not.toContain(':global(:is(')
     expect(source).not.toContain('html.dark')
     expect(source).not.toContain('useAkariConfig')
-    expect(source).toContain(":is([scheme='dark'], [data-theme='dark'])")
+    expect(source).toContain('<style scoped>')
+    expect(source).toContain(":is([scheme='dark'], [data-theme='dark'], .dark)")
+    expect(source).toContain('var(--akari-ui-z-popover, 20)')
+    expect(source).toContain('var(--akari-ui-z-sheet, 200)')
+    expect(source).toContain('parseInlineNodes')
+    expect(source).toContain('splitInlineParagraphs')
 
     const tooltipBlock = /\.doc-hint__tooltip\s*\{([^}]*)\}/.exec(source)?.[1] ?? ''
     const titleBlock = /\.doc-hint__title\s*\{([^}]*)\}/.exec(source)?.[1] ?? ''
@@ -345,5 +354,14 @@ describe('DocHint', () => {
     expect(titleBlock).toContain('white-space: normal;')
     expect(bodyBlock).toContain('white-space: normal;')
     expect(bodyBlock).toContain('text-align: start;')
+  })
+
+  it('falls back gracefully when an invalid type variant is provided', async () => {
+    const html = await renderDocHint(
+      { kind: 'detail', text: 'Body' },
+      { variants: { DocHint: { type: 'bogus' as never } } },
+    )
+    expect(html).toContain('data-type="pill"')
+    expect(html).toContain('class="doc-hint__expand"')
   })
 })

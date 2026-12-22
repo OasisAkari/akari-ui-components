@@ -9,13 +9,10 @@ import {
   type ComputedRef,
   type Ref,
 } from 'vue'
-import {
-  getGpuTier,
-  type GpuDetectionResult,
-  type GpuTier,
-  type GpuTierServiceOptions,
-} from '../gpu'
+import type { GpuDetectionResult, GpuTier, GpuTierServiceOptions } from '../gpu'
 import { AKARI_GPU_KEY } from './symbols'
+
+export type { GpuDetectionResult, GpuTier, GpuTierServiceOptions }
 
 export interface AkariGpuState {
   tier: Readonly<Ref<GpuTier | null>>
@@ -32,11 +29,17 @@ function createGpuState(baseOptions?: GpuTierServiceOptions): AkariGpuState {
 
   const usable = computed<boolean>(() => tierRef.value !== null && tierRef.value !== 'BAD')
 
+  let requestSeq = 0
+
   async function refresh(override?: GpuTierServiceOptions): Promise<GpuDetectionResult> {
+    const seq = ++requestSeq
+    const { getGpuTier } = await import('../gpu')
     const result = await getGpuTier(override ?? baseOptions)
-    infoRef.value = result
-    tierRef.value = result.tier
-    readyRef.value = true
+    if (seq === requestSeq) {
+      infoRef.value = result
+      tierRef.value = result.tier
+      readyRef.value = true
+    }
     return result
   }
 

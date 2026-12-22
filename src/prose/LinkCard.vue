@@ -1,11 +1,13 @@
 <script lang="ts">
 export type LinkCardType = 'compact' | 'cover' | 'post'
+export type LinkCardImageFit = 'contain' | 'cover' | 'pixelated'
 
 export interface LinkCardProps {
   title: string
   description?: string
   url?: string
   image?: string
+  imageFit?: LinkCardImageFit
   domain?: string
   date?: string
   tags?: readonly string[]
@@ -25,10 +27,13 @@ import { computed, useSlots } from 'vue'
 import { isExternalUrl, isSafeUrl, useComponentI18n, useUiContext, useUiVariant } from '../core'
 import { LINK_CARD_LOCALES } from './i18n'
 
+const LINK_CARD_TYPES: readonly LinkCardType[] = ['compact', 'cover', 'post']
+
 const props = withDefaults(defineProps<LinkCardProps>(), {
   description: '',
   url: '',
   image: '',
+  imageFit: undefined,
   domain: '',
   date: '',
   tags: () => [],
@@ -37,7 +42,7 @@ const props = withDefaults(defineProps<LinkCardProps>(), {
 
 const slots = useSlots()
 const uiContext = useUiContext()
-const variant = useUiVariant('LinkCard', props, { type: 'compact' })
+const variant = useUiVariant('LinkCard', props, { type: 'compact' }, { type: LINK_CARD_TYPES })
 const resolvedType = computed<LinkCardType>(() => variant.value.type)
 const { t } = useComponentI18n('linkCard', LINK_CARD_LOCALES)
 
@@ -111,33 +116,22 @@ const rootTag = computed(() => {
       class="link-card__media link-card__media--cover"
       data-akari-media="managed"
     >
-      <img :src="resolvedImage" alt="" loading="lazy" />
+      <img
+        :src="resolvedImage"
+        :class="props.imageFit ? `link-card__img--fit-${props.imageFit}` : undefined"
+        alt=""
+        loading="lazy"
+      />
     </div>
 
-    <template v-if="resolvedType === 'compact'">
-      <span class="link-card__main">
-        <span class="link-card__copy">
-          <span class="link-card__title">{{ props.title }}</span>
-          <span v-if="props.description" class="link-card__description">{{ props.description }}</span>
-        </span>
-        <span
-          v-if="resolvedImage"
-          class="link-card__media link-card__media--compact"
-          data-akari-media="managed"
-        >
-          <img class="link-card__image" :src="resolvedImage" alt="" loading="lazy" />
-        </span>
-      </span>
-    </template>
-
-    <template v-else-if="resolvedType === 'cover'">
+    <template v-if="resolvedType === 'cover'">
       <span class="link-card__content">
         <span class="link-card__title">{{ props.title }}</span>
         <span v-if="props.description" class="link-card__description">{{ props.description }}</span>
       </span>
     </template>
 
-    <template v-else>
+    <template v-else-if="resolvedType === 'post'">
       <div class="link-card__post-layout">
         <div class="link-card__post-copy">
           <div v-if="hasMeta" class="link-card__meta">
@@ -163,9 +157,36 @@ const rootTag = computed(() => {
           class="link-card__media link-card__media--post"
           data-akari-media="managed"
         >
-          <img :src="resolvedImage" alt="" loading="lazy" />
+          <img
+            :src="resolvedImage"
+            :class="props.imageFit ? `link-card__img--fit-${props.imageFit}` : undefined"
+            alt=""
+            loading="lazy"
+          />
         </div>
       </div>
+    </template>
+
+    <template v-else>
+      <span class="link-card__main">
+        <span class="link-card__copy">
+          <span class="link-card__title">{{ props.title }}</span>
+          <span v-if="props.description" class="link-card__description">{{ props.description }}</span>
+        </span>
+        <span
+          v-if="resolvedImage"
+          class="link-card__media link-card__media--compact"
+          data-akari-media="managed"
+        >
+          <img
+            class="link-card__image"
+            :class="props.imageFit ? `link-card__img--fit-${props.imageFit}` : undefined"
+            :src="resolvedImage"
+            alt=""
+            loading="lazy"
+          />
+        </span>
+      </span>
     </template>
 
     <span v-if="hasFooter" class="link-card__footer">
@@ -202,7 +223,7 @@ const rootTag = computed(() => {
       var(--md-sys-motion-easing-standard, ease);
 }
 
-:global(:is([scheme="dark"], [data-theme="dark"])) .link-card {
+:is([scheme='dark'], [data-theme='dark'], .dark) .link-card {
   --link-card-bg: var(--md-sys-color-surface-container-low, #1d1b20);
 }
 
@@ -211,7 +232,7 @@ a.link-card:hover {
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
 }
 
-:global(:is([scheme="dark"], [data-theme="dark"])) a.link-card:hover {
+:is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:hover {
   background: var(--md-sys-color-surface-container, #211f26);
 }
 
@@ -270,10 +291,24 @@ a.link-card:focus-visible {
   inline-size: 76px;
   block-size: 76px;
   border-radius: 8px;
+  background: var(--akari-ui-link-card-media-bg, transparent);
 }
 
 .link-card__media--compact img {
+  object-fit: var(--akari-ui-link-card-image-fit, contain);
+}
+
+.link-card__media img.link-card__img--fit-contain {
+  object-fit: contain;
+}
+
+.link-card__media img.link-card__img--fit-cover {
   object-fit: cover;
+}
+
+.link-card__media img.link-card__img--fit-pixelated {
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 /* cover */

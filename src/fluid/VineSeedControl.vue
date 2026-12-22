@@ -1,3 +1,12 @@
+<script lang="ts">
+export interface VineSeedControlProps {
+  /** Optional localStorage key for persisting the board seed. */
+  seedStorageKey?: string
+  /** Optional localStorage key for persisting the pop-out switch. */
+  popoutStorageKey?: string
+}
+</script>
+
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useComponentI18n } from '../core'
@@ -9,9 +18,15 @@ import {
   readVinePopout,
   VINE_DEFAULT_SEED,
   VINE_POPOUT_EVENT,
+  VINE_POPOUT_STORAGE_KEY,
   writeBoardSeed,
   writeVinePopout,
 } from './vineMeta'
+
+const props = withDefaults(defineProps<VineSeedControlProps>(), {
+  seedStorageKey: undefined,
+  popoutStorageKey: VINE_POPOUT_STORAGE_KEY,
+})
 
 const { t } = useComponentI18n('fluidDemo', FLUID_DEMO_LOCALES)
 
@@ -21,7 +36,7 @@ const popout = ref(false)
 const draft = ref(String(boardSeed.value))
 
 function apply(value: unknown = draft.value): void {
-  boardSeed.value = writeBoardSeed(value)
+  boardSeed.value = writeBoardSeed(value, props.seedStorageKey)
   draft.value = String(boardSeed.value)
 }
 
@@ -39,7 +54,7 @@ function onSeedChange(event: Event): void {
 }
 
 function togglePopout(event: Event): void {
-  popout.value = writeVinePopout((event.target as HTMLInputElement).checked)
+  popout.value = writeVinePopout((event.target as HTMLInputElement).checked, props.popoutStorageKey)
 }
 
 function onPopoutChange(event: Event): void {
@@ -47,9 +62,9 @@ function onPopoutChange(event: Event): void {
 }
 
 onMounted(() => {
-  boardSeed.value = readBoardSeed()
+  boardSeed.value = readBoardSeed(props.seedStorageKey)
   draft.value = String(boardSeed.value)
-  popout.value = readVinePopout()
+  popout.value = readVinePopout(props.popoutStorageKey)
   window.addEventListener(BOARD_SEED_EVENT, onSeedChange)
   window.addEventListener(VINE_POPOUT_EVENT, onPopoutChange)
 })

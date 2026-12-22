@@ -5,15 +5,22 @@ import {
   provide,
   toValue,
   type ComputedRef,
+  type InjectionKey,
   type MaybeRefOrGetter,
 } from 'vue'
-import { AKARI_PIXEL_PREVIEW_CONFIG_KEY } from '../core'
 
 export interface PixelPreviewConfig {
   runtimeUrl: string
   workerUrl: string
   pyodideUrl?: string
+  captions?: Record<string, string>
+  faces?: Record<string, string>
+  eventLabels?: Record<string, string>
+  oneShotClips?: readonly string[]
 }
+
+export const AKARI_PIXEL_PREVIEW_CONFIG_KEY: InjectionKey<ComputedRef<PixelPreviewConfig | null>> =
+  Symbol.for('akari:pixel-preview-config')
 
 export interface PixelCatalog {
   step_ms: number
@@ -72,6 +79,14 @@ export interface PixelWorkerClient {
   terminate(): void
 }
 
+function mergeRecord(
+  base?: Record<string, string>,
+  override?: Record<string, string>,
+): Record<string, string> | undefined {
+  if (!base && !override) return undefined
+  return { ...(base ?? {}), ...(override ?? {}) }
+}
+
 function normalizeConfig(
   input: PixelPreviewConfig | null | undefined,
 ): PixelPreviewConfig | null {
@@ -79,11 +94,15 @@ function normalizeConfig(
   const runtimeUrl = typeof input.runtimeUrl === 'string' ? input.runtimeUrl.trim() : ''
   const workerUrl = typeof input.workerUrl === 'string' ? input.workerUrl.trim() : ''
   if (!runtimeUrl || !workerUrl) return null
-  const pyodideUrl =
-    typeof input.pyodideUrl === 'string' && input.pyodideUrl.trim()
-      ? input.pyodideUrl.trim()
-      : undefined
-  return pyodideUrl ? { runtimeUrl, workerUrl, pyodideUrl } : { runtimeUrl, workerUrl }
+  const config: PixelPreviewConfig = { runtimeUrl, workerUrl }
+  if (typeof input.pyodideUrl === 'string' && input.pyodideUrl.trim()) {
+    config.pyodideUrl = input.pyodideUrl.trim()
+  }
+  if (input.captions) config.captions = { ...input.captions }
+  if (input.faces) config.faces = { ...input.faces }
+  if (input.eventLabels) config.eventLabels = { ...input.eventLabels }
+  if (input.oneShotClips) config.oneShotClips = [...input.oneShotClips]
+  return config
 }
 
 export function providePixelPreviewConfig(
@@ -98,10 +117,7 @@ export function usePixelPreviewConfig(): ComputedRef<PixelPreviewConfig | null> 
   const raw = getCurrentInstance() ? inject(AKARI_PIXEL_PREVIEW_CONFIG_KEY, null) : null
   return computed<PixelPreviewConfig | null>(() => {
     if (!raw) return null
-    if (typeof raw === 'object' && raw !== null && 'value' in raw) {
-      return normalizeConfig((raw as { value: PixelPreviewConfig | null }).value)
-    }
-    return normalizeConfig(raw as PixelPreviewConfig)
+    return normalizeConfig(raw.value)
   })
 }
 
@@ -112,8 +128,18 @@ export function resolvePixelPreviewConfig(
   const runtimeUrl = props.runtimeUrl?.trim() || injected?.runtimeUrl?.trim() || ''
   const workerUrl = props.workerUrl?.trim() || injected?.workerUrl?.trim() || ''
   if (!runtimeUrl || !workerUrl) return null
+  const config: PixelPreviewConfig = { runtimeUrl, workerUrl }
   const pyodideUrl = props.pyodideUrl?.trim() || injected?.pyodideUrl?.trim() || undefined
-  return pyodideUrl ? { runtimeUrl, workerUrl, pyodideUrl } : { runtimeUrl, workerUrl }
+  if (pyodideUrl) config.pyodideUrl = pyodideUrl
+  const captions = mergeRecord(injected?.captions, props.captions)
+  if (captions) config.captions = captions
+  const faces = mergeRecord(injected?.faces, props.faces)
+  if (faces) config.faces = faces
+  const eventLabels = mergeRecord(injected?.eventLabels, props.eventLabels)
+  if (eventLabels) config.eventLabels = eventLabels
+  if (props.oneShotClips !== undefined) config.oneShotClips = [...props.oneShotClips]
+  else if (injected?.oneShotClips !== undefined) config.oneShotClips = [...injected.oneShotClips]
+  return config
 }
 
 export const DIRECTIONS = [
@@ -136,6 +162,17 @@ export const DIRECTION_LABELS = [
   'Back-left',
   'Left',
   'Front-left',
+] as const
+
+export const DIRECTION_LABELS_ZH = [
+  '正面',
+  '右前',
+  '右侧',
+  '右后',
+  '背面',
+  '左后',
+  '左侧',
+  '左前',
 ] as const
 
 export const FACES: Record<string, string> = {
@@ -186,6 +223,56 @@ export const FACES: Record<string, string> = {
   paper_doll: 'Paper doll',
   puff_cheeks: 'Puff cheeks',
   loading_doll: 'Loading',
+}
+
+export const FACES_ZH: Record<string, string> = {
+  smile: '微笑',
+  happy: '开心',
+  laugh: '大笑',
+  surprise: '惊讶',
+  shy: '害羞',
+  puzzled: '疑惑',
+  sad: '委屈',
+  angry: '生气',
+  sleepy: '困倦',
+  wink: '单眼眨眼',
+  question: '疑问',
+  cry: '哭哭',
+  love: '心动',
+  sparkle: '星星眼',
+  dizzy: '晕乎乎',
+  think: '知识检索',
+  eureka: '魔书灵感',
+  glitch: '人偶故障',
+  revive: '修复重启',
+  proud: '猫嘴小得意',
+  flustered: '羞窘冒烟',
+  bloom: '花瓣绽放',
+  panic: '笨拙慌张',
+  hum: '哼歌律动',
+  sneeze: '打喷嚏',
+  soul_out: '灵魂出窍',
+  yawn: '大懒腰哈欠',
+  hmph: '傲娇哼一声',
+  whistle: '吹口哨目移',
+  giggle: '掩嘴偷笑',
+  touched: '泪光感动',
+  wave: '挥手打招呼',
+  clap: '元气鼓掌',
+  determined: '燃起干劲',
+  eager: '兴奋搓手手',
+  munch: '偷吃小点心',
+  brainstorm: '头脑风暴演算',
+  preen: '整理蝴蝶结',
+  stare: '贴屏盯——',
+  melt: '融化成水',
+  twirl: '原地转圈圈',
+  curtsy: '提裙行礼',
+  knock_glass: '哈气敲屏幕',
+  heart_toss: '魔法飞吻',
+  paper_doll: '变薄纸片人',
+  puff_cheeks: '鼓腮小河豚',
+  loading_doll: '发条加载中',
 }
 
 export const CAPTIONS: Record<string, string> = {
@@ -277,12 +364,109 @@ export const CAPTIONS: Record<string, string> = {
   random: 'Random',
 }
 
+export const CAPTIONS_ZH: Record<string, string> = {
+  water: '给花浇水',
+  mirror_in: '进入魔镜',
+  mirror_out: '跃出魔镜',
+  swing: '紫藤秋千',
+  summon: '魔书传送',
+  sip_tea: '茶馆品茶',
+  cheer: '花瓣应援',
+  reminisce: '记忆沙漏',
+  book_portal_in: '魔书传送降临',
+  petal_drop_in: '花瓣化形登场',
+  clockwork_in: '发条齿轮显现',
+  parasol_rain: '洋伞花雨荡入',
+  bag_rummage: '翻找菱形小包',
+  butterfly_play: '鼻尖停蝴蝶',
+  windup_reboot: '发条上弦重启',
+  paper_plane: '魔书折纸飞机',
+  book_avalanche: '魔书叠叠乐',
+  mirror_prank: '魔镜恶作剧',
+  fishing_portal: '虚空垂钓',
+  snack_summon: '召唤布丁塔',
+  magnifier_hunt: '侦探放大镜',
+  music_box: '八音盒人偶',
+  starlight_lantern: '星愿折纸灯',
+  flower_crown: '花环停彩蝶',
+  dandelion_wish: '蒲公英许愿',
+  ghost_sheet: '白布小幽灵',
+  bubble_float_in: '泡泡飘落入场',
+  book_portal_out: '跃入魔书退场',
+  puddle_melt_out: '水珠消散退场',
+  read: '翻书',
+  peek: '墙后探头',
+  angry: '生气',
+  sleepy: '困倦',
+  question: '疑问',
+  cry: '哭哭',
+  love: '心动',
+  sparkle: '星星眼',
+  dizzy: '晕乎乎',
+  think: '知识检索',
+  eureka: '魔书灵感',
+  glitch: '人偶故障',
+  revive: '修复重启',
+  proud: '猫嘴小得意',
+  flustered: '羞窘冒烟',
+  bloom: '花瓣绽放',
+  panic: '笨拙慌张',
+  hum: '哼歌律动',
+  sneeze: '打喷嚏',
+  soul_out: '灵魂出窍',
+  yawn: '大懒腰哈欠',
+  hmph: '傲娇哼一声',
+  whistle: '吹口哨目移',
+  giggle: '掩嘴偷笑',
+  touched: '泪光感动',
+  wave: '挥手打招呼',
+  clap: '元气鼓掌',
+  determined: '燃起干劲',
+  eager: '兴奋搓手手',
+  munch: '偷吃小点心',
+  brainstorm: '头脑风暴演算',
+  preen: '整理蝴蝶结',
+  stare: '贴屏盯——',
+  melt: '融化成水',
+  twirl: '原地转圈圈',
+  curtsy: '提裙行礼',
+  knock_glass: '哈气敲屏幕',
+  heart_toss: '魔法飞吻',
+  paper_doll: '变薄纸片人',
+  puff_cheeks: '鼓腮小河豚',
+  loading_doll: '发条加载中',
+  walk_jump: '右走接跳',
+  breathe_blink: '呼吸与眨眼',
+  turn: '八向转身',
+  reverse: '起步与反向',
+  jump: '正面蹦跳',
+  double_jump: '连续蹦跳',
+  redirect: '空中改向',
+  expressions: '全部表情',
+  interrupt: '表情中断',
+  walk_right: '向右走',
+  walk_left: '向左走',
+  back: '转背与回正',
+  idle: '呼吸',
+  blink: '眨眼',
+  smile: '微笑',
+  random: '随机动作',
+}
+
 export const EVENT_LABELS: Record<string, string> = {
   contact: 'Foot contact',
   takeoff: 'Takeoff',
   apex: 'Apex',
   land: 'Land',
   recovered: 'Recovered',
+}
+
+export const EVENT_LABELS_ZH: Record<string, string> = {
+  contact: '脚落地',
+  takeoff: '起跳',
+  apex: '最高点',
+  land: '双脚着地',
+  recovered: '站稳',
 }
 
 export const ONE_SHOT_CLIPS = new Set([
@@ -296,6 +480,42 @@ export const ONE_SHOT_CLIPS = new Set([
   'book_portal_out',
   'puddle_melt_out',
 ])
+
+export function resolvePixelCaptions(
+  locale: string,
+  configOverride?: Record<string, string>,
+  propOverride?: Record<string, string>,
+): Record<string, string> {
+  const base = locale === 'zh' ? CAPTIONS_ZH : CAPTIONS
+  return { ...base, ...(configOverride ?? {}), ...(propOverride ?? {}) }
+}
+
+export function resolvePixelFaces(
+  locale: string,
+  configOverride?: Record<string, string>,
+  propOverride?: Record<string, string>,
+): Record<string, string> {
+  const base = locale === 'zh' ? FACES_ZH : FACES
+  return { ...base, ...(configOverride ?? {}), ...(propOverride ?? {}) }
+}
+
+export function resolvePixelEventLabels(
+  locale: string,
+  configOverride?: Record<string, string>,
+  propOverride?: Record<string, string>,
+): Record<string, string> {
+  const base = locale === 'zh' ? EVENT_LABELS_ZH : EVENT_LABELS
+  return { ...base, ...(configOverride ?? {}), ...(propOverride ?? {}) }
+}
+
+export function resolvePixelOneShotClips(
+  configOverride?: readonly string[],
+  propOverride?: readonly string[],
+): Set<string> {
+  if (propOverride !== undefined) return new Set(propOverride)
+  if (configOverride !== undefined) return new Set(configOverride)
+  return new Set(ONE_SHOT_CLIPS)
+}
 
 export const TRIO_SIZES = [25, 50, 100] as const
 export const PRESET_SIZES = [25, 32, 50, 100] as const

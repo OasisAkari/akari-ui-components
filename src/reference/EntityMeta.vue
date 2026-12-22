@@ -1,11 +1,18 @@
 <script lang="ts">
-import type { EntityMetaItem } from './context'
+import type { EntityMetaItem, ResolvedEntityBadge } from './context'
 
 export type EntityMetaType = 'card' | 'inline'
 
 export interface EntityMetaProps {
   items: EntityMetaItem[]
   type?: EntityMetaType
+}
+
+export interface ResolvedEntityMetaItem {
+  name: string
+  aliases: string[]
+  badges: ResolvedEntityBadge[]
+  note?: string
 }
 </script>
 
@@ -15,28 +22,24 @@ import '@m3e/web/icon'
 import { computed } from 'vue'
 import { useComponentI18n, useUiVariant } from '../core'
 import AliasBar from './AliasBar.vue'
-import { resolveEntityBadge, useReferenceData, type ResolvedEntityBadge } from './context'
+import { resolveEntityBadge, useReferenceData } from './context'
 import { REFERENCE_LOCALES } from './i18n'
 
 const props = defineProps<EntityMetaProps>()
 
-const variant = useUiVariant('EntityMeta', props, {
-  type: 'card' as EntityMetaType,
-})
+const variant = useUiVariant(
+  'EntityMeta',
+  props,
+  { type: 'card' as EntityMetaType },
+  { type: ['card', 'inline'] as const },
+)
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()
 
 const resolvedType = computed<EntityMetaType>(() => variant.value.type)
 
-interface ResolvedItem {
-  name: string
-  aliases: string[]
-  badges: ResolvedEntityBadge[]
-  note?: string
-}
-
-const resolvedItems = computed<ResolvedItem[]>(() =>
+const resolvedItems = computed<ResolvedEntityMetaItem[]>(() =>
   props.items.map((item) => ({
     name: item.name,
     aliases: item.aliases ?? [],
@@ -71,12 +74,20 @@ const resolvedItems = computed<ResolvedItem[]>(() =>
             badge.classKey ? `akari-meta-badge--${badge.classKey}` : '',
           ]"
         >
-          <m3e-icon
-            v-if="badge.icon"
-            class="akari-meta-badge__icon"
-            :name.attr="badge.icon"
-            aria-hidden="true"
-          ></m3e-icon>
+          <slot name="badge-icon" :badge="badge" :item="item">
+            <component
+              v-if="badge.icon && typeof badge.icon !== 'string'"
+              :is="badge.icon"
+              class="akari-meta-badge__icon"
+              aria-hidden="true"
+            />
+            <m3e-icon
+              v-else-if="typeof badge.icon === 'string' && badge.icon"
+              class="akari-meta-badge__icon"
+              :name.attr="badge.icon"
+              aria-hidden="true"
+            ></m3e-icon>
+          </slot>
           <span>{{ badge.label }}</span>
         </span>
         <span v-if="item.note" class="akari-entity-meta__note">{{ item.note }}</span>

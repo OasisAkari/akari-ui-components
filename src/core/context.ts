@@ -7,7 +7,8 @@ import {
   type ComputedRef,
   type MaybeRefOrGetter,
 } from 'vue'
-import { AKARI_UI_CONTEXT_KEY } from './symbols'
+import type { HostReadyOptions } from './dom'
+import { AKARI_HOST_BRIDGE_DEFAULTS_KEY, AKARI_UI_CONTEXT_KEY } from './symbols'
 import { mergeVariantMaps, type AkariVariantMap } from './variants'
 
 export interface AkariMediaMeta {
@@ -17,6 +18,13 @@ export interface AkariMediaMeta {
 }
 
 export type AkariNavigateGuard = (to: string) => boolean | void | Promise<boolean | void>
+
+export interface AkariHostBridgeDefaults {
+  resolveMediaMeta?: (src: string) => AkariMediaMeta | null
+  contentSelector?: string
+  teleportTarget?: string
+  hostReady?: HostReadyOptions
+}
 
 export interface AkariUiContext {
   lang?: string
@@ -28,6 +36,8 @@ export interface AkariUiContext {
   resolveMediaMeta?: (src: string) => AkariMediaMeta | null
   onBeforeNavigate?: (guard: AkariNavigateGuard) => () => void
   contentSelector?: string
+  teleportTarget?: string
+  hostReady?: HostReadyOptions
 }
 
 export interface ResolvedAkariUiContext {
@@ -40,6 +50,8 @@ export interface ResolvedAkariUiContext {
   resolveMediaMeta: (src: string) => AkariMediaMeta | null
   onBeforeNavigate: (guard: AkariNavigateGuard) => () => void
   contentSelector: string
+  teleportTarget: string
+  hostReady: HostReadyOptions
 }
 
 const DEFAULT_UI_CONTEXT: ResolvedAkariUiContext = {
@@ -52,6 +64,8 @@ const DEFAULT_UI_CONTEXT: ResolvedAkariUiContext = {
   resolveMediaMeta: () => null,
   onBeforeNavigate: () => () => {},
   contentSelector: 'main',
+  teleportTarget: 'body',
+  hostReady: {},
 }
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:'])
@@ -99,12 +113,31 @@ export function isSafeUrl(href: string): boolean {
   return scheme ? SAFE_URL_PROTOCOLS.has(`${scheme.toLowerCase()}:`) : false
 }
 
+function applyBridgeDefaults(
+  base: ResolvedAkariUiContext,
+  defaults: AkariHostBridgeDefaults | null,
+): ResolvedAkariUiContext {
+  if (!defaults) return base
+  return {
+    ...base,
+    resolveMediaMeta:
+      defaults.resolveMediaMeta !== undefined ? defaults.resolveMediaMeta : base.resolveMediaMeta,
+    contentSelector:
+      defaults.contentSelector !== undefined ? defaults.contentSelector : base.contentSelector,
+    teleportTarget:
+      defaults.teleportTarget !== undefined ? defaults.teleportTarget : base.teleportTarget,
+    hostReady: defaults.hostReady !== undefined ? defaults.hostReady : base.hostReady,
+  }
+}
+
 export function provideUiContext(
   context: AkariUiContext | MaybeRefOrGetter<AkariUiContext>,
 ): ComputedRef<ResolvedAkariUiContext> {
-  const parent = getCurrentInstance() ? inject(AKARI_UI_CONTEXT_KEY, null) : null
+  const hasInstance = getCurrentInstance() !== null
+  const parent = hasInstance ? inject(AKARI_UI_CONTEXT_KEY, null) : null
+  const bridgeDefaults = hasInstance ? inject(AKARI_HOST_BRIDGE_DEFAULTS_KEY, null) : null
   const resolved = computed<ResolvedAkariUiContext>(() => {
-    const base = parent?.value ?? DEFAULT_UI_CONTEXT
+    const base = parent?.value ?? applyBridgeDefaults(DEFAULT_UI_CONTEXT, bridgeDefaults)
     const input = toValue(context)
     return {
       lang: input.lang !== undefined ? input.lang : base.lang,
@@ -119,6 +152,9 @@ export function provideUiContext(
         input.onBeforeNavigate !== undefined ? input.onBeforeNavigate : base.onBeforeNavigate,
       contentSelector:
         input.contentSelector !== undefined ? input.contentSelector : base.contentSelector,
+      teleportTarget:
+        input.teleportTarget !== undefined ? input.teleportTarget : base.teleportTarget,
+      hostReady: input.hostReady !== undefined ? input.hostReady : base.hostReady,
     }
   })
   provide(AKARI_UI_CONTEXT_KEY, resolved)
@@ -126,9 +162,13 @@ export function provideUiContext(
 }
 
 export function useUiContext(): ComputedRef<ResolvedAkariUiContext> {
-  const injected = getCurrentInstance() ? inject(AKARI_UI_CONTEXT_KEY, null) : null
+  const hasInstance = getCurrentInstance() !== null
+  const injected = hasInstance ? inject(AKARI_UI_CONTEXT_KEY, null) : null
   if (injected) {
     return injected
   }
-  return computed<ResolvedAkariUiContext>(() => DEFAULT_UI_CONTEXT)
+  const bridgeDefaults = hasInstance ? inject(AKARI_HOST_BRIDGE_DEFAULTS_KEY, null) : null
+  return computed<ResolvedAkariUiContext>(() =>
+    applyBridgeDefaults(DEFAULT_UI_CONTEXT, bridgeDefaults),
+  )
 }

@@ -22,9 +22,12 @@ import { REFERENCE_LOCALES } from './i18n'
 
 const props = defineProps<CapabilityMatrixProps>()
 
-const variant = useUiVariant('CapabilityMatrix', props, {
-  type: 'auto' as CapabilityMatrixType,
-})
+const variant = useUiVariant(
+  'CapabilityMatrix',
+  props,
+  { type: 'auto' as CapabilityMatrixType },
+  { type: ['auto', 'matrix', 'single'] as const },
+)
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()

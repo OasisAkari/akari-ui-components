@@ -55,6 +55,9 @@ describe("fluid playground", () => {
 
   it("leaves untouched values out of the snippet", () => {
     expect(buildFluidWallSnippet(config())).toBe(
+      '<FluidWall variant="silk" height="300px" />',
+    );
+    expect(buildFluidWallSnippet(config(), "AkariFluidWall")).toBe(
       '<AkariFluidWall variant="silk" height="300px" />',
     );
   });
@@ -305,7 +308,7 @@ describe("fluid playground", () => {
         },
       }),
     );
-    expect(snippet.startsWith("<AkariFluidWall\n")).toBe(true);
+    expect(snippet.startsWith("<FluidWall\n")).toBe(true);
     expect(snippet.trimEnd().endsWith("/>")).toBe(true);
     expect(snippet.split("\n").every((line) => !line.startsWith("  ") || line.endsWith('"') || line.endsWith("/>"))).toBe(true);
   });

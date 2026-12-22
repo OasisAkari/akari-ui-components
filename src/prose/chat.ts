@@ -5,6 +5,10 @@
  * matching participant; unprefixed lines continue the previous bubble.
  */
 
+import type { Component } from 'vue'
+import { parseInlineCode } from '../core'
+import type { LinkCardImageFit, LinkCardType } from './LinkCard.vue'
+
 export type ChatRole = string
 
 export type ChatHintKind = 'detail' | 'tip' | 'rule' | 'limit'
@@ -15,7 +19,7 @@ export interface ChatParticipant {
   aliases?: string[]
   align?: 'start' | 'end'
   avatar?: string
-  icon?: string
+  icon?: string | Component
 }
 
 export type ChatParticipantMap = Record<string, Partial<ChatParticipant>>
@@ -50,10 +54,12 @@ export interface ChatCard {
   description?: string
   url?: string
   image?: string
+  imageFit?: LinkCardImageFit
   domain?: string
   date?: string
   tags?: readonly string[]
   readingTime?: string | number
+  type?: LinkCardType
 }
 
 export type ChatSegment =
@@ -368,47 +374,35 @@ export function chatButtonBubbles(
 
 /**
  * Split a message into plain text, inline code spans, and Markdown image tokens.
+ * Delegates backtick code-span parsing to `parseInlineCode` from `../core`.
  */
 export function chatSegments(text: string): ChatSegment[] {
   const segments: ChatSegment[] = []
-  let index = 0
-  while (index < text.length) {
-    const codeStart = text.indexOf('`', index)
-    const imageStart = text.indexOf('![', index)
-    const next = [codeStart, imageStart]
-      .filter((position) => position >= 0)
-      .sort((a, b) => a - b)[0]
-
-    if (next === undefined) {
-      pushText(segments, text.slice(index))
-      break
+  for (const part of parseInlineCode(text)) {
+    if ('code' in part) {
+      segments.push({ code: part.code })
+      continue
     }
-    if (next > index) {
-      pushText(segments, text.slice(index, next))
-    }
-
-    if (next === imageStart) {
-      const image = parseImage(text, next)
+    const raw = part.text
+    let index = 0
+    while (index < raw.length) {
+      const imageStart = raw.indexOf('![', index)
+      if (imageStart < 0) {
+        pushText(segments, raw.slice(index))
+        break
+      }
+      if (imageStart > index) {
+        pushText(segments, raw.slice(index, imageStart))
+      }
+      const image = parseImage(raw, imageStart)
       if (image) {
         segments.push({ image: image.image })
         index = image.end
         continue
       }
-      pushText(segments, text[next] ?? '')
-      index = next + 1
-      continue
+      pushText(segments, raw[imageStart] ?? '')
+      index = imageStart + 1
     }
-
-    const codeEnd = text.indexOf('`', next + 1)
-    if (codeEnd < 0) {
-      pushText(segments, text.slice(next))
-      break
-    }
-    const code = text.slice(next + 1, codeEnd)
-    if (code) {
-      segments.push({ code })
-    }
-    index = codeEnd + 1
   }
   return mergeText(segments)
 }

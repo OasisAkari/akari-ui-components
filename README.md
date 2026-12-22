@@ -2,46 +2,75 @@
 
 Reusable, zero-coupling Vue 3 UI components, composables, and an optional VitePress bridge.
 
+## Requirements & Optional Peer Dependencies
+
+- **Node.js** `>= 20.0.0`
+- **Required peer**: `vue` (`^3.5.0`)
+- **Optional peers** (install only what your subpaths use):
+  - `@m3e/web` (`^2.10.3`) & `@m3e/icons` (`^1.0.21`) — Material 3 Expressive controls & outlined icons used by UI components.
+  - `markdown-it` (`^14.3.3`) — Lazy-loaded only by `ChatTranscript` when a bubble sets `markdown: true` and no custom `renderMarkdown` prop is passed.
+  - `three` (`>= 0.170.0`) — Lazy-loaded only by `fluid` vine 3D chunks.
+  - `vitepress` (`>= 1.0.0 || >= 2.0.0-alpha.0`) — Used only by `./vitepress`.
+
+Wrap your app root in `<m3e-theme>` (or define matching `--md-sys-*` CSS variables) so M3E components and tokens resolve consistently.
+
+### Custom Icons
+
+For built-in icon names, components import the exact `@m3e/icons/outlined/*` modules they need. If you pass custom string icon names to `EntityMeta`, `CommandSpec`, or `ChatTranscript`, register those icon modules dynamically in your host app (e.g. `import('@m3e/icons/outlined/<name>')`), or pass a Vue `Component` directly via `icon?: string | Component`, or use the component slots (`#badge-icon` on `EntityMeta`/`CommandSpec`, `#avatar` on `ChatTranscript`).
+
 ## Subpath Exports
 
-The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitives`, and `./prose`. Heavy or specialized subpackages (`./reference`, `./fluid`, `./review`, `./pixel-preview`, `./vitepress`) are opt-in subpaths; `./gpu` is framework-agnostic with zero Vue dependency.
+The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitives`, and `./prose`. Specialized subpackages are opt-in subpaths; `./gpu` is framework-agnostic with zero Vue dependency.
 
 | Subpath | Contents |
 | --- | --- |
 | `akari-ui-components` (`.`) | Lightweight bundle: `core` + `primitives` + `prose` |
-| `akari-ui-components/core` | Injection symbols (incl. `AKARI_GPU_KEY`), UI context, 4-tier variant resolution, 6-locale i18n, host lifecycle (`whenHostReady`, `nextLayoutFrame`), reactive GPU state (`provideGpuTier`/`useGpuTier` + `./gpu` re-exports), host plugin & hero backdrop registry |
-| `akari-ui-components/gpu` | Framework-agnostic GPU detection & tier service (zero Vue imports): `detectGpuTier`, `probeGpuEnvironment`, `configureGpuDetector`, `getGpuTier`, `hasUsableGpu`, `resetGpuTierCache` |
+| `akari-ui-components/core` | Injection symbols (`AKARI_GPU_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, etc.), UI context, 4-tier variant resolution, locale-scoped i18n, shared `inlineFormat` helpers, host lifecycle (`whenHostReady`, `nextLayoutFrame`, `acquireScrollLock`), reactive GPU state (`provideGpuTier`/`useGpuTier`), host registry (`createHostRegistry`/`provideHostRegistry`/`useHost*`) |
+| `akari-ui-components/gpu` | Framework-agnostic GPU detection & tier service (zero Vue imports, single-canvas WebGL2-first probe with `loseContext()`): `detectGpuTier`, `probeGpuEnvironment`, `configureGpuDetector`, `getGpuTier`, `hasUsableGpu`, `resetGpuTierCache` |
 | `akari-ui-components/primitives` | `DocHint`, `ImagePreview`, geometry helpers, 6-locale bundles |
 | `akari-ui-components/prose` | `CalloutBox`, `LinkCard`, `ChatTranscript` (plus `DocHint`/`ImagePreview` re-exports), chat parser, 6-locale bundles |
-| `akari-ui-components/reference` | `AliasBar`, `FactLine`, `InlineTagList`, `EntityMeta`, `CommandSpec`, `CliOptionsTable`, `ConfigSchemaTable`, `CapabilityMatrix`, `ApiCatalog`, `DependencyList`, `provideReferenceData`/`useReferenceData`, command parser |
+| `akari-ui-components/reference` | `AliasBar`, `FactLine`, `InlineTagList`, `EntityMeta`, `CommandSpec`, `CliOptionsTable`, `ConfigSchemaTable`, `CapabilityMatrix`, `ApiCatalog`, `DependencyList`, `AKARI_REFERENCE_DATA_KEY`, `provideReferenceData`/`useReferenceData`, command parser |
 | `akari-ui-components/fluid` | `FluidWall`, `FluidWallPlayground`, `VineSeedControl`, `createFluidPlugin`, lazy `three`-backed vine simulation |
 | `akari-ui-components/review` | `ReviewTool`, `ReviewSettings`, `createReviewPlugin`, `provideReview`/`useReview` |
-| `akari-ui-components/pixel-preview` | `PixelPreview`, `providePixelPreviewConfig`/`usePixelPreviewConfig`, worker helpers |
+| `akari-ui-components/pixel-preview` | `PixelPreview`, `AKARI_PIXEL_PREVIEW_CONFIG_KEY`, `providePixelPreviewConfig`/`usePixelPreviewConfig`, worker helpers |
 | `akari-ui-components/vitepress` | `provideVitePressUiBridge`, `createVitePressUiPlugin` (sole importer of `vitepress`) |
 | `akari-ui-components/dist/*` | Direct access to built JS, DTS, and CSS assets |
 
-Optional peer dependencies: `three` (lazy-loaded only by `fluid` vine 3D chunks) and `vitepress` (used only by `./vitepress`).
+## CSS Setup
+
+Built `.js` files contain **no** raw `.css` imports so Node ESM and bundlers stay clean and tree-shakeable. Import either the aggregate stylesheet or only the subpaths you use:
+
+```ts
+// All styles:
+import 'akari-ui-components/style.css'
+
+// Or per-subpath (prose/style.css and reference/style.css automatically @import "../primitives/style.css"):
+import 'akari-ui-components/primitives/style.css'
+import 'akari-ui-components/prose/style.css'
+import 'akari-ui-components/reference/style.css'
+import 'akari-ui-components/fluid/style.css'
+import 'akari-ui-components/review/style.css'
+import 'akari-ui-components/pixel-preview/style.css'
+```
+
+Dark-mode styles match `:is([scheme="dark"], [data-theme="dark"], .dark)`. Z-index layers are customizable via `--akari-ui-z-popover`, `--akari-ui-z-sheet`, and `--akari-ui-z-modal`.
 
 ## Zero-Coupling Architecture
 
 1. **Framework isolation** — Only `src/vitepress/index.ts` imports `vitepress`. All components consume `useUiContext()`.
 2. **No virtual modules** — Data and metadata flow through props, `provide`/`inject` keys, or context callbacks (`resolveMediaMeta`, `provideReferenceData`, `providePixelPreviewConfig`).
-3. **Self-owned CSS & tokens** — Components ship scoped/owned styles built on `--md-sys-*` (with sensible fallbacks) and `--akari-ui-*` custom properties. Dark-mode tweaks target `:is([scheme="dark"], [data-theme="dark"])`.
-4. **Domain-agnostic copy** — Built-in labels support 6 locales (`en`, `zh`, `ja`, `ko`, `fr`, `ar`) via `useComponentI18n()` with English fallback and namespace overrides via `provideUiMessages()`.
-5. **Explicit dependency self-imports** — Each component imports only the exact `@m3e/web/*` controls and `@m3e/icons/outlined/*` icons it uses, and externals are preserved for tree-shaking.
-6. **Preset-safe `type` props** — Components never declare a `withDefaults` fallback for `type`; defaults are resolved via `useUiVariant()`.
+3. **Self-owned scoped CSS & tokens** — Components ship scoped styles built on `--md-sys-*` (with fallbacks) and `--akari-ui-*` custom properties.
+4. **Locale-aware copy** — Built-in labels cover 6 locales (`en`, `zh`, `ja`, `ko`, `fr`, `ar`) via `useComponentI18n()`, with exact/primary/wildcard override support via `provideUiMessages()`.
+5. **Explicit dependency self-imports** — Each component imports only the exact `@m3e/web/*` controls and `@m3e/icons/outlined/*` icons it uses; `preserveModules` keeps JS tree-shakeable.
+6. **Preset-safe `type` props** — Components never declare a `withDefaults` fallback for `type`; defaults and allowed lists are validated via `useUiVariant()`.
 
 ### Shared Protocols
 
-Global `Symbol.for()` injection keys exported from `akari-ui-components/core`:
+Global `Symbol.for()` injection keys:
 
-- `AKARI_UI_CONTEXT_KEY` (`Symbol.for("akari:ui-context")`)
-- `AKARI_UI_VARIANTS_KEY` (`Symbol.for("akari:ui-variants")`)
-- `AKARI_UI_MESSAGES_KEY` (`Symbol.for("akari:ui-messages")`)
-- `AKARI_HERO_BACKDROPS_KEY` (`Symbol.for("akari:hero-backdrops")`)
-- `AKARI_REFERENCE_DATA_KEY` (`Symbol.for("akari:reference-data")`)
-- `AKARI_PIXEL_PREVIEW_CONFIG_KEY` (`Symbol.for("akari:pixel-preview-config")`)
-- `AKARI_GPU_KEY` (`Symbol.for("akari:gpu")`)
+- From `akari-ui-components/core`: `AKARI_UI_CONTEXT_KEY`, `AKARI_UI_VARIANTS_KEY`, `AKARI_UI_MESSAGES_KEY`, `AKARI_HERO_BACKDROPS_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, `AKARI_GPU_KEY`
+- From `akari-ui-components/reference`: `AKARI_REFERENCE_DATA_KEY`
+- From `akari-ui-components/pixel-preview`: `AKARI_PIXEL_PREVIEW_CONFIG_KEY`
 
 DOM layout/media protocol attributes:
 
@@ -51,54 +80,80 @@ DOM layout/media protocol attributes:
 
 ## Variant Resolution (`type` Switches)
 
-`useUiVariant(componentName, props, defaults)` resolves each key with 4-tier priority:
+`useUiVariant(componentName, props, defaults, allowed)` resolves each key with 4-tier priority:
 
-1. **Explicit prop** (`props[k] !== undefined`)
+1. **Explicit prop** (`props[k] !== undefined`; omitted `Boolean` props checked against `vnode.props` so default `false` never shadows overrides)
 2. **Page variant** (`uiContext.pageVariants[componentName]?.[k]`)
 3. **Preset variant** (`provideUiVariants(...)` map)
 4. **Component default**
 
-| Subpath | Component | `type` Values | Default |
-| --- | --- | --- | --- |
-| `primitives` | `DocHint` | `'pill' \| 'icon' \| 'underline'` | `'pill'` |
-| `primitives` | `ImagePreview` | `'tinted' \| 'neutral'` | `'tinted'` |
-| `prose` | `CalloutBox` | `'tonal' \| 'outlined' \| 'accent-bar'` | `'tonal'` |
-| `prose` | `LinkCard` | `'compact' \| 'cover' \| 'post'` | `'compact'` |
-| `prose` | `ChatTranscript` | `'im' \| 'minimal' \| 'terminal'` | `'im'` |
-| `reference` | `FactLine` | `'subtle' \| 'tinted'` | `'subtle'` |
-| `reference` | `InlineTagList` | `'conjunction' \| 'chips'` | `'conjunction'` |
-| `reference` | `EntityMeta` | `'card' \| 'inline'` | `'card'` |
-| `reference` | `CommandSpec` | `'cli' \| 'prefix' \| 'pattern'` | `'cli'` |
-| `reference` | `CliOptionsTable` | `'table' \| 'list'` | `'table'` |
-| `reference` | `ConfigSchemaTable` | `'table' \| 'cards'` | `'table'` |
-| `reference` | `CapabilityMatrix` | `'auto' \| 'matrix' \| 'single'` | `'auto'` |
-| `reference` | `ApiCatalog` | `'detailed' \| 'compact'` | `'detailed'` |
-| `reference` | `DependencyList` | `'auto' \| 'collapsible' \| 'pills'` | `'auto'` |
-| `fluid` | `FluidWall` | `'interactive' \| 'ambient' \| 'static'` | `'interactive'` |
-| `review` | `ReviewTool` | `'floating' \| 'compact'` | `'floating'` |
-| `pixel-preview` | `PixelPreview` | `'studio' \| 'stage-only'` | `'studio'` |
+Invalid values outside `allowed` are skipped cleanly.
+
+| Subpath | Component | `type` Values | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `primitives` | `DocHint` | `'pill' \| 'icon' \| 'underline'` | `'pill'` | Uses `uiContext.contentSelector` |
+| `primitives` | `ImagePreview` | `'tinted' \| 'neutral'` | `'tinted'` | `teleportTo` prop or `uiContext.teleportTarget` |
+| `prose` | `CalloutBox` | `'tonal' \| 'outlined' \| 'accent-bar'` | `'tonal'` | Collapsible toggle |
+| `prose` | `LinkCard` | `'compact' \| 'cover' \| 'post'` | `'compact'` | `imageFit?: 'contain' \| 'cover' \| 'pixelated'` |
+| `prose` | `ChatTranscript` | `'im' \| 'minimal' \| 'terminal'` | `'im'` | Lazy `markdown-it`, `#avatar` slot, per-card `type` |
+| `reference` | `AliasBar` | `'inline' \| 'pills'` | `'inline'` | |
+| `reference` | `FactLine` | `'subtle' \| 'tinted'` | `'subtle'` | Safe inline `[label](url)` links |
+| `reference` | `InlineTagList` | `'conjunction' \| 'chips'` | `'conjunction'` | |
+| `reference` | `EntityMeta` | `'card' \| 'inline'` | `'card'` | `#badge-icon` slot |
+| `reference` | `CommandSpec` | `'card' \| 'inline'` | `'card'` | Separate `syntax?: 'cli' \| 'prefix' \| 'pattern'` |
+| `reference` | `CliOptionsTable` | `'table' \| 'list'` | `'table'` | |
+| `reference` | `ConfigSchemaTable` | `'table' \| 'cards'` | `'table'` | |
+| `reference` | `CapabilityMatrix` | `'auto' \| 'matrix' \| 'single'` | `'auto'` | |
+| `reference` | `ApiCatalog` | `'detailed' \| 'compact'` | `'detailed'` | |
+| `reference` | `DependencyList` | `'auto' \| 'collapsible' \| 'pills'` | `'auto'` | |
+| `fluid` | `FluidWall` | `'interactive' \| 'ambient' \| 'static'` | `'interactive'` | `debug`, `teleportTo`, `seedStorageKey`, `popoutStorageKey` |
+| `review` | `ReviewTool` | `'floating' \| 'compact'` | `'floating'` | `highlightName` (default `'akari-ui-review'`) |
+| `pixel-preview` | `PixelPreview` | `'studio' \| 'stage-only'` | `'studio'` | Localized `captions`, `faces`, `eventLabels`, `oneShotClips` |
 
 ## Usage
 
 ### Standalone Vue 3
 
 ```ts
-import { provideUiContext, provideUiVariants, provideUiMessages } from 'akari-ui-components/core'
+import {
+  provideHostRegistry,
+  provideUiContext,
+  provideUiMessages,
+  provideUiVariants,
+} from 'akari-ui-components/core'
 
 provideUiContext({
   lang: 'en-US',
   base: '/',
+  contentSelector: 'main',
+  teleportTarget: 'body',
   resolveUrl: (href) => href,
 })
 
 provideUiVariants({
   CalloutBox: { type: 'accent-bar' },
+  CommandSpec: { type: 'card', syntax: 'cli' },
+  AliasBar: { type: 'pills' },
   DocHint: { type: 'underline' },
 })
 
 provideUiMessages({
-  callout: { copy: 'Copy note' },
+  // Global wildcard override across locales
+  callout: { info: 'Note' },
+  // Locale-scoped overrides (exact tag > primary tag > global > bundle)
+  locales: {
+    'zh-TW': {
+      callout: { warning: '注意' },
+    },
+    de: {
+      callout: { warning: 'Warnung' },
+    },
+  },
 })
+
+// Optional app-scoped registry for overlays, settingsPanels, layouts, and heroBackdrops
+const registry = provideHostRegistry()
+// Read anywhere underneath with useHostOverlays(), useHostSettingsPanels(), useHostLayouts(), useHeroBackdrops()
 ```
 
 ### VitePress Bridge
@@ -110,12 +165,16 @@ import { createFluidPlugin } from 'akari-ui-components/fluid'
 import { createReviewPlugin } from 'akari-ui-components/review'
 
 const uiPlugin = createVitePressUiPlugin({
+  contentSelector: '.vp-doc',
+  teleportTarget: 'body',
+  resolveMediaMeta: (src) => null,
   plugins: [createFluidPlugin(), createReviewPlugin()],
 })
 
 export default {
   enhanceApp({ app }) {
     app.use(uiPlugin)
+    // uiPlugin exposes: registry, heroBackdrops, overlays, settingsPanels, layouts
   },
 }
 ```
@@ -125,9 +184,8 @@ Inside your root layout component's `setup()`:
 ```ts
 import { provideVitePressUiBridge } from 'akari-ui-components/vitepress'
 
-provideVitePressUiBridge({
-  contentSelector: '.vp-doc',
-})
+// Inherits contentSelector, teleportTarget, and resolveMediaMeta from createVitePressUiPlugin unless overridden.
+provideVitePressUiBridge()
 ```
 
 ### Framework-Agnostic GPU Detection (`./gpu`)
@@ -163,16 +221,25 @@ const usable = await hasUsableGpu()
 import { provideReferenceData } from 'akari-ui-components/reference'
 
 provideReferenceData({
+  commandPrefix: '~',
   taxonomies: {
-    cli: { label: 'CLI', tone: 'primary' },
+    kind: {
+      cli: { label: 'CLI', tone: 'primary' },
+    },
   },
 })
 ```
+
+### Review & Pixel Preview Options
+
+- `ReviewTool`: customize the CSS Custom Highlight API name via `highlightName` (default `'akari-ui-review'`). Highlights are cleared automatically on disable, rename, and unmount.
+- `PixelPreview`: accepts localized `captions`, `faces`, `eventLabels`, and `oneShotClips` on both `PixelPreviewProps` and `providePixelPreviewConfig(...)` (props > config > built-in `en`/`zh` locale defaults).
+- `FluidWall`: debug logging and `window.__akariFluidSeeds` are off unless `debug` is `true`; customize teleport target via `teleportTo` and persistence keys via `seedStorageKey` / `popoutStorageKey` (`storageKey` on `FluidWallPlayground`).
 
 ## Development
 
 ```bash
 npm run typecheck
-npm test
 npm run build
+npm test
 ```

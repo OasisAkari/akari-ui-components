@@ -31,9 +31,12 @@ const props = withDefaults(defineProps<ConfigSchemaTableProps>(), {
   secret: undefined,
 })
 
-const variant = useUiVariant('ConfigSchemaTable', props, {
-  type: 'table' as ConfigSchemaTableType,
-})
+const variant = useUiVariant(
+  'ConfigSchemaTable',
+  props,
+  { type: 'table' as ConfigSchemaTableType },
+  { type: ['table', 'cards'] as const },
+)
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()
@@ -153,7 +156,35 @@ const rows = computed(() =>
         </template>
       </div>
 
-      <table v-if="resolvedType === 'table'" class="akari-config-schema__table">
+      <div v-if="resolvedType === 'cards'" class="akari-config-schema__cards">
+        <article v-for="row in rows" :key="row.name" class="akari-config-schema__card">
+          <div class="akari-config-schema__card-head">
+            <code class="akari-config-schema__code">{{ row.name }}</code>
+            <span v-if="row.type" class="akari-config-schema__card-type">{{ row.type }}</span>
+            <span v-if="row.required" class="akari-config-schema__tag">{{
+              t('schemaRequiredTag')
+            }}</span>
+            <span v-if="row.secret" class="akari-config-schema__tag akari-config-schema__tag--secret">{{
+              t('schemaSecretTag')
+            }}</span>
+          </div>
+          <p v-if="row.defaultText" class="akari-config-schema__card-default">
+            <span class="akari-config-schema__card-label">{{ t('schemaDefaultColumn') }}:</span>
+            <code class="akari-config-schema__code">{{ row.defaultText }}</code>
+          </p>
+          <p v-if="row.description || row.note" class="akari-config-schema__card-desc">
+            <span>{{ row.description }}</span>
+            <DocHint
+              v-if="row.note"
+              :label="row.note.label"
+              :kind="row.note.kind"
+              :text="row.note.text"
+            />
+          </p>
+        </article>
+      </div>
+
+      <table v-else class="akari-config-schema__table">
         <thead>
           <tr>
             <th scope="col">{{ t('schemaFieldColumn') }}</th>
@@ -205,34 +236,6 @@ const rows = computed(() =>
           </tr>
         </tbody>
       </table>
-
-      <div v-else class="akari-config-schema__cards">
-        <article v-for="row in rows" :key="row.name" class="akari-config-schema__card">
-          <div class="akari-config-schema__card-head">
-            <code class="akari-config-schema__code">{{ row.name }}</code>
-            <span v-if="row.type" class="akari-config-schema__card-type">{{ row.type }}</span>
-            <span v-if="row.required" class="akari-config-schema__tag">{{
-              t('schemaRequiredTag')
-            }}</span>
-            <span v-if="row.secret" class="akari-config-schema__tag akari-config-schema__tag--secret">{{
-              t('schemaSecretTag')
-            }}</span>
-          </div>
-          <p v-if="row.defaultText" class="akari-config-schema__card-default">
-            <span class="akari-config-schema__card-label">{{ t('schemaDefaultColumn') }}:</span>
-            <code class="akari-config-schema__code">{{ row.defaultText }}</code>
-          </p>
-          <p v-if="row.description || row.note" class="akari-config-schema__card-desc">
-            <span>{{ row.description }}</span>
-            <DocHint
-              v-if="row.note"
-              :label="row.note.label"
-              :kind="row.note.kind"
-              :text="row.note.text"
-            />
-          </p>
-        </article>
-      </div>
     </template>
   </div>
 </template>

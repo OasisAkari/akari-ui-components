@@ -12,21 +12,50 @@ import { AKARI_UI_MESSAGES_KEY } from './symbols'
 
 export type AkariLocaleCode = 'en' | 'zh' | 'ja' | 'ko' | 'fr' | 'ar'
 
+export interface AkariLocaleTag {
+  exact: string
+  primary: string
+  builtin: AkariLocaleCode
+}
+
 export type AkariLocaleBundle<M extends Record<string, string>> = {
   en: M
-} & Partial<Record<Exclude<AkariLocaleCode, 'en'>, Partial<M>>>
+} & Partial<Record<Exclude<AkariLocaleCode, 'en'>, Partial<M>>> &
+  Partial<Record<string, Partial<M>>>
 
-export type AkariMessagesOverride = Record<string, Record<string, string>>
+export type AkariNamespaceMessages = Record<string, string>
+
+export type AkariLocaleMessagesMap = Record<string, AkariNamespaceMessages>
+
+export type AkariMessagesOverride =
+  | { locales: Record<string, AkariLocaleMessagesMap>; '*'?: AkariLocaleMessagesMap }
+  | Record<string, AkariLocaleMessagesMap | AkariNamespaceMessages>
+
+export interface NormalizedAkariMessagesOverride {
+  global: AkariLocaleMessagesMap
+  locales: Record<string, AkariLocaleMessagesMap>
+}
 
 const SUPPORTED_LOCALES = new Set<AkariLocaleCode>(['en', 'zh', 'ja', 'ko', 'fr', 'ar'])
 
-export function normalizeLocaleCode(lang?: string): AkariLocaleCode {
-  if (!lang) return 'en'
-  const primary = lang.trim().toLowerCase().split(/[-_]/)[0] as AkariLocaleCode | undefined
-  if (primary && SUPPORTED_LOCALES.has(primary)) {
-    return primary
+function normalizeTagKey(tag: string): string {
+  return tag.trim().toLowerCase().replace(/_/g, '-')
+}
+
+export function normalizeLocaleTag(lang?: string): AkariLocaleTag {
+  if (!lang) {
+    return { exact: 'en', primary: 'en', builtin: 'en' }
   }
-  return 'en'
+  const exact = normalizeTagKey(lang) || 'en'
+  const primary = exact.split('-')[0] || 'en'
+  const builtin: AkariLocaleCode = SUPPORTED_LOCALES.has(primary as AkariLocaleCode)
+    ? (primary as AkariLocaleCode)
+    : 'en'
+  return { exact, primary, builtin }
+}
+
+export function normalizeLocaleCode(lang?: string): AkariLocaleCode {
+  return normalizeLocaleTag(lang).builtin
 }
 
 export function formatTemplate(
@@ -43,38 +72,109 @@ export function formatTemplate(
   })
 }
 
-function mergeMessageMaps(
-  base?: AkariMessagesOverride,
-  override?: AkariMessagesOverride,
-): AkariMessagesOverride {
-  const result: AkariMessagesOverride = {}
-  if (base) {
-    for (const [namespace, entry] of Object.entries(base)) {
-      if (!entry) continue
-      result[namespace] = { ...entry }
-    }
-  }
-  if (override) {
-    for (const [namespace, entry] of Object.entries(override)) {
-      if (!entry) continue
-      const next: Record<string, string> = { ...(result[namespace] ?? {}) }
-      for (const [key, value] of Object.entries(entry)) {
-        if (value !== undefined) {
-          next[key] = value
-        }
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isNamespaceMessages(value: Record<string, unknown>): value is AkariNamespaceMessages {
+  const entries = Object.values(value)
+  if (entries.length === 0) return false
+  return entries.every((v) => typeof v === 'string' || v === undefined)
+}
+
+function isLocaleMessagesMap(value: Record<string, unknown>): value is AkariLocaleMessagesMap {
+  const entries = Object.values(value)
+  if (entries.length === 0) return false
+  return entries.every((v) => isPlainObject(v))
+}
+
+function mergeLocaleMessagesMap(
+  target: AkariLocaleMessagesMap,
+  source: AkariLocaleMessagesMap,
+): void {
+  for (const [namespace, entry] of Object.entries(source)) {
+    if (!isPlainObject(entry)) continue
+    const next: AkariNamespaceMessages = { ...(target[namespace] ?? {}) }
+    for (const [key, value] of Object.entries(entry)) {
+      if (typeof value === 'string') {
+        next[key] = value
       }
-      result[namespace] = next
+    }
+    target[namespace] = next
+  }
+}
+
+function normalizeMessagesInput(input: AkariMessagesOverride): NormalizedAkariMessagesOverride {
+  const global: AkariLocaleMessagesMap = {}
+  const locales: Record<string, AkariLocaleMessagesMap> = {}
+
+  for (const [key, rawValue] of Object.entries(input)) {
+    if (!isPlainObject(rawValue)) continue
+
+    if (key === 'locales' && isLocaleMessagesMap(rawValue)) {
+      for (const [loc, nsMap] of Object.entries(rawValue)) {
+        if (!isPlainObject(nsMap)) continue
+        const locKey = normalizeTagKey(loc)
+        if (!locKey) continue
+        const bucket = (locales[locKey] ??= {})
+        mergeLocaleMessagesMap(bucket, nsMap as unknown as AkariLocaleMessagesMap)
+      }
+      continue
+    }
+
+    if (key === '*') {
+      mergeLocaleMessagesMap(global, rawValue as unknown as AkariLocaleMessagesMap)
+      continue
+    }
+
+    if (isNamespaceMessages(rawValue)) {
+      // Flat namespace shorthand: `{ callout: { warning: 'Caution' } }`
+      mergeLocaleMessagesMap(global, { [key]: rawValue })
+      continue
+    }
+
+    if (isLocaleMessagesMap(rawValue)) {
+      // Top-level locale-keyed map: `{ 'zh-TW': { callout: { warning: '注意' } } }`
+      const locKey = normalizeTagKey(key)
+      if (!locKey) continue
+      const bucket = (locales[locKey] ??= {})
+      mergeLocaleMessagesMap(bucket, rawValue)
     }
   }
-  return result
+
+  return { global, locales }
+}
+
+function mergeNormalizedOverrides(
+  base: NormalizedAkariMessagesOverride | undefined,
+  override: NormalizedAkariMessagesOverride,
+): NormalizedAkariMessagesOverride {
+  const global: AkariLocaleMessagesMap = {}
+  const locales: Record<string, AkariLocaleMessagesMap> = {}
+
+  if (base) {
+    mergeLocaleMessagesMap(global, base.global)
+    for (const [loc, nsMap] of Object.entries(base.locales)) {
+      const bucket = (locales[loc] ??= {})
+      mergeLocaleMessagesMap(bucket, nsMap)
+    }
+  }
+
+  mergeLocaleMessagesMap(global, override.global)
+  for (const [loc, nsMap] of Object.entries(override.locales)) {
+    const bucket = (locales[loc] ??= {})
+    mergeLocaleMessagesMap(bucket, nsMap)
+  }
+
+  return { global, locales }
 }
 
 export function provideUiMessages(
   overrides: AkariMessagesOverride | MaybeRefOrGetter<AkariMessagesOverride>,
-): ComputedRef<AkariMessagesOverride> {
+): ComputedRef<NormalizedAkariMessagesOverride> {
   const parent = getCurrentInstance() ? inject(AKARI_UI_MESSAGES_KEY, null) : null
-  const merged = computed<AkariMessagesOverride>(() =>
-    mergeMessageMaps(parent?.value, toValue(overrides)),
+  const merged = computed<NormalizedAkariMessagesOverride>(() =>
+    mergeNormalizedOverrides(parent?.value, normalizeMessagesInput(toValue(overrides))),
   )
   provide(AKARI_UI_MESSAGES_KEY, merged)
   return merged
@@ -82,6 +182,7 @@ export function provideUiMessages(
 
 export interface AkariComponentI18n<M extends Record<string, string>> {
   locale: ComputedRef<AkariLocaleCode>
+  localeTag: ComputedRef<AkariLocaleTag>
   messages: ComputedRef<M>
   t: <K extends keyof M & string>(
     key: K,
@@ -96,30 +197,38 @@ export function useComponentI18n<M extends Record<string, string>>(
   const uiContext = useUiContext()
   const injectedOverrides = getCurrentInstance() ? inject(AKARI_UI_MESSAGES_KEY, null) : null
 
-  const locale = computed<AkariLocaleCode>(() => normalizeLocaleCode(uiContext.value.lang))
+  const localeTag = computed<AkariLocaleTag>(() => normalizeLocaleTag(uiContext.value.lang))
+  const locale = computed<AkariLocaleCode>(() => localeTag.value.builtin)
 
   const messages = computed<M>(() => {
-    const activeLocale = locale.value
-    const localized = activeLocale === 'en' ? undefined : bundle[activeLocale]
-    const override = injectedOverrides?.value[namespace]
-    const merged = { ...bundle.en } as Record<string, string>
+    const tag = localeTag.value
+    const overrides = injectedOverrides?.value
 
-    if (localized) {
-      for (const key of Object.keys(bundle.en)) {
-        const value = localized[key as keyof M]
-        if (value !== undefined) {
-          merged[key] = value
-        }
-      }
-    }
+    const exactOverride = overrides?.locales[tag.exact]?.[namespace]
+    const primaryOverride =
+      tag.primary !== tag.exact ? overrides?.locales[tag.primary]?.[namespace] : undefined
+    const globalOverride = overrides?.global[namespace]
 
-    if (override) {
-      for (const key of Object.keys(bundle.en)) {
-        const value = override[key]
-        if (value !== undefined) {
-          merged[key] = value
-        }
-      }
+    const exactBundle =
+      tag.exact !== 'en' ? (bundle[tag.exact] as Partial<M> | undefined) : undefined
+    const builtinBundle =
+      tag.builtin !== 'en' && tag.builtin !== tag.exact
+        ? (bundle[tag.builtin] as Partial<M> | undefined)
+        : undefined
+
+    const merged = {} as Record<string, string>
+
+    for (const key of Object.keys(bundle.en)) {
+      const k = key as keyof M
+      const resolved: string =
+        exactOverride?.[key] ??
+        primaryOverride?.[key] ??
+        globalOverride?.[key] ??
+        exactBundle?.[k] ??
+        builtinBundle?.[k] ??
+        bundle.en[k] ??
+        key
+      merged[key] = resolved
     }
 
     return merged as M
@@ -135,6 +244,7 @@ export function useComponentI18n<M extends Record<string, string>>(
 
   return {
     locale,
+    localeTag,
     messages,
     t,
   }

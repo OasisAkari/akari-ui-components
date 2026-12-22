@@ -185,4 +185,16 @@ describe('CalloutBox', () => {
     expect(overridden).toContain('自定义警告')
     expect(Object.keys(CALLOUT_LOCALES)).toEqual(['en', 'zh', 'ja', 'ko', 'fr', 'ar'])
   })
+
+  it('ignores invalid variant values from preset/page/prop and falls back gracefully', async () => {
+    const html = await renderCallout(
+      { type: 'invalid' as CalloutType },
+      {
+        variants: { CalloutBox: { type: 'bogus' as CalloutType } },
+        context: { pageVariants: { CalloutBox: { type: 'nope' as CalloutType } } },
+      },
+    )
+    expect(html).toContain('data-type="tonal"')
+    expect(html).toContain('callout-box--type-tonal')
+  })
 })

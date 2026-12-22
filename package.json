@@ -7,8 +7,11 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=20.0.0"
   },
   "files": [
     "dist",
@@ -55,6 +58,13 @@
       "types": "./dist/vitepress/index.d.ts",
       "import": "./dist/vitepress/index.js"
     },
+    "./style.css": "./dist/style.css",
+    "./primitives/style.css": "./dist/primitives/style.css",
+    "./prose/style.css": "./dist/prose/style.css",
+    "./reference/style.css": "./dist/reference/style.css",
+    "./fluid/style.css": "./dist/fluid/style.css",
+    "./review/style.css": "./dist/review/style.css",
+    "./pixel-preview/style.css": "./dist/pixel-preview/style.css",
     "./dist/*": "./dist/*"
   },
   "scripts": {
@@ -62,17 +72,24 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@m3e/icons": "1.0.21",
-    "@m3e/web": "2.10.3",
-    "markdown-it": "^14.3.3"
-  },
   "peerDependencies": {
+    "@m3e/icons": "^1.0.21",
+    "@m3e/web": "^2.10.3",
+    "markdown-it": "^14.3.3",
     "three": ">=0.170.0",
     "vitepress": ">=1.0.0 || >=2.0.0-alpha.0",
     "vue": "^3.5.0"
   },
   "peerDependenciesMeta": {
+    "@m3e/icons": {
+      "optional": true
+    },
+    "@m3e/web": {
+      "optional": true
+    },
+    "markdown-it": {
+      "optional": true
+    },
     "three": {
       "optional": true
     },
@@ -81,10 +98,14 @@
     }
   },
   "devDependencies": {
+    "@m3e/icons": "1.0.21",
+    "@m3e/web": "2.10.3",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.0.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-vue": "^6.0.10",
+    "happy-dom": "^21.0.4",
+    "markdown-it": "^14.3.3",
     "three": "^0.187.0",
     "typescript": "5.9.3",
     "vite": "^8.3.5",

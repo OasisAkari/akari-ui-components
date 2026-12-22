@@ -139,7 +139,10 @@ export function fluidTextureDefaults(
  * to the variant's own starting point are left out, so the snippet only shows
  * what the reader actually changed.
  */
-export function buildFluidWallSnippet(config: FluidPlaygroundConfig): string {
+export function buildFluidWallSnippet(
+  config: FluidPlaygroundConfig,
+  componentName = "FluidWall",
+): string {
   const spec = FLUID_VARIANT_SPECS[config.variant];
   const overlay = config.texture === "auto" ? spec.texture : config.texture;
   const baseOpacity =
@@ -278,7 +281,7 @@ export function buildFluidWallSnippet(config: FluidPlaygroundConfig): string {
     }
   }
 
-  const singleLine = `<AkariFluidWall ${attrs.join(" ")} />`;
+  const singleLine = `<${componentName} ${attrs.join(" ")} />`;
   if (singleLine.length <= 96) return singleLine;
-  return `<AkariFluidWall\n${attrs.map((attr) => `  ${attr}`).join("\n")}\n/>`;
+  return `<${componentName}\n${attrs.map((attr) => `  ${attr}`).join("\n")}\n/>`;
 }

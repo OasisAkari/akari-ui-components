@@ -1,3 +1,4 @@
+import { getCurrentInstance, type App } from 'vue'
 import type { FluidRgb } from './fluid'
 
 /** A safe zone on the wall, in plan px centred on the wall, y up. */
@@ -85,35 +86,62 @@ export function deriveVineSeed(boardSeed: number): number {
   return (hash & 0x7fffffff) || 1
 }
 
-let pageBoardSeed: number | null = null
+const appBoardSeeds = new WeakMap<App, number>()
+let browserFallbackBoardSeed: number | null = null
 
-export function readBoardSeed(): number {
+function getActiveApp(): App | null {
+  return getCurrentInstance()?.appContext.app ?? null
+}
+
+export function readBoardSeed(seedStorageKey?: string): number {
   if (typeof window === 'undefined') return VINE_DEFAULT_SEED
-  if (pageBoardSeed === null) {
-    pageBoardSeed = normalizeVineSeed(Math.floor(Math.random() * 0x7fffffff))
+  const app = getActiveApp()
+  if (app && appBoardSeeds.has(app)) {
+    return appBoardSeeds.get(app)!
   }
-  return pageBoardSeed
+  if (!app && browserFallbackBoardSeed !== null) {
+    return browserFallbackBoardSeed
+  }
+  let stored: number | null = null
+  if (seedStorageKey) {
+    try {
+      const raw = window.localStorage.getItem(seedStorageKey)
+      if (raw !== null) stored = normalizeVineSeed(raw)
+    } catch {
+      // Storage may be blocked; fall through to random seed generation.
+    }
+  }
+  const seed = stored ?? normalizeVineSeed(Math.floor(Math.random() * 0x7fffffff))
+  if (app) {
+    appBoardSeeds.set(app, seed)
+  } else {
+    browserFallbackBoardSeed = seed
+  }
+  return seed
 }
 
 /** Legacy alias; the page seed is now the board seed. */
-export function readVineSeed(): number {
-  return readBoardSeed()
+export function readVineSeed(seedStorageKey?: string): number {
+  return readBoardSeed(seedStorageKey)
 }
 
-export function readVinePopout(): boolean {
+export function readVinePopout(popoutStorageKey: string = VINE_POPOUT_STORAGE_KEY): boolean {
   if (typeof window === 'undefined') return false
   try {
-    return window.localStorage.getItem(VINE_POPOUT_STORAGE_KEY) === '1'
+    return window.localStorage.getItem(popoutStorageKey) === '1'
   } catch {
     return false
   }
 }
 
-export function writeVinePopout(value: boolean): boolean {
+export function writeVinePopout(
+  value: boolean,
+  popoutStorageKey: string = VINE_POPOUT_STORAGE_KEY,
+): boolean {
   const next = Boolean(value)
   if (typeof window === 'undefined') return next
   try {
-    window.localStorage.setItem(VINE_POPOUT_STORAGE_KEY, next ? '1' : '0')
+    window.localStorage.setItem(popoutStorageKey, next ? '1' : '0')
   } catch {
     // Storage can be blocked; the walls on this page still follow the switch.
   }
@@ -121,15 +149,27 @@ export function writeVinePopout(value: boolean): boolean {
   return next
 }
 
-export function writeBoardSeed(value: unknown): number {
+export function writeBoardSeed(value: unknown, seedStorageKey?: string): number {
   const seed = normalizeVineSeed(value)
   if (typeof window === 'undefined') return seed
-  pageBoardSeed = seed
+  const app = getActiveApp()
+  if (app) {
+    appBoardSeeds.set(app, seed)
+  } else {
+    browserFallbackBoardSeed = seed
+  }
+  if (seedStorageKey) {
+    try {
+      window.localStorage.setItem(seedStorageKey, String(seed))
+    } catch {
+      // Storage may be blocked; keep in-memory state & event broadcast.
+    }
+  }
   window.dispatchEvent(new CustomEvent<number>(BOARD_SEED_EVENT, { detail: seed }))
   return seed
 }
 
 /** Legacy alias; the page seed is now the board seed. */
-export function writeVineSeed(value: unknown): number {
-  return writeBoardSeed(value)
+export function writeVineSeed(value: unknown, seedStorageKey?: string): number {
+  return writeBoardSeed(value, seedStorageKey)
 }

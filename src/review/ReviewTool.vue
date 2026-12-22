@@ -1,28 +1,47 @@
+<script lang="ts">
+export type ReviewToolType = 'floating' | 'compact'
+
+export interface ReviewToolProps {
+  type?: ReviewToolType
+  quickPhrases?: string[]
+  contentSelector?: string
+  highlightName?: string
+}
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useComponentI18n, useUiContext, useUiVariant } from '../core'
 import { getPhrasePunctuation, REVIEW_LOCALES } from './i18n'
 import { useReview, type ReviewAnnotation } from './useReview'
 
-const props = defineProps<{
-  type?: 'floating' | 'compact'
-  quickPhrases?: string[]
-  contentSelector?: string
-}>()
+const DEFAULT_HIGHLIGHT_NAME = 'akari-ui-review'
 
-const resolvedVariant = useUiVariant('ReviewTool', props, {
-  type: 'floating',
-})
+const props = defineProps<ReviewToolProps>()
+
+const resolvedVariant = useUiVariant(
+  'ReviewTool',
+  props as Record<string, unknown> & { type?: ReviewToolType },
+  { type: 'floating' },
+  { type: ['floating', 'compact'] },
+)
 
 const uiContext = useUiContext()
 const { locale, t } = useComponentI18n('review', REVIEW_LOCALES)
 const review = useReview()
 
 const activeSelector = computed(
-  () => props.contentSelector?.trim() || review.contentSelector.value || uiContext.value.contentSelector || 'main',
+  () =>
+    props.contentSelector?.trim() ||
+    review.contentSelector.value ||
+    uiContext.value.contentSelector ||
+    'main',
 )
 const activeQuickPhrases = computed<string[]>(() =>
   props.quickPhrases !== undefined ? props.quickPhrases : review.quickPhrases.value,
+)
+const activeHighlightName = computed(
+  () => props.highlightName?.trim() || DEFAULT_HIGHLIGHT_NAME,
 )
 const isCompact = computed(() => resolvedVariant.value.type === 'compact')
 
@@ -40,6 +59,16 @@ let anchorRange: Range | null = null
 let activeRange: Range | null = null
 let annotationRanges: { item: ReviewAnnotation; range: Range }[] = []
 let viewportFrame = 0
+
+function clearHighlight(name = activeHighlightName.value): void {
+  if (typeof window === 'undefined') return
+  const api = (
+    window as unknown as {
+      CSS?: { highlights?: Map<string, unknown> }
+    }
+  ).CSS
+  api?.highlights?.delete(name)
+}
 
 function findContentRoot(): HTMLElement | null {
   if (typeof document === 'undefined') return null
@@ -359,6 +388,12 @@ function rangeFor(
 
 function paintHighlights(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return
+  const highlightName = activeHighlightName.value
+  if (!review.enabled.value) {
+    annotationRanges = []
+    clearHighlight(highlightName)
+    return
+  }
   const api = (
     window as unknown as {
       CSS?: { highlights?: Map<string, unknown> }
@@ -370,7 +405,11 @@ function paintHighlights(): void {
     }
   ).Highlight
   const root = findContentRoot()
-  if (!root) return
+  if (!root) {
+    annotationRanges = []
+    clearHighlight(highlightName)
+    return
+  }
 
   const { points, text } = collectText(root)
   const ranges: Range[] = []
@@ -390,9 +429,9 @@ function paintHighlights(): void {
 
   if (!api?.highlights || !HighlightCtor) return
   if (ranges.length) {
-    api.highlights.set('akari-review', new HighlightCtor(...ranges))
+    api.highlights.set(highlightName, new HighlightCtor(...ranges))
   } else {
-    api.highlights.delete('akari-review')
+    api.highlights.delete(highlightName)
   }
 }
 
@@ -414,6 +453,28 @@ watch(
 watch(
   () => activeSelector.value,
   () => {
+    void nextTick(paintHighlights)
+  },
+)
+
+watch(
+  () => review.enabled.value,
+  (isEnabled) => {
+    if (!isEnabled) {
+      closeEditor()
+      closeViewer()
+      annotationRanges = []
+      clearHighlight()
+    } else {
+      void nextTick(paintHighlights)
+    }
+  },
+)
+
+watch(
+  activeHighlightName,
+  (_next, prev) => {
+    if (prev) clearHighlight(prev)
     void nextTick(paintHighlights)
   },
 )
@@ -447,6 +508,8 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('scroll', onViewportChange, true)
   window.removeEventListener('resize', onViewportChange)
+  annotationRanges = []
+  clearHighlight()
 })
 </script>
 
@@ -558,7 +621,7 @@ onUnmounted(() => {
   --_z-overlay: var(--akari-ui-z-overlay, 90);
 }
 
-:is([scheme='dark'], [data-theme='dark']) .akari-review {
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-review {
   --_surface: var(--md-sys-color-surface, #141218);
   --_surface-high: var(--md-sys-color-surface-container-high, #2b2930);
   --_surface-low: var(--md-sys-color-surface-container-low, #1d1b20);
@@ -732,7 +795,7 @@ onUnmounted(() => {
 </style>
 
 <style>
-::highlight(akari-review) {
+::highlight(akari-ui-review) {
   background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 26%, transparent);
   text-decoration: underline;
   text-decoration-color: var(--md-sys-color-primary, #6750a4);

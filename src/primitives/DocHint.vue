@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { App } from 'vue'
+
 export type DocHintKind = 'detail' | 'tip' | 'rule' | 'limit'
 export type DocHintPosition = 'above' | 'below' | 'above-after' | 'below-after'
 export type DocHintType = 'pill' | 'icon' | 'underline'
@@ -12,8 +14,11 @@ export type DocHintProps = {
   type?: DocHintType
 }
 
-// Track the single currently open hint across desktop tooltips and mobile bottom sheets.
-let activeCloser: (() => void) | null = null
+const DOC_HINT_TYPES = ['pill', 'icon', 'underline'] as const
+
+// Track the single currently open hint per Vue App instance across tooltips and sheets.
+const appClosers = new WeakMap<App, () => void>()
+let fallbackCloser: (() => void) | null = null
 </script>
 
 <script setup lang="ts">
@@ -25,10 +30,18 @@ import '@m3e/icons/outlined/rule'
 import '@m3e/icons/outlined/error'
 import '@m3e/icons/outlined/keyboard_arrow_down'
 
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import {
-  isExternalUrl,
-  isSafeUrl,
+  computed,
+  getCurrentInstance,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  watch,
+} from 'vue'
+import {
+  parseInlineNodes,
+  splitInlineParagraphs,
   useComponentI18n,
   useUiContext,
   useUiVariant,
@@ -40,11 +53,6 @@ interface RichTooltipElement extends HTMLElement {
   show?: () => Promise<void> | void
   hide?: (restoreFocus?: boolean) => void
 }
-
-type TextSegment = { text: string } | { code: string }
-type InlineNode =
-  | TextSegment
-  | { link: { href: string; external: boolean; children: TextSegment[] } }
 
 const OPEN_DELAY_MS = 60
 const HIDE_DELAY_MS = 200
@@ -66,137 +74,6 @@ const KIND_LABEL_KEY: Record<DocHintKind, keyof DocHintMessages & string> = {
   limit: 'limit',
 }
 
-function parseInlineCode(text: string): TextSegment[] {
-  if (!text) {
-    return []
-  }
-  const segments: TextSegment[] = []
-  let cursor = 0
-  while (cursor < text.length) {
-    const start = text.indexOf('`', cursor)
-    if (start < 0) {
-      segments.push({ text: text.slice(cursor) })
-      break
-    }
-    const end = text.indexOf('`', start + 1)
-    if (end < 0) {
-      segments.push({ text: text.slice(cursor) })
-      break
-    }
-    if (start > cursor) {
-      segments.push({ text: text.slice(cursor, start) })
-    }
-    const code = text.slice(start + 1, end)
-    if (code) {
-      segments.push({ code })
-    }
-    cursor = end + 1
-  }
-  return segments
-}
-
-function findMarkdownLinkEnd(
-  text: string,
-  start: number,
-): { label: string; href: string; end: number } | null {
-  let bracketDepth = 0
-  let closeBracket = -1
-  for (let i = start; i < text.length; i += 1) {
-    const ch = text[i]
-    if (ch === '`') {
-      const codeEnd = text.indexOf('`', i + 1)
-      if (codeEnd >= 0) {
-        i = codeEnd
-        continue
-      }
-    } else if (ch === '[') {
-      bracketDepth += 1
-    } else if (ch === ']') {
-      bracketDepth -= 1
-      if (bracketDepth === 0) {
-        closeBracket = i
-        break
-      }
-    }
-  }
-  if (closeBracket < 0 || text[closeBracket + 1] !== '(') {
-    return null
-  }
-  let parenDepth = 1
-  let closeParen = -1
-  for (let i = closeBracket + 2; i < text.length; i += 1) {
-    const ch = text[i]
-    if (ch === '(') {
-      parenDepth += 1
-    } else if (ch === ')') {
-      parenDepth -= 1
-      if (parenDepth === 0) {
-        closeParen = i
-        break
-      }
-    } else if (ch && /\s/.test(ch)) {
-      return null
-    }
-  }
-  if (closeParen < 0) {
-    return null
-  }
-  const label = text.slice(start + 1, closeBracket)
-  const href = text.slice(closeBracket + 2, closeParen).trim()
-  if (!label || !href) {
-    return null
-  }
-  return { label, href, end: closeParen + 1 }
-}
-
-function splitParagraphLines(text: string): string[] {
-  const lines: string[] = []
-  let current = ''
-  let inCode = false
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]
-    if (ch === '`') {
-      if (!inCode) {
-        if (text.indexOf('`', i + 1) >= 0) {
-          inCode = true
-        }
-      } else {
-        inCode = false
-      }
-      current += ch
-      continue
-    }
-    if (!inCode) {
-      if (ch === '\r' || ch === '\n') {
-        if (ch === '\r' && text[i + 1] === '\n') {
-          i += 1
-        }
-        const trimmed = current.trim()
-        if (trimmed) {
-          lines.push(trimmed)
-        }
-        current = ''
-        continue
-      }
-      if (ch === '\\' && text[i + 1] === 'n') {
-        i += 1
-        const trimmed = current.trim()
-        if (trimmed) {
-          lines.push(trimmed)
-        }
-        current = ''
-        continue
-      }
-    }
-    current += ch
-  }
-  const trailing = current.trim()
-  if (trailing) {
-    lines.push(trailing)
-  }
-  return lines
-}
-
 const props = withDefaults(defineProps<DocHintProps>(), {
   label: '',
   title: '',
@@ -205,111 +82,13 @@ const props = withDefaults(defineProps<DocHintProps>(), {
   position: 'above',
 })
 
+const instance = getCurrentInstance()
+const appContextApp = instance?.appContext.app ?? null
+
 const uiContext = useUiContext()
-const variant = useUiVariant('DocHint', props, { type: 'pill' })
+const variant = useUiVariant('DocHint', props, { type: 'pill' }, { type: DOC_HINT_TYPES })
 const resolvedType = computed<DocHintType>(() => variant.value.type)
 const { t } = useComponentI18n('docHint', DOC_HINT_LOCALES)
-
-function resolveHref(rawHref: string): { href: string; external: boolean } | null {
-  const trimmed = rawHref.trim()
-  if (!trimmed || !isSafeUrl(trimmed)) {
-    return null
-  }
-  if (isExternalUrl(trimmed)) {
-    return { href: trimmed, external: true }
-  }
-  if (trimmed.startsWith('#')) {
-    return { href: trimmed, external: false }
-  }
-  const hashIndex = trimmed.indexOf('#')
-  const withoutHash = hashIndex >= 0 ? trimmed.slice(0, hashIndex) : trimmed
-  const hash = hashIndex >= 0 ? trimmed.slice(hashIndex) : ''
-  const queryIndex = withoutHash.indexOf('?')
-  let path = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash
-  const query = queryIndex >= 0 ? withoutHash.slice(queryIndex) : ''
-  if (/\/index\.md$/i.test(path)) {
-    path = path.replace(/index\.md$/i, '')
-  } else if (/^index\.md$/i.test(path)) {
-    path = './'
-  } else if (/\.md$/i.test(path)) {
-    path = path.slice(0, -3)
-  }
-  const normalized = `${path}${query}${hash}`
-  const resolved = normalized.startsWith('/')
-    ? uiContext.value.resolveUrl(normalized)
-    : normalized
-  return { href: resolved, external: false }
-}
-
-function parseInlineNodes(line: string): InlineNode[] {
-  const nodes: InlineNode[] = []
-  let cursor = 0
-  while (cursor < line.length) {
-    const codeStart = line.indexOf('`', cursor)
-    const linkStart = line.indexOf('[', cursor)
-    const next =
-      codeStart < 0
-        ? linkStart
-        : linkStart < 0
-          ? codeStart
-          : Math.min(codeStart, linkStart)
-    if (next < 0) {
-      nodes.push({ text: line.slice(cursor) })
-      break
-    }
-    if (next > cursor) {
-      nodes.push({ text: line.slice(cursor, next) })
-    }
-    if (next === linkStart) {
-      const parsedLink = findMarkdownLinkEnd(line, next)
-      if (parsedLink) {
-        const resolved = resolveHref(parsedLink.href)
-        if (resolved) {
-          nodes.push({
-            link: {
-              href: resolved.href,
-              external: resolved.external,
-              children: parseInlineCode(parsedLink.label),
-            },
-          })
-        } else {
-          nodes.push(...parseInlineCode(parsedLink.label))
-        }
-        cursor = parsedLink.end
-        continue
-      }
-      nodes.push({ text: '[' })
-      cursor = next + 1
-      continue
-    }
-    const codeEnd = line.indexOf('`', next + 1)
-    if (codeEnd < 0) {
-      nodes.push({ text: line.slice(next) })
-      break
-    }
-    const code = line.slice(next + 1, codeEnd)
-    if (code) {
-      nodes.push({ code })
-    }
-    cursor = codeEnd + 1
-  }
-  return nodes.reduce<InlineNode[]>((merged, node) => {
-    const prev = merged[merged.length - 1]
-    if ('text' in node && prev && 'text' in prev) {
-      prev.text += node.text
-    } else {
-      merged.push(node)
-    }
-    return merged
-  }, [])
-}
-
-function parseParagraphs(text: string): InlineNode[][] {
-  if (!text) {
-    return []
-  }
-  return splitParagraphLines(text).map((line) => parseInlineNodes(line))
-}
 
 const uid = useId()
 const triggerId = computed(() => `doc-hint-trigger-${uid}`)
@@ -327,7 +106,17 @@ const headingText = computed(() => props.title.trim() || resolvedLabel.value)
 const triggerAriaLabel = computed(() =>
   t('openLabel', { label: headingText.value }),
 )
-const paragraphs = computed(() => parseParagraphs(props.text))
+const paragraphs = computed(() => {
+  if (!props.text) {
+    return []
+  }
+  return splitInlineParagraphs(props.text).map((line) =>
+    parseInlineNodes(line, {
+      resolveUrl: uiContext.value.resolveUrl,
+      allowRelativeMdNormalize: true,
+    }),
+  )
+})
 
 const mounted = ref(false)
 const isMobile = ref(false)
@@ -391,16 +180,33 @@ function clearTimers(): void {
   clearHideTimer()
 }
 
-function claimActiveCloser(): void {
-  if (activeCloser && activeCloser !== closeSelf) {
-    activeCloser()
+function getActiveCloser(): (() => void) | null {
+  return appContextApp ? (appClosers.get(appContextApp) ?? null) : fallbackCloser
+}
+
+function setActiveCloser(closer: (() => void) | null): void {
+  if (appContextApp) {
+    if (closer) {
+      appClosers.set(appContextApp, closer)
+    } else {
+      appClosers.delete(appContextApp)
+    }
+  } else {
+    fallbackCloser = closer
   }
-  activeCloser = closeSelf
+}
+
+function claimActiveCloser(): void {
+  const current = getActiveCloser()
+  if (current && current !== closeSelf) {
+    current()
+  }
+  setActiveCloser(closeSelf)
 }
 
 function releaseActiveCloser(): void {
-  if (activeCloser === closeSelf) {
-    activeCloser = null
+  if (getActiveCloser() === closeSelf) {
+    setActiveCloser(null)
   }
 }
 
@@ -477,7 +283,7 @@ function scheduleHide(): void {
 }
 
 function matchesBoundary(ancestor: Element): boolean {
-  const baseSelector = 'p, li, td, th, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, .vp-doc'
+  const baseSelector = 'p, li, td, th, blockquote, dd, dt, h1, h2, h3, h4, h5, h6'
   const extra = uiContext.value.contentSelector?.trim()
   const selector = extra ? `${extra}, ${baseSelector}` : baseSelector
   try {
@@ -1067,7 +873,7 @@ onBeforeUnmount(() => {
   </span>
 </template>
 
-<style>
+<style scoped>
 /* Inline progressive-disclosure hint badges & rich tooltips (M3E Expressive). */
 .doc-hint {
   position: relative;
@@ -1085,7 +891,7 @@ onBeforeUnmount(() => {
 .doc-hint:hover,
 .doc-hint:focus-within,
 .doc-hint--open {
-  z-index: 20;
+  z-index: var(--akari-ui-z-popover, 20);
 }
 
 .doc-hint--detail {
@@ -1116,7 +922,7 @@ onBeforeUnmount(() => {
   --doc-hint-accent: var(--md-sys-color-error, #b3261e);
 }
 
-:is([scheme='dark'], [data-theme='dark']) .doc-hint--limit {
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint--limit {
   --doc-hint-bg: color-mix(
     in srgb,
     var(--md-sys-color-error-container, #8c1d18) 55%,
@@ -1175,8 +981,8 @@ onBeforeUnmount(() => {
     0 1px 2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
 }
 
-:is([scheme='dark'], [data-theme='dark']) .doc-hint__trigger:hover,
-:is([scheme='dark'], [data-theme='dark']) .doc-hint--open .doc-hint__trigger {
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__trigger:hover,
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint--open .doc-hint__trigger {
   background: color-mix(in srgb, var(--doc-hint-fg) 10%, var(--doc-hint-bg));
 }
 
@@ -1308,6 +1114,7 @@ onBeforeUnmount(() => {
 }
 
 .doc-hint__tooltip {
+  z-index: var(--akari-ui-z-popover, 20);
   white-space: normal;
   text-align: start;
   font-style: normal;
@@ -1334,7 +1141,7 @@ onBeforeUnmount(() => {
     0 2px 6px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
 }
 
-:is([scheme='dark'], [data-theme='dark']) .doc-hint__tooltip {
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__tooltip {
   --md-sys-elevation-level3:
     0 4px 16px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 40%, transparent),
     0 2px 8px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
@@ -1372,7 +1179,7 @@ onBeforeUnmount(() => {
   display: block;
 }
 
-.doc-hint__body code,
+.doc-hint__body :deep(code),
 .doc-hint__code {
   padding: 1px 5px;
   border: none;
@@ -1382,12 +1189,12 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-:is([scheme='dark'], [data-theme='dark']) .doc-hint__body code,
-:is([scheme='dark'], [data-theme='dark']) .doc-hint__code {
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__body :deep(code),
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__code {
   background: color-mix(in srgb, var(--md-sys-color-on-surface, #e6e0e9) 14%, transparent);
 }
 
-.doc-hint__body a,
+.doc-hint__body :deep(a),
 .doc-hint__link {
   color: var(--md-sys-color-primary, #6750a4);
   text-decoration: underline;
@@ -1398,18 +1205,18 @@ onBeforeUnmount(() => {
 }
 
 .doc-hint__link:hover,
-.doc-hint__body a:hover {
+.doc-hint__body :deep(a:hover) {
   background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 10%, transparent);
 }
 
 .doc-hint__link code,
-.doc-hint__body a code {
+.doc-hint__body :deep(a code) {
   background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 12%, transparent);
   color: var(--md-sys-color-primary, #6750a4);
 }
 
-:is([scheme='dark'], [data-theme='dark']) .doc-hint__link code,
-:is([scheme='dark'], [data-theme='dark']) .doc-hint__body a code {
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__link code,
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__body :deep(a code) {
   background: color-mix(in srgb, var(--md-sys-color-primary, #d0bcff) 18%, transparent);
 }
 
@@ -1417,7 +1224,7 @@ onBeforeUnmount(() => {
 .doc-hint-sheet__overlay {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--akari-ui-z-sheet, 200);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1443,7 +1250,7 @@ onBeforeUnmount(() => {
     var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
 }
 
-:is([scheme='dark'], [data-theme='dark']) .doc-hint-sheet {
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint-sheet {
   box-shadow: 0 -6px 28px color-mix(in srgb, var(--md-sys-color-shadow, #000) 42%, transparent);
 }
 
@@ -1520,6 +1327,26 @@ onBeforeUnmount(() => {
 
 .doc-hint-sheet__body .doc-hint__code {
   font-size: 13px;
+}
+
+.doc-hint-sheet__body :deep(code) {
+  padding: 1px 5px;
+  border: none;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 9%, transparent);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-size: 13px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint-sheet__body :deep(code) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface, #e6e0e9) 14%, transparent);
+}
+
+.doc-hint-sheet__body :deep(a) {
+  color: var(--md-sys-color-primary, #6750a4);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: 4px;
 }
 
 .doc-hint-sheet-enter-active,

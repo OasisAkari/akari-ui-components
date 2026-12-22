@@ -417,7 +417,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { getGpuTier, hasUsableGpu, provideUiContext, provideUiVariants, whenHostReady } from "../../src/core";
+import { provideUiContext, provideUiVariants, whenHostReady } from "../../src/core";
+import { getGpuTier, hasUsableGpu } from "../../src/gpu";
 import {
   FLUID_DEMO_LOCALES,
   FluidWall,
@@ -500,6 +501,16 @@ describe("FluidWall SSR, variants, plugin, and zero-coupling", () => {
     await expect(whenHostReady()).resolves.toBeUndefined();
   });
 
+  it("rejects invalid type variants via allowed validator and falls back cleanly", async () => {
+    const app = createSSRApp({
+      setup() {
+        provideUiVariants({ FluidWall: { type: "invalid-mode" as never } });
+        return () => h(FluidWall);
+      },
+    });
+    expect(await renderToString(app)).toContain('data-type="interactive"');
+  });
+
   it("keeps FluidWall free of VitePress coupling and static three imports", () => {
     const wallSrc = readFileSync(resolve(process.cwd(), "src/fluid/FluidWall.vue"), "utf8");
     expect(wallSrc).not.toMatch(/from\s+["']vitepress["']/);
@@ -507,9 +518,13 @@ describe("FluidWall SSR, variants, plugin, and zero-coupling", () => {
     expect(wallSrc).not.toContain("useAkariConfig");
     expect(wallSrc).not.toContain(".akari-prose");
     expect(wallSrc).not.toContain("html.dark");
+    expect(wallSrc).not.toContain("--akari-doc-");
+    expect(wallSrc).not.toContain("--akari-page-");
+    expect(wallSrc).not.toContain(":global(:is(");
     expect(wallSrc).not.toMatch(/^\s*import\s+\{[^}]+\}\s+from\s+["']\.\/vine3d["']/m);
     expect(wallSrc).not.toMatch(/from\s+["']\.\/env["']/);
     expect(wallSrc).not.toMatch(/from\s+["']\.\/vinePlan["']/);
+    expect(wallSrc).toMatch(/from\s+["']\.\.\/gpu["']/);
     expect(wallSrc).toMatch(/import\s+type\s+\{[^}]+\}\s+from\s+["']\.\/vine3d["']/);
     expect(wallSrc).toMatch(/import\(["']\.\/vine3d["']\)/);
 
@@ -524,5 +539,10 @@ describe("FluidWall SSR, variants, plugin, and zero-coupling", () => {
     expect(pgSrc).not.toContain("vine3d");
     expect(pgSrc).not.toContain("three");
     expect(pgSrc).not.toContain("useAkariI18n");
+    expect(pgSrc).not.toContain("--akari-doc-");
+    expect(pgSrc).not.toContain("dockDemo");
+
+    const i18nSrc = readFileSync(resolve(process.cwd(), "src/fluid/i18n.ts"), "utf8");
+    expect(i18nSrc).not.toContain("dockDemo");
   });
 });
