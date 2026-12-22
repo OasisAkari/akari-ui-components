@@ -1,5 +1,6 @@
 import type { ComputedRef, InjectionKey } from 'vue'
 import type { ResolvedAkariUiContext } from './context'
+import type { AkariGpuState } from './gpu'
 import type { AkariMessagesOverride } from './i18n'
 import type { AkariHeroBackdropRegistry } from './plugin'
 import type { AkariVariantMap } from './variants'
@@ -21,3 +22,6 @@ export const AKARI_REFERENCE_DATA_KEY: InjectionKey<unknown> =
 
 export const AKARI_PIXEL_PREVIEW_CONFIG_KEY: InjectionKey<unknown> =
   Symbol.for('akari:pixel-preview-config')
+
+export const AKARI_GPU_KEY: InjectionKey<AkariGpuState> =
+  Symbol.for('akari:gpu')

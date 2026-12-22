@@ -1,4 +1,5 @@
 export {
+  AKARI_GPU_KEY,
   AKARI_HERO_BACKDROPS_KEY,
   AKARI_PIXEL_PREVIEW_CONFIG_KEY,
   AKARI_REFERENCE_DATA_KEY,
@@ -45,3 +46,31 @@ export {
   type AkariHostPlugin,
   type AkariHostPluginContext,
 } from './plugin'
+
+export {
+  nextLayoutFrame,
+  whenHostReady,
+  type HostReadyOptions,
+} from './dom'
+
+export {
+  provideGpuTier,
+  useGpuTier,
+  type AkariGpuState,
+} from './gpu'
+
+export {
+  configureGpuDetector,
+  detectGpuTier,
+  getGpuTier,
+  hasUsableGpu,
+  probeGpuEnvironment,
+  resetGpuTierCache,
+  type GpuClassifierMatch,
+  type GpuClassifierRule,
+  type GpuDetectOptions,
+  type GpuDetectionResult,
+  type GpuProbeSnapshot,
+  type GpuTier,
+  type GpuTierServiceOptions,
+} from '../gpu'

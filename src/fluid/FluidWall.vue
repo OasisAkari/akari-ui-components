@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useUiContext, useUiVariant } from "../core";
+import { hasUsableGpu, useUiContext, useUiVariant, whenHostReady } from "../core";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from "vue";
 
 import {
@@ -50,7 +50,6 @@ import {
   type VineUnderlayBlend,
 } from "./vineMeta";
 import type { Vine3dController } from "./vine3d";
-import { hasFluidGpu, whenFluidReady } from "./env";
 
 /** Every overlay except the empty one, which is drawn by nothing at all. */
 type OverlayKind = Exclude<FluidTexture, "none">;
@@ -2504,7 +2503,7 @@ async function bootstrap(): Promise<void> {
   const element = canvas.value;
   const host = wall.value;
   if (!element || !host || context) return;
-  if (!(await hasFluidGpu())) return;
+  if (!(await hasUsableGpu())) return;
   gpuEnabled = true;
 
   context = element.getContext("webgl2", {
@@ -2795,7 +2794,7 @@ onMounted(() => {
   window.addEventListener(VINE_POPOUT_EVENT, onVinePopoutChange);
   window.addEventListener("resize", checkVinePopEdges, { passive: true });
   window.addEventListener("scroll", onPageScroll, { passive: true });
-  void whenFluidReady().then(() => {
+  void whenHostReady().then(() => {
     pageReady = true;
     if (!vineReady.value && vineScene) draw();
   });

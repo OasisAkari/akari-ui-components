@@ -4,12 +4,13 @@ Reusable, zero-coupling Vue 3 UI components, composables, and an optional VitePr
 
 ## Subpath Exports
 
-The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitives`, and `./prose`. Heavy or specialized subpackages (`./reference`, `./fluid`, `./review`, `./pixel-preview`, `./vitepress`) are opt-in subpaths.
+The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitives`, and `./prose`. Heavy or specialized subpackages (`./reference`, `./fluid`, `./review`, `./pixel-preview`, `./vitepress`) are opt-in subpaths; `./gpu` is framework-agnostic with zero Vue dependency.
 
 | Subpath | Contents |
 | --- | --- |
 | `akari-ui-components` (`.`) | Lightweight bundle: `core` + `primitives` + `prose` |
-| `akari-ui-components/core` | Injection symbols, UI context, 4-tier variant resolution, 6-locale i18n, host plugin & hero backdrop registry |
+| `akari-ui-components/core` | Injection symbols (incl. `AKARI_GPU_KEY`), UI context, 4-tier variant resolution, 6-locale i18n, host lifecycle (`whenHostReady`, `nextLayoutFrame`), reactive GPU state (`provideGpuTier`/`useGpuTier` + `./gpu` re-exports), host plugin & hero backdrop registry |
+| `akari-ui-components/gpu` | Framework-agnostic GPU detection & tier service (zero Vue imports): `detectGpuTier`, `probeGpuEnvironment`, `configureGpuDetector`, `getGpuTier`, `hasUsableGpu`, `resetGpuTierCache` |
 | `akari-ui-components/primitives` | `DocHint`, `ImagePreview`, geometry helpers, 6-locale bundles |
 | `akari-ui-components/prose` | `CalloutBox`, `LinkCard`, `ChatTranscript` (plus `DocHint`/`ImagePreview` re-exports), chat parser, 6-locale bundles |
 | `akari-ui-components/reference` | `AliasBar`, `FactLine`, `InlineTagList`, `EntityMeta`, `CommandSpec`, `CliOptionsTable`, `ConfigSchemaTable`, `CapabilityMatrix`, `ApiCatalog`, `DependencyList`, `provideReferenceData`/`useReferenceData`, command parser |
@@ -40,6 +41,7 @@ Global `Symbol.for()` injection keys exported from `akari-ui-components/core`:
 - `AKARI_HERO_BACKDROPS_KEY` (`Symbol.for("akari:hero-backdrops")`)
 - `AKARI_REFERENCE_DATA_KEY` (`Symbol.for("akari:reference-data")`)
 - `AKARI_PIXEL_PREVIEW_CONFIG_KEY` (`Symbol.for("akari:pixel-preview-config")`)
+- `AKARI_GPU_KEY` (`Symbol.for("akari:gpu")`)
 
 DOM layout/media protocol attributes:
 
@@ -126,6 +128,33 @@ import { provideVitePressUiBridge } from 'akari-ui-components/vitepress'
 provideVitePressUiBridge({
   contentSelector: '.vp-doc',
 })
+```
+
+### Framework-Agnostic GPU Detection (`./gpu`)
+
+`akari-ui-components/gpu` has zero Vue, `@m3e/*`, or VitePress dependencies and can be used in any browser runtime. SSR calls return `{ tier: 'BAD', reason: 'SSR environment' }` without caching across requests.
+
+```ts
+import {
+  configureGpuDetector,
+  getGpuTier,
+  hasUsableGpu,
+} from 'akari-ui-components/gpu'
+
+configureGpuDetector({
+  // Custom rules run BEFORE built-in hardware rules; first non-null match wins.
+  rules: [
+    (snapshot) =>
+      snapshot.renderer.includes('MyVirtualGpu')
+        ? { tier: 'BAD', reason: 'Blocked virtual GPU' }
+        : null,
+  ],
+  datasetKey: 'akariGpuTier', // set false to disable <html> dataset mutation
+  // forceTier: 'GOOD', // bypass probing and force a tier immediately
+})
+
+const info = await getGpuTier()
+const usable = await hasUsableGpu()
 ```
 
 ### Reference Data Provider

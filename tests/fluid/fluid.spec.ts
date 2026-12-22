@@ -417,16 +417,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { provideUiContext, provideUiVariants } from "../../src/core";
+import { getGpuTier, hasUsableGpu, provideUiContext, provideUiVariants, whenHostReady } from "../../src/core";
 import {
   FLUID_DEMO_LOCALES,
   FluidWall,
   FluidWallPlayground,
   VineSeedControl,
   createFluidPlugin,
-  getFluidGpuTier,
-  hasFluidGpu,
-  whenFluidReady,
 } from "../../src/fluid";
 
 describe("FluidWall SSR, variants, plugin, and zero-coupling", () => {
@@ -496,11 +493,11 @@ describe("FluidWall SSR, variants, plugin, and zero-coupling", () => {
     }
   });
 
-  it("keeps env helpers SSR-safe", async () => {
-    const tier = await getFluidGpuTier();
+  it("keeps core GPU and host readiness helpers SSR-safe", async () => {
+    const tier = await getGpuTier();
     expect(tier.tier).toBe("BAD");
-    expect(await hasFluidGpu()).toBe(false);
-    await expect(whenFluidReady()).resolves.toBeUndefined();
+    expect(await hasUsableGpu()).toBe(false);
+    await expect(whenHostReady()).resolves.toBeUndefined();
   });
 
   it("keeps FluidWall free of VitePress coupling and static three imports", () => {
@@ -511,6 +508,7 @@ describe("FluidWall SSR, variants, plugin, and zero-coupling", () => {
     expect(wallSrc).not.toContain(".akari-prose");
     expect(wallSrc).not.toContain("html.dark");
     expect(wallSrc).not.toMatch(/^\s*import\s+\{[^}]+\}\s+from\s+["']\.\/vine3d["']/m);
+    expect(wallSrc).not.toMatch(/from\s+["']\.\/env["']/);
     expect(wallSrc).not.toMatch(/from\s+["']\.\/vinePlan["']/);
     expect(wallSrc).toMatch(/import\s+type\s+\{[^}]+\}\s+from\s+["']\.\/vine3d["']/);
     expect(wallSrc).toMatch(/import\(["']\.\/vine3d["']\)/);

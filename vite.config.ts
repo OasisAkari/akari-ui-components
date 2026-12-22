@@ -21,6 +21,7 @@ export default defineConfig({
       entry: {
         index: resolve(rootDir, 'src/index.ts'),
         'core/index': resolve(rootDir, 'src/core/index.ts'),
+        'gpu/index': resolve(rootDir, 'src/gpu/index.ts'),
         'primitives/index': resolve(rootDir, 'src/primitives/index.ts'),
         'prose/index': resolve(rootDir, 'src/prose/index.ts'),
         'reference/index': resolve(rootDir, 'src/reference/index.ts'),
