@@ -1,0 +1,289 @@
+<script lang="ts">
+import type { FieldHintInput, ReferenceCapabilityTarget } from './context'
+
+export type CapabilityMatrixType = 'auto' | 'matrix' | 'single'
+
+export interface CapabilityMatrixProps {
+  target?: string
+  targets?: ReferenceCapabilityTarget[]
+  featureLabels?: Record<string, string>
+  notes?: Record<string, FieldHintInput>
+  hints?: FieldHintInput[]
+  type?: CapabilityMatrixType
+}
+</script>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useComponentI18n, useUiVariant } from '../core'
+import { DocHint } from '../primitives'
+import { normalizeFieldHint, useReferenceData, type FieldHint } from './context'
+import { REFERENCE_LOCALES } from './i18n'
+
+const props = defineProps<CapabilityMatrixProps>()
+
+const variant = useUiVariant('CapabilityMatrix', props, {
+  type: 'auto' as CapabilityMatrixType,
+})
+
+const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
+const refData = useReferenceData()
+
+const resolvedType = computed<CapabilityMatrixType>(() => variant.value.type)
+
+const allTargets = computed<ReferenceCapabilityTarget[]>(() => {
+  if (props.targets !== undefined) {
+    return props.targets
+  }
+  const capabilities = refData.value.capabilities
+  if (!capabilities) {
+    return []
+  }
+  const list: ReferenceCapabilityTarget[] = []
+  for (const [key, features] of Object.entries(capabilities)) {
+    if (!features || typeof features !== 'object') continue
+    if (!Object.keys(features).length) continue
+    list.push({ key, features })
+  }
+  return list.sort((a, b) => a.key.localeCompare(b.key))
+})
+
+const selectedKey = computed(() => props.target?.trim() ?? '')
+
+function matchesTarget(key: string, candidate: string): boolean {
+  return (
+    key === candidate ||
+    key.endsWith(`.${candidate}`) ||
+    key.endsWith(`/${candidate}`) ||
+    key.endsWith(`-${candidate}`)
+  )
+}
+
+const rows = computed<ReferenceCapabilityTarget[]>(() => {
+  if (!selectedKey.value) {
+    return allTargets.value
+  }
+  const match = allTargets.value.find((item) => matchesTarget(item.key, selectedKey.value))
+  return match ? [match] : []
+})
+
+const effectiveMode = computed<'matrix' | 'single'>(() => {
+  if (resolvedType.value === 'single') return 'single'
+  if (resolvedType.value === 'matrix') return 'matrix'
+  return selectedKey.value ? 'single' : 'matrix'
+})
+
+const singleRow = computed<ReferenceCapabilityTarget | undefined>(() =>
+  effectiveMode.value === 'single' ? rows.value[0] : undefined,
+)
+
+const mergedFeatureLabels = computed<Record<string, string>>(() => ({
+  ...(refData.value.featureLabels ?? {}),
+  ...(props.featureLabels ?? {}),
+}))
+
+const labelRank = computed<Record<string, number>>(() => {
+  const rank: Record<string, number> = {}
+  let index = 0
+  for (const key of Object.keys(mergedFeatureLabels.value)) {
+    rank[key] = index
+    index += 1
+  }
+  return rank
+})
+
+const featureKeys = computed<string[]>(() => {
+  const seen = new Set<string>()
+  const sourceRows = singleRow.value ? [singleRow.value] : rows.value
+  for (const row of sourceRows) {
+    for (const key of Object.keys(row.features)) {
+      seen.add(key)
+    }
+  }
+  return [...seen].sort((a, b) => {
+    const left = Object.prototype.hasOwnProperty.call(labelRank.value, a)
+      ? (labelRank.value[a] ?? Number.MAX_SAFE_INTEGER)
+      : Number.MAX_SAFE_INTEGER
+    const right = Object.prototype.hasOwnProperty.call(labelRank.value, b)
+      ? (labelRank.value[b] ?? Number.MAX_SAFE_INTEGER)
+      : Number.MAX_SAFE_INTEGER
+    return left === right ? a.localeCompare(b) : left - right
+  })
+})
+
+const tableHints = computed<FieldHint[]>(() =>
+  (props.hints ?? [])
+    .map(normalizeFieldHint)
+    .filter((item): item is FieldHint => Boolean(item)),
+)
+
+function featureLabel(key: string): string {
+  return Object.prototype.hasOwnProperty.call(mergedFeatureLabels.value, key)
+    ? (mergedFeatureLabels.value[key] ?? key)
+    : key
+}
+
+function noteFor(key: string): FieldHint | undefined {
+  const notes = props.notes
+  if (!notes || !Object.prototype.hasOwnProperty.call(notes, key)) {
+    return undefined
+  }
+  return normalizeFieldHint(notes[key])
+}
+
+function statusOf(row: ReferenceCapabilityTarget, key: string): string {
+  return row.features[key] === true ? t('supportedLabel') : t('placeholder')
+}
+
+const singleStatuses = computed(() =>
+  featureKeys.value.map((key) => ({
+    key,
+    name: featureLabel(key),
+    status: singleRow.value ? statusOf(singleRow.value, key) : t('placeholder'),
+    supported: singleRow.value ? singleRow.value.features[key] === true : false,
+    note: noteFor(key),
+  })),
+)
+</script>
+
+<template>
+  <div
+    class="akari-capability-matrix"
+    :class="`akari-capability-matrix--${effectiveMode}`"
+    data-akari-block="flow"
+    :data-type="resolvedType"
+  >
+    <p v-if="!rows.length" class="akari-capability-matrix__empty">
+      {{ t('capabilityMissing') }}
+    </p>
+
+    <table v-else-if="singleRow" class="akari-capability-matrix__table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('capabilityColumn') }}</th>
+          <th scope="col">
+            <span class="akari-capability-matrix__cell">
+              <span>{{ t('statusColumn') }}</span>
+              <DocHint
+                v-for="(hint, idx) in tableHints"
+                :key="idx"
+                :kind="hint.kind"
+                :label="hint.label"
+                :text="hint.text"
+              />
+            </span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="entry in singleStatuses" :key="entry.key">
+          <td>{{ entry.name }}</td>
+          <td>
+            <span class="akari-capability-matrix__cell">
+              <span
+                :class="{
+                  'akari-capability-matrix__supported': entry.supported,
+                  'akari-capability-matrix__unsupported': !entry.supported,
+                }"
+                >{{ entry.status }}</span
+              >
+              <DocHint
+                v-if="entry.note"
+                :kind="entry.note.kind"
+                :label="entry.note.label"
+                :text="entry.note.text"
+              />
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table v-else class="akari-capability-matrix__table">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('targetColumn') }}</th>
+          <th v-for="key in featureKeys" :key="key" scope="col">
+            {{ featureLabel(key) }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="row in rows" :key="row.key">
+          <td>
+            <code class="akari-capability-matrix__code">{{ row.label ?? row.key }}</code>
+          </td>
+          <td v-for="key in featureKeys" :key="key">
+            <span
+              :class="{
+                'akari-capability-matrix__supported': row.features[key] === true,
+                'akari-capability-matrix__unsupported': row.features[key] !== true,
+              }"
+              >{{ statusOf(row, key) }}</span
+            >
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<style scoped>
+.akari-capability-matrix {
+  margin-block: var(--akari-ui-capability-margin, 16px 24px);
+  overflow-x: auto;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-capability-matrix__empty,
+.akari-capability-matrix__unsupported {
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+.akari-capability-matrix__supported {
+  color: var(--md-sys-color-primary, #6750a4);
+  font-weight: 500;
+}
+
+.akari-capability-matrix__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.akari-capability-matrix__table th,
+.akari-capability-matrix__table td {
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.akari-capability-matrix__table th {
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.akari-capability-matrix__cell {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.akari-capability-matrix__code {
+  padding: 1px 6px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-extra-small, 6px);
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-family: var(--akari-ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.8125rem;
+}
+
+.akari-capability-matrix--single th:last-child,
+.akari-capability-matrix--single td:last-child {
+  min-inline-size: 11rem;
+}
+</style>

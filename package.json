@@ -1,0 +1,92 @@
+{
+  "name": "akari-ui-components",
+  "version": "0.1.0",
+  "type": "module",
+  "private": false,
+  "description": "Reusable Vue 3 UI components, composables, and VitePress bridge.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./primitives": {
+      "types": "./dist/primitives/index.d.ts",
+      "import": "./dist/primitives/index.js"
+    },
+    "./prose": {
+      "types": "./dist/prose/index.d.ts",
+      "import": "./dist/prose/index.js"
+    },
+    "./reference": {
+      "types": "./dist/reference/index.d.ts",
+      "import": "./dist/reference/index.js"
+    },
+    "./fluid": {
+      "types": "./dist/fluid/index.d.ts",
+      "import": "./dist/fluid/index.js"
+    },
+    "./review": {
+      "types": "./dist/review/index.d.ts",
+      "import": "./dist/review/index.js"
+    },
+    "./pixel-preview": {
+      "types": "./dist/pixel-preview/index.d.ts",
+      "import": "./dist/pixel-preview/index.js"
+    },
+    "./vitepress": {
+      "types": "./dist/vitepress/index.d.ts",
+      "import": "./dist/vitepress/index.js"
+    },
+    "./dist/*": "./dist/*"
+  },
+  "scripts": {
+    "build": "vite build && vue-tsc -p tsconfig.build.json --declaration --emitDeclarationOnly",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@m3e/icons": "1.0.21",
+    "@m3e/web": "2.10.3",
+    "markdown-it": "^14.3.3"
+  },
+  "peerDependencies": {
+    "three": ">=0.170.0",
+    "vitepress": ">=1.0.0 || >=2.0.0-alpha.0",
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    },
+    "vitepress": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.0.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "three": "^0.187.0",
+    "typescript": "5.9.3",
+    "vite": "^8.3.5",
+    "vitepress": "2.0.0-alpha.21",
+    "vitest": "5.0.5",
+    "vue": "^3.5.44",
+    "vue-tsc": "3.3.14"
+  }
+}

@@ -1,0 +1,327 @@
+<script lang="ts">
+import type { ReferenceApiGroup } from './context'
+
+export type ApiCatalogType = 'detailed' | 'compact'
+
+export interface ApiCatalogProps {
+  groups?: ReferenceApiGroup[]
+  type?: ApiCatalogType
+}
+</script>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useComponentI18n, useUiVariant } from '../core'
+import {
+  useReferenceData,
+  type ReferenceApiEntry,
+  type ReferenceApiEntryKind,
+  type ReferenceApiMethod,
+  type ReferenceApiParameter,
+} from './context'
+import { REFERENCE_LOCALES, type ReferenceMessages } from './i18n'
+
+const props = defineProps<ApiCatalogProps>()
+
+const variant = useUiVariant('ApiCatalog', props, {
+  type: 'detailed' as ApiCatalogType,
+})
+
+const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
+const refData = useReferenceData()
+
+const resolvedType = computed<ApiCatalogType>(() => variant.value.type)
+const resolvedGroups = computed<ReferenceApiGroup[]>(() => props.groups ?? refData.value.apis ?? [])
+
+const KIND_KEYS: Record<ReferenceApiEntryKind, keyof ReferenceMessages & string> = {
+  class: 'apiKindClass',
+  function: 'apiKindFunction',
+  interface: 'apiKindInterface',
+  type: 'apiKindType',
+  constant: 'apiKindConstant',
+  endpoint: 'apiKindEndpoint',
+}
+
+function paramsOf(entry: ReferenceApiEntry | ReferenceApiMethod): ReferenceApiParameter[] {
+  return entry.parameters ?? []
+}
+
+function kindLabel(kind: ReferenceApiEntryKind): string {
+  return t(KIND_KEYS[kind])
+}
+
+function memberKindLabel(kind: 'method' | 'property' | undefined): string {
+  if (!kind) return ''
+  return kind === 'property' ? t('apiMemberProperty') : t('apiMemberMethod')
+}
+</script>
+
+<template>
+  <div
+    class="akari-api-catalog"
+    :class="`akari-api-catalog--${resolvedType}`"
+    data-akari-block="flow"
+    :data-type="resolvedType"
+  >
+    <p v-if="!resolvedGroups.length" class="akari-api-catalog__empty">
+      {{ t('apiEmpty') }}
+    </p>
+
+    <template v-else-if="resolvedType === 'compact'">
+      <section
+        v-for="group in resolvedGroups"
+        :key="group.name"
+        class="akari-api-catalog__group"
+      >
+        <h2 class="akari-api-catalog__group-title">{{ group.name }}</h2>
+        <table class="akari-api-catalog__table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('apiNameColumn') }}</th>
+              <th scope="col">{{ t('apiKindColumn') }}</th>
+              <th scope="col">{{ t('apiSignatureColumn') }}</th>
+              <th scope="col">{{ t('apiDescriptionColumn') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="entry in group.entries" :key="entry.name">
+              <td>
+                <code class="akari-api-catalog__code">{{ entry.name }}</code>
+              </td>
+              <td>
+                <span class="akari-api-catalog__kind" :data-kind="entry.kind">{{
+                  kindLabel(entry.kind)
+                }}</span>
+              </td>
+              <td>
+                <code v-if="entry.signature" class="akari-api-catalog__sig-inline">{{
+                  entry.signature
+                }}</code>
+                <span v-else>{{ t('placeholder') }}</span>
+              </td>
+              <td>
+                <span>{{ entry.description || '' }}</span>
+                <span v-if="entry.methods?.length" class="akari-api-catalog__members-count">
+                  {{ t('apiMethodsCount', { count: entry.methods.length }) }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </template>
+
+    <template v-else>
+      <section
+        v-for="group in resolvedGroups"
+        :key="group.name"
+        class="akari-api-catalog__group"
+      >
+        <h2 class="akari-api-catalog__group-title">{{ group.name }}</h2>
+        <article
+          v-for="entry in group.entries"
+          :key="entry.name"
+          class="akari-api-catalog__entry"
+        >
+          <h3 class="akari-api-catalog__entry-title">
+            <code class="akari-api-catalog__code">{{ entry.name }}</code>
+            <span class="akari-api-catalog__kind" :data-kind="entry.kind">{{
+              kindLabel(entry.kind)
+            }}</span>
+          </h3>
+          <p v-if="entry.description" class="akari-api-catalog__description">
+            {{ entry.description }}
+          </p>
+          <p v-if="entry.signature" class="akari-api-catalog__signature">
+            <code class="akari-api-catalog__code">{{ entry.signature }}</code>
+          </p>
+          <dl v-if="paramsOf(entry).length" class="akari-api-catalog__params">
+            <template v-for="parameter in paramsOf(entry)" :key="parameter.name">
+              <dt>
+                <code class="akari-api-catalog__code">{{ parameter.name }}</code>
+                <span v-if="parameter.type" class="akari-api-catalog__type">{{
+                  parameter.type
+                }}</span>
+                <span v-if="parameter.default" class="akari-api-catalog__default">{{
+                  t('apiDefaultPrefix', { value: parameter.default })
+                }}</span>
+              </dt>
+              <dd v-if="parameter.description">{{ parameter.description }}</dd>
+            </template>
+          </dl>
+          <section v-if="entry.methods?.length" class="akari-api-catalog__methods">
+            <article
+              v-for="method in entry.methods"
+              :key="method.name"
+              class="akari-api-catalog__method"
+            >
+              <h4 class="akari-api-catalog__method-title">
+                <code class="akari-api-catalog__code">{{ method.name }}</code>
+                <span v-if="method.kind" class="akari-api-catalog__kind">{{
+                  memberKindLabel(method.kind)
+                }}</span>
+              </h4>
+              <p v-if="method.description" class="akari-api-catalog__description">
+                {{ method.description }}
+              </p>
+              <p v-if="method.signature" class="akari-api-catalog__signature">
+                <code class="akari-api-catalog__code">{{ method.signature }}</code>
+              </p>
+              <dl v-if="paramsOf(method).length" class="akari-api-catalog__params">
+                <template v-for="parameter in paramsOf(method)" :key="parameter.name">
+                  <dt>
+                    <code class="akari-api-catalog__code">{{ parameter.name }}</code>
+                    <span v-if="parameter.type" class="akari-api-catalog__type">{{
+                      parameter.type
+                    }}</span>
+                    <span v-if="parameter.default" class="akari-api-catalog__default">{{
+                      t('apiDefaultPrefix', { value: parameter.default })
+                    }}</span>
+                  </dt>
+                  <dd v-if="parameter.description">{{ parameter.description }}</dd>
+                </template>
+              </dl>
+            </article>
+          </section>
+        </article>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.akari-api-catalog {
+  display: grid;
+  gap: 28px;
+  margin-block: var(--akari-ui-api-margin, 24px 0);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-api-catalog__group-title {
+  margin-block: 0 14px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.akari-api-catalog__entry,
+.akari-api-catalog__method {
+  padding-block: 14px;
+  border-block-start: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+}
+
+.akari-api-catalog__entry-title,
+.akari-api-catalog__method-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 0 6px;
+}
+
+.akari-api-catalog__code,
+.akari-api-catalog__sig-inline {
+  padding: 1px 6px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-extra-small, 6px);
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-family: var(--akari-ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.85em;
+}
+
+.akari-api-catalog__kind {
+  padding: 1px 8px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: var(--md-sys-color-surface-container, #f3edf7);
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.akari-api-catalog__type,
+.akari-api-catalog__default,
+.akari-api-catalog__members-count {
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.akari-api-catalog__members-count {
+  margin-inline-start: 8px;
+}
+
+.akari-api-catalog__description {
+  margin-block: 4px 8px;
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  line-height: 1.6;
+}
+
+.akari-api-catalog__signature {
+  margin-block: 6px 10px;
+  overflow-x: auto;
+}
+
+.akari-api-catalog__params {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: 4px 14px;
+  margin-block: 8px 0;
+}
+
+.akari-api-catalog__params dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.akari-api-catalog__params dd {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+.akari-api-catalog__methods {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 12px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+}
+
+.akari-api-catalog__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.akari-api-catalog__table th,
+.akari-api-catalog__table td {
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  text-align: start;
+  vertical-align: top;
+}
+
+.akari-api-catalog__table th {
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.akari-api-catalog__empty {
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+@media (max-width: 640px) {
+  .akari-api-catalog__params {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .akari-api-catalog__params dd {
+    margin-block-end: 6px;
+  }
+}
+</style>

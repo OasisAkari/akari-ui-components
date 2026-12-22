@@ -1,0 +1,1149 @@
+<script lang="ts">
+import type { AkariMediaMeta } from '../core'
+
+export type ImagePreviewType = 'tinted' | 'neutral'
+
+export type ImagePreviewProps = {
+  /** The picture the preview opens. */
+  src: string
+  /** Description of the picture; empty for decoration. */
+  alt?: string
+  /** Name of the button that opens the preview. */
+  label?: string
+  /** Controlled visibility; `null` keeps the built-in trigger. */
+  open?: boolean | null
+  /** Element a controlled preview flies out of and back into. */
+  origin?: HTMLElement | null
+  /** Optional dimensions and dominant color overriding `resolveMediaMeta`. */
+  meta?: AkariMediaMeta | null
+  /** Loading placeholder variant (4-tier resolved). */
+  type?: ImagePreviewType
+}
+</script>
+
+<script setup lang="ts">
+import '@m3e/web/icon'
+import '@m3e/web/icon-button'
+import '@m3e/web/loading-indicator'
+import '@m3e/icons/outlined/zoom_in'
+import '@m3e/icons/outlined/zoom_out'
+import '@m3e/icons/outlined/rotate_left'
+import '@m3e/icons/outlined/rotate_right'
+import '@m3e/icons/outlined/restart_alt'
+import '@m3e/icons/outlined/close'
+
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { useComponentI18n, useUiContext, useUiVariant, type AkariMediaMeta as MediaMeta } from '../core'
+import { IMAGE_PREVIEW_LOCALES } from './i18n'
+import {
+  IMAGE_PREVIEW_ZOOM_STEP,
+  isImageTransformed,
+  previewChrome,
+  rotateImage,
+  rotationFitScale,
+  scaleLabel,
+  uprightRotation,
+  unwindRotation,
+  wheelImageScale,
+  zoomImageScale,
+} from './imagePreview'
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+const props = withDefaults(defineProps<ImagePreviewProps>(), {
+  alt: '',
+  label: '',
+  open: null,
+  origin: null,
+  meta: undefined,
+})
+const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+
+const uiContext = useUiContext()
+const variant = useUiVariant('ImagePreview', props, { type: 'tinted' })
+const resolvedType = computed<ImagePreviewType>(() => variant.value.type)
+const { t } = useComponentI18n('imagePreview', IMAGE_PREVIEW_LOCALES)
+
+const mounted = ref(false)
+const visible = ref(false)
+const triggerEl = ref<HTMLButtonElement | null>(null)
+const scale = ref(1)
+const rotation = ref(0)
+const offset = ref({ x: 0, y: 0 })
+const imageSize = ref({ width: 0, height: 0 })
+// A picture that only declares a viewBox has an intrinsic ratio but no
+// intrinsic width, so it lays out at zero inside a flex box. Once it reports
+// that, its width comes from the ratio against both budgets: the viewport
+// width, and the height left for the picture.
+const fluidWidth = ref<string | null>(null)
+const ready = ref(false)
+const leaving = ref(false)
+// The thumbnail and the enlarged picture load independently: each gets its
+// own indicator rather than leaving an empty frame on screen.
+const thumbLoaded = ref(false)
+const pictureLoaded = ref(false)
+
+const imageMeta = computed<MediaMeta | null>(() => {
+  if (props.meta !== undefined) {
+    return props.meta
+  }
+  return uiContext.value.resolveMediaMeta(props.src)
+})
+
+const useTint = computed(() => resolvedType.value === 'tinted')
+
+const thumbState = computed(() =>
+  thumbLoaded.value || !mounted.value ? 'loaded' : 'loading',
+)
+
+// Before the thumbnail arrives the button has no height of its own. Give it
+// the picture's ratio so the loading indicator covers the picture's box.
+const thumbStyle = computed<Record<string, string> | undefined>(() => {
+  if (thumbLoaded.value) return undefined
+  const meta = imageMeta.value
+  const style: Record<string, string> = {}
+  if (useTint.value && meta?.color) {
+    style['--akari-media-color'] = meta.color
+  }
+  if (meta?.width && meta.height) {
+    style.aspectRatio = `${meta.width} / ${meta.height}`
+  }
+  return Object.keys(style).length ? style : undefined
+})
+
+// The modal's frame takes the same ratio while the full picture loads, so
+// the scrim and the loading indicator match the size of the incoming picture.
+const frameStyle = computed<Record<string, string> | undefined>(() => {
+  if (pictureLoaded.value) return undefined
+  const meta = imageMeta.value
+  if (!meta) return undefined
+  const style: Record<string, string> = {}
+  if (useTint.value && meta.color) {
+    style['--akari-media-color'] = meta.color
+  }
+  if (meta.width && meta.height) {
+    const ratio = meta.width / meta.height
+    style.aspectRatio = `${meta.width} / ${meta.height}`
+    style.inlineSize = `min(94vw, 1600px, calc((100dvh - var(--_preview-room, 124px)) * ${ratio.toFixed(4)}), ${meta.width}px)`
+  }
+  return Object.keys(style).length ? style : undefined
+})
+
+const overlayStyle = computed<Record<string, string>>(() => ({
+  opacity: '0',
+  ...(useTint.value && imageMeta.value?.color
+    ? { '--akari-media-color': imageMeta.value.color }
+    : {}),
+}))
+
+const teleportTarget = computed<string>(() => {
+  if (typeof document !== 'undefined' && document.querySelector('.akari-frame')) {
+    return '.akari-frame'
+  }
+  return 'body'
+})
+
+const SCRIM_IN: KeyframeAnimationOptions = {
+  duration: 350,
+  easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)',
+  fill: 'forwards',
+}
+const SCRIM_OUT: KeyframeAnimationOptions = {
+  duration: 300,
+  easing: 'linear',
+  fill: 'forwards',
+}
+const SCRIM_QUICK: KeyframeAnimationOptions = {
+  duration: 160,
+  easing: 'linear',
+  fill: 'forwards',
+}
+
+const dialog = ref<HTMLElement | null>(null)
+const frame = ref<HTMLElement | null>(null)
+const picture = ref<HTMLImageElement | null>(null)
+
+let morph: Animation | null = null
+let scrim: Animation | null = null
+let closing = false
+let lastTrigger: HTMLElement | null = null
+let previousRootOverflow = ''
+let thumbElement: HTMLImageElement | null = null
+let thumbSource: string | null = null
+let drag: {
+  pointerId: number
+  x: number
+  y: number
+  ox: number
+  oy: number
+  moved: boolean
+} | null = null
+let suppressStageClick = false
+
+const triggerLabel = computed(() => props.label || t('open'))
+
+const dialogLabel = computed(() =>
+  props.alt ? t('preview', { alt: props.alt }) : t('previewNoAlt'),
+)
+
+const rotationFit = computed(() => {
+  if (typeof window === 'undefined') {
+    return 1
+  }
+  const element = picture.value
+  const size =
+    element && element.offsetWidth > 0
+      ? { width: element.offsetWidth, height: element.offsetHeight }
+      : imageSize.value
+  return rotationFitScale(
+    rotation.value,
+    size,
+    { width: window.innerWidth, height: window.innerHeight },
+    previewChrome(window.innerWidth),
+  )
+})
+
+// Panning, turning and zooming are one chain on the picture itself, so a turn
+// always pivots on the picture's own centre and a drag never orbits it.
+const imageTransform = computed(
+  () =>
+    `translate3d(${offset.value.x}px, ${offset.value.y}px, 0) rotate(${rotation.value}deg) scale(${scale.value * rotationFit.value})`,
+)
+
+const imageStyle = computed(() => ({
+  transform: imageTransform.value,
+  ...(fluidWidth.value ? { inlineSize: fluidWidth.value } : {}),
+}))
+
+function resetView(): void {
+  scale.value = 1
+  rotation.value = uprightRotation(rotation.value)
+  offset.value = { x: 0, y: 0 }
+}
+
+function zoom(delta: number): void {
+  scale.value = zoomImageScale(scale.value, delta)
+}
+
+function rotate(delta: number): void {
+  rotation.value = rotateImage(rotation.value, delta)
+}
+
+function onWheel(event: WheelEvent): void {
+  scale.value = wheelImageScale(scale.value, event.deltaY)
+}
+
+/** A drag is direct manipulation: easing it would make the picture lag the pointer. */
+function holdTransition(hold: boolean): void {
+  if (picture.value) {
+    picture.value.style.transition = hold ? 'none' : ''
+  }
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (event.button !== 0) {
+    return
+  }
+  const target = event.currentTarget as HTMLElement
+  target.setPointerCapture(event.pointerId)
+  holdTransition(true)
+  drag = {
+    pointerId: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    ox: offset.value.x,
+    oy: offset.value.y,
+    moved: false,
+  }
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.pointerId) {
+    return
+  }
+  const dx = event.clientX - drag.x
+  const dy = event.clientY - drag.y
+  if (!drag.moved && Math.hypot(dx, dy) > 3) {
+    drag.moved = true
+  }
+  offset.value = { x: drag.ox + dx, y: drag.oy + dy }
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.pointerId) {
+    return
+  }
+  suppressStageClick = drag.moved
+  const target = event.currentTarget as HTMLElement
+  if (target.hasPointerCapture(event.pointerId)) {
+    target.releasePointerCapture(event.pointerId)
+  }
+  holdTransition(false)
+  drag = null
+}
+
+function onStageClick(): void {
+  // A click on the backdrop closes the viewer, but not before the picture is
+  // there: an impatient click would otherwise close it unseen.
+  if (!pictureLoaded.value) {
+    return
+  }
+  if (suppressStageClick) {
+    suppressStageClick = false
+    return
+  }
+  void close()
+}
+
+const SCROLL_KEYS = new Set([
+  ' ',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+])
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!visible.value) {
+    return
+  }
+  if (SCROLL_KEYS.has(event.key)) {
+    event.preventDefault()
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    void close()
+  } else if (event.key === '+' || event.key === '=') {
+    event.preventDefault()
+    zoom(IMAGE_PREVIEW_ZOOM_STEP)
+  } else if (event.key === '-' || event.key === '_') {
+    event.preventDefault()
+    zoom(-IMAGE_PREVIEW_ZOOM_STEP)
+  } else if (event.key === '0') {
+    event.preventDefault()
+    resetView()
+  } else if (event.key.toLowerCase() === 'r') {
+    event.preventDefault()
+    rotate(event.shiftKey ? -90 : 90)
+  }
+}
+
+/** Waits for the picture to have a box, so the overlay is measured once. */
+async function settleLayout(): Promise<void> {
+  const image = picture.value
+  if (image && !image.complete) {
+    await new Promise<void>((resolve) => {
+      const done = (): void => {
+        image.removeEventListener('load', done)
+        image.removeEventListener('error', done)
+        window.clearTimeout(timer)
+        resolve()
+      }
+      const timer = window.setTimeout(done, 1200)
+      image.addEventListener('load', done)
+      image.addEventListener('error', done)
+    })
+  }
+  await nextTick()
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => resolve())
+  })
+}
+
+/** Frames until the picture has a box; a fresh <img> is 0×0 for a frame or two. */
+async function waitForBox(element: HTMLElement | null): Promise<boolean> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (element && element.getBoundingClientRect().width > 0) {
+      return true
+    }
+    await new Promise<void>((resolve) => {
+      window.requestAnimationFrame(() => resolve())
+    })
+  }
+  return false
+}
+
+function onThumbSettled(): void {
+  thumbLoaded.value = true
+}
+
+/**
+ * Watches the picture inside the trigger, whether the component drew the
+ * default <img> or the caller put its own in the slot. The built-in trigger
+ * is disabled until that picture has arrived.
+ */
+function settleThumb(): void {
+  if (props.open !== null) {
+    if (thumbElement) {
+      thumbElement.removeEventListener('load', onThumbSettled)
+      thumbElement.removeEventListener('error', onThumbSettled)
+      thumbElement = null
+      thumbSource = null
+    }
+    return
+  }
+
+  const image = triggerEl.value?.querySelector('img') ?? null
+  const source = image
+    ? `${image.getAttribute('src') ?? ''}|${image.getAttribute('srcset') ?? ''}`
+    : null
+
+  if (image !== thumbElement || source !== thumbSource) {
+    if (thumbElement) {
+      thumbElement.removeEventListener('load', onThumbSettled)
+      thumbElement.removeEventListener('error', onThumbSettled)
+    }
+    thumbElement = image
+    thumbSource = source
+    if (image) {
+      image.addEventListener('load', onThumbSettled)
+      image.addEventListener('error', onThumbSettled)
+    }
+    thumbLoaded.value = !image || image.complete
+    return
+  }
+
+  if (!image || image.complete) {
+    thumbLoaded.value = true
+  }
+}
+
+/** The scrim is part of the morph: it deepens and clears on the same beat. */
+function fadeScrim(from: number, to: number, options: KeyframeAnimationOptions): Animation | null {
+  const element = dialog.value
+  if (!element || typeof element.animate !== 'function') {
+    return null
+  }
+  scrim?.cancel()
+  scrim = element.animate([{ opacity: from }, { opacity: to }], options)
+  return scrim
+}
+
+function measurePicture(image: HTMLImageElement): void {
+  const { naturalWidth, naturalHeight } = image
+  imageSize.value = { width: naturalWidth, height: naturalHeight }
+  const ratio = naturalWidth && naturalHeight ? naturalWidth / naturalHeight : 1.4
+  const width = naturalWidth > 0 ? `${naturalWidth}px` : '94vw'
+  fluidWidth.value = `min(94vw, 1600px, ${width}, calc((100dvh - var(--_preview-room, 124px)) * ${ratio.toFixed(4)}))`
+}
+
+function onImageLoad(event: Event): void {
+  pictureLoaded.value = true
+  measurePicture(event.currentTarget as HTMLImageElement)
+}
+
+function onImageError(): void {
+  // A broken picture should not leave the viewer blocked behind a spinner.
+  pictureLoaded.value = true
+}
+
+async function animateOpen(trigger: HTMLElement | null): Promise<void> {
+  const element = frame.value
+  const reduced = prefersReducedMotion()
+  if (!element || !trigger || reduced || typeof element.animate !== 'function') {
+    ready.value = true
+    return
+  }
+  const target = trigger.getBoundingClientRect()
+  const current = element.getBoundingClientRect()
+  ready.value = true
+  if (!target.width || !target.height || !current.width || !current.height) {
+    return
+  }
+  const translateX = target.left + target.width / 2 - (current.left + current.width / 2)
+  const translateY = target.top + target.height / 2 - (current.top + current.height / 2)
+  morph = element.animate(
+    [
+      {
+        transform: `translate(${translateX}px, ${translateY}px) scale(${target.width / current.width}, ${target.height / current.height})`,
+        opacity: 0.35,
+      },
+      { transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
+    ],
+    {
+      duration: 350,
+      easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)',
+    },
+  )
+  await morph.finished.catch(() => undefined)
+}
+
+async function openFrom(trigger: HTMLElement | null): Promise<void> {
+  if (!mounted.value || visible.value || !props.src) {
+    return
+  }
+  if (props.open === null && !thumbLoaded.value) {
+    return
+  }
+  lastTrigger = trigger
+  resetView()
+  fluidWidth.value = null
+  ready.value = false
+  pictureLoaded.value = false
+  visible.value = true
+  await nextTick()
+  // Let the scrim and the loading indicator in at once on slow networks.
+  fadeScrim(0, 1, prefersReducedMotion() ? SCRIM_QUICK : SCRIM_IN)
+  const image = picture.value
+  if (image?.complete) {
+    pictureLoaded.value = true
+    measurePicture(image)
+  }
+  await settleLayout()
+  await waitForBox(frame.value)
+  await animateOpen(lastTrigger)
+}
+
+function onTriggerClick(event: MouseEvent): void {
+  void openFrom(event.currentTarget instanceof HTMLElement ? event.currentTarget : null)
+}
+
+async function close(): Promise<void> {
+  if (!visible.value || closing) {
+    return
+  }
+  const element = frame.value
+  const trigger = lastTrigger
+  const transformed = isImageTransformed({
+    scale: scale.value,
+    rotation: rotation.value,
+    x: offset.value.x,
+    y: offset.value.y,
+  })
+  if (!element || !trigger || prefersReducedMotion() || typeof element.animate !== 'function') {
+    await fadeScrim(1, 0, SCRIM_QUICK)?.finished.catch(() => undefined)
+    visible.value = false
+    return
+  }
+
+  closing = true
+  leaving.value = true
+  if (morph && morph.playState !== 'idle') {
+    morph.finish()
+  }
+
+  const current = element.getBoundingClientRect()
+  const target = trigger.getBoundingClientRect()
+  if (!current.width || !current.height || !target.width || !target.height) {
+    closing = false
+    leaving.value = false
+    await fadeScrim(1, 0, SCRIM_QUICK)?.finished.catch(() => undefined)
+    visible.value = false
+    return
+  }
+
+  const scrimFade = fadeScrim(1, 0, SCRIM_OUT)
+  const inner: Promise<unknown>[] = []
+  if (transformed && picture.value && typeof picture.value.animate === 'function') {
+    const motion: KeyframeAnimationOptions = {
+      duration: 300,
+      easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)',
+      fill: 'forwards',
+    }
+    inner.push(
+      picture.value
+        .animate(
+          [
+            {
+              transform:
+                typeof window !== 'undefined'
+                  ? getComputedStyle(picture.value).transform
+                  : imageTransform.value,
+            },
+            {
+              transform: `translate3d(0, 0, 0) rotate(${unwindRotation(rotation.value)}deg) scale(1)`,
+            },
+          ],
+          motion,
+        )
+        .finished.catch(() => undefined),
+    )
+  }
+
+  const animation = element.animate(
+    [
+      { transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
+      {
+        transform: `translate(${target.left + target.width / 2 - (current.left + current.width / 2)}px, ${target.top + target.height / 2 - (current.top + current.height / 2)}px) scale(${target.width / current.width}, ${target.height / current.height})`,
+        opacity: 0.35,
+      },
+    ],
+    {
+      duration: 300,
+      easing: 'cubic-bezier(0.3, 0, 0.8, 0.15)',
+      fill: 'forwards',
+    },
+  )
+  await Promise.all([
+    animation.finished.catch(() => undefined),
+    scrimFade?.finished.catch(() => undefined) ?? Promise.resolve(),
+    ...inner,
+  ])
+  closing = false
+  ready.value = false
+  leaving.value = false
+  visible.value = false
+}
+
+// Controlled preview: lets a caller open the viewer from external content.
+watch(
+  () => props.open,
+  (value) => {
+    if (value === null) {
+      return
+    }
+    if (value) {
+      void openFrom(props.origin ?? null)
+    } else {
+      void close()
+    }
+  },
+)
+
+watch(visible, async (value, previous) => {
+  if (props.open !== null) {
+    emit('update:open', value)
+  }
+  if (value) {
+    previousRootOverflow = document.documentElement.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    await nextTick()
+    dialog.value?.focus({ preventScroll: true })
+  } else if (previous) {
+    document.documentElement.style.overflow = previousRootOverflow
+    await nextTick()
+    lastTrigger?.focus({ preventScroll: true })
+  }
+})
+
+// A new picture starts loading again, thumbnail and enlargement alike.
+watch(
+  () => props.src,
+  () => {
+    thumbLoaded.value = false
+    pictureLoaded.value = false
+    fluidWidth.value = null
+    void nextTick(settleThumb)
+  },
+)
+
+onMounted(() => {
+  mounted.value = true
+  settleThumb()
+  document.addEventListener('keydown', onKeydown)
+  if (props.open === true) {
+    void openFrom(props.origin ?? null)
+  }
+})
+
+onUpdated(settleThumb)
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  thumbElement?.removeEventListener('load', onThumbSettled)
+  thumbElement?.removeEventListener('error', onThumbSettled)
+  if (visible.value) {
+    document.documentElement.style.overflow = previousRootOverflow
+  }
+})
+</script>
+
+<template>
+  <span
+    class="akari-image-preview"
+    data-akari-media="managed"
+    :data-type="resolvedType"
+  >
+    <button
+      v-if="props.open === null"
+      ref="triggerEl"
+      type="button"
+      class="akari-image-preview__trigger"
+      :aria-label="triggerLabel"
+      :title="triggerLabel"
+      :disabled="mounted && !thumbLoaded"
+      :aria-busy="mounted && !thumbLoaded ? 'true' : undefined"
+      :data-state="thumbState"
+      :style="thumbStyle"
+      @click="onTriggerClick"
+    >
+      <slot>
+        <img
+          class="akari-image-preview__thumb"
+          :src="props.src"
+          :alt="props.alt"
+          loading="lazy"
+          decoding="async"
+        />
+      </slot>
+      <Transition name="akari-media-fade">
+        <span
+          v-if="mounted && !thumbLoaded"
+          class="akari-image-preview__thumb-loading"
+          aria-hidden="true"
+        >
+          <m3e-loading-indicator></m3e-loading-indicator>
+        </span>
+      </Transition>
+      <span class="akari-image-preview__hint" aria-hidden="true">
+        <m3e-icon name="zoom_in"></m3e-icon>
+      </span>
+    </button>
+
+    <Teleport v-if="mounted" :to="teleportTarget">
+      <div
+        v-if="visible"
+        ref="dialog"
+        class="akari-image-preview__overlay"
+        :data-type="resolvedType"
+        :data-leaving="leaving || undefined"
+        :data-state="pictureLoaded ? 'loaded' : 'loading'"
+        :style="overlayStyle"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="dialogLabel"
+        :aria-busy="pictureLoaded ? undefined : 'true'"
+        tabindex="-1"
+        @wheel.prevent
+        @touchmove.prevent
+      >
+        <div class="akari-image-preview__stage" @click="onStageClick" @wheel.prevent="onWheel">
+          <div
+            ref="frame"
+            class="akari-image-preview__frame"
+            :class="{ 'akari-image-preview__frame--waiting': !ready }"
+            :style="frameStyle"
+          >
+            <img
+              v-if="visible"
+              ref="picture"
+              class="akari-image-preview__image"
+              :src="props.src"
+              :alt="props.alt"
+              :style="imageStyle"
+              draggable="false"
+              @load="onImageLoad"
+              @error="onImageError"
+              @click.stop
+              @dblclick="resetView"
+              @pointerdown="onPointerDown"
+              @pointermove="onPointerMove"
+              @pointerup="onPointerUp"
+              @pointercancel="onPointerUp"
+            />
+            <Transition name="akari-media-fade">
+              <span
+                v-if="!pictureLoaded"
+                class="akari-image-preview__loading"
+                aria-hidden="true"
+              >
+                <m3e-loading-indicator></m3e-loading-indicator>
+              </span>
+            </Transition>
+          </div>
+        </div>
+
+        <div class="akari-image-preview__bar" @click.stop>
+          <m3e-icon-button
+            :aria-label="t('zoomOut')"
+            :title="t('zoomOut')"
+            @click="zoom(-IMAGE_PREVIEW_ZOOM_STEP)"
+          >
+            <m3e-icon name="zoom_out"></m3e-icon>
+          </m3e-icon-button>
+          <button
+            type="button"
+            class="akari-image-preview__scale"
+            :aria-label="t('zoomStatus', { percentage: scaleLabel(scale) })"
+            :title="t('resetView')"
+            @click="resetView"
+          >
+            {{ scaleLabel(scale) }}
+          </button>
+          <m3e-icon-button
+            :aria-label="t('zoomIn')"
+            :title="t('zoomIn')"
+            @click="zoom(IMAGE_PREVIEW_ZOOM_STEP)"
+          >
+            <m3e-icon name="zoom_in"></m3e-icon>
+          </m3e-icon-button>
+          <span class="akari-image-preview__divider" aria-hidden="true"></span>
+          <m3e-icon-button
+            :aria-label="t('rotateLeft')"
+            :title="t('rotateLeft')"
+            @click="rotate(-90)"
+          >
+            <m3e-icon name="rotate_left"></m3e-icon>
+          </m3e-icon-button>
+          <m3e-icon-button
+            :aria-label="t('rotateRight')"
+            :title="t('rotateRight')"
+            @click="rotate(90)"
+          >
+            <m3e-icon name="rotate_right"></m3e-icon>
+          </m3e-icon-button>
+          <m3e-icon-button
+            :aria-label="t('resetView')"
+            :title="t('resetView')"
+            @click="resetView"
+          >
+            <m3e-icon name="restart_alt"></m3e-icon>
+          </m3e-icon-button>
+        </div>
+
+        <m3e-icon-button
+          class="akari-image-preview__close"
+          :aria-label="t('close')"
+          :title="t('close')"
+          @click="close"
+        >
+          <m3e-icon name="close"></m3e-icon>
+        </m3e-icon-button>
+      </div>
+    </Teleport>
+  </span>
+</template>
+
+<style scoped>
+.akari-image-preview {
+  display: inline-flex;
+}
+
+.akari-image-preview__trigger {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: transparent;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+.akari-image-preview__trigger:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary, #6750a4);
+  outline-offset: 2px;
+}
+
+.akari-image-preview__thumb {
+  display: block;
+  max-inline-size: 100%;
+  margin-block: 0;
+  border-radius: inherit;
+}
+
+/* A thumbnail without an intrinsic size yet is 0×0; give the loading indicator
+   a box to sit in until the picture supplies its own. */
+.akari-image-preview__trigger[data-state='loading'] {
+  min-inline-size: 56px;
+  min-block-size: 56px;
+  cursor: progress;
+}
+
+.akari-image-preview__trigger:disabled {
+  cursor: progress;
+}
+
+.akari-image-preview__thumb-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  pointer-events: none;
+}
+
+.akari-image-preview[data-type='tinted'] .akari-image-preview__thumb-loading {
+  background: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 16%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+}
+
+.akari-image-preview__thumb-loading :deep(m3e-loading-indicator) {
+  --m3e-loading-indicator-container-size: 32px;
+}
+
+.akari-image-preview[data-type='tinted']
+  .akari-image-preview__thumb-loading
+  :deep(m3e-loading-indicator) {
+  --m3e-loading-indicator-active-indicator-color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+}
+
+.akari-image-preview__hint {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 62%, transparent);
+  color: var(--md-sys-color-inverse-on-surface, #f5eff7);
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-duration-short-4, 200ms)
+    var(--md-sys-motion-easing-standard, ease);
+}
+
+.akari-image-preview__trigger:hover .akari-image-preview__hint,
+.akari-image-preview__trigger:focus-visible .akari-image-preview__hint {
+  opacity: 1;
+}
+
+.akari-image-preview__trigger[data-state='loading'] .akari-image-preview__hint {
+  opacity: 0;
+}
+
+.akari-image-preview__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 76%, transparent);
+  color: var(--md-sys-color-inverse-on-surface, #f5eff7);
+  backdrop-filter: blur(8px);
+}
+
+.akari-image-preview__overlay:focus {
+  outline: none;
+}
+
+/* The room the bar and the stage's padding take. Measured against the
+   viewport rather than the stage: percentage heights inside a centred grid
+   item resolve against an indefinite box and collapse the picture to nothing. */
+.akari-image-preview__stage {
+  --_preview-room: 124px;
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px 24px 100px;
+  overflow: hidden;
+  cursor: zoom-out;
+  touch-action: none;
+}
+
+.akari-image-preview__overlay[data-state='loading'] .akari-image-preview__stage {
+  cursor: progress;
+}
+
+.akari-image-preview__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  overflow: hidden;
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  pointer-events: none;
+}
+
+.akari-image-preview__overlay[data-type='tinted'] .akari-image-preview__loading {
+  background: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 16%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+}
+
+.akari-image-preview__loading :deep(m3e-loading-indicator) {
+  --m3e-loading-indicator-container-size: 48px;
+}
+
+.akari-image-preview__overlay[data-type='tinted']
+  .akari-image-preview__loading
+  :deep(m3e-loading-indicator) {
+  --m3e-loading-indicator-active-indicator-color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+}
+
+.akari-image-preview__frame--waiting .akari-image-preview__image {
+  opacity: 0;
+}
+
+.akari-image-preview__frame {
+  position: relative;
+  display: flex;
+  max-inline-size: min(94vw, 1600px);
+  max-block-size: calc(100dvh - var(--_preview-room));
+  transform-origin: center;
+  will-change: transform;
+}
+
+.akari-image-preview__overlay[data-state='loading'] .akari-image-preview__frame {
+  justify-content: center;
+  align-items: center;
+}
+
+.akari-image-preview__overlay[data-state='loading'] .akari-image-preview__image {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.akari-image-preview__image {
+  display: block;
+  flex: 0 0 auto;
+  transition:
+    transform var(--md-sys-motion-duration-short-4, 200ms)
+      var(--md-sys-motion-easing-standard, ease),
+    opacity var(--md-sys-motion-duration-short-4, 200ms)
+      var(--md-sys-motion-easing-emphasized-decelerate, ease);
+  max-inline-size: min(94vw, 1600px);
+  max-block-size: calc(100dvh - var(--_preview-room));
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  object-fit: contain;
+  box-shadow: 0 12px 32px
+    color-mix(in srgb, var(--md-sys-color-shadow, #000) 45%, transparent);
+  user-select: none;
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+}
+
+.akari-image-preview__image:active {
+  cursor: grabbing;
+}
+
+.akari-image-preview__bar {
+  position: absolute;
+  inset-block-end: 24px;
+  inset-inline-start: 50%;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  box-shadow:
+    0 4px 10px 2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent),
+    0 1px 3px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 30%, transparent);
+  transform: translateX(-50%);
+}
+
+.akari-image-preview__bar m3e-icon-button {
+  color: inherit;
+}
+
+.akari-image-preview__scale {
+  min-inline-size: 52px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 40px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.akari-image-preview__scale:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.akari-image-preview__divider {
+  inline-size: 1px;
+  block-size: 24px;
+  margin: 0 4px;
+  background: var(--md-sys-color-outline-variant, #cac4d0);
+}
+
+.akari-image-preview__close {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  z-index: 3;
+  border-radius: 50%;
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-image-preview__overlay[data-leaving] .akari-image-preview__bar,
+.akari-image-preview__overlay[data-leaving] .akari-image-preview__close {
+  opacity: 0;
+  transition: opacity 160ms linear;
+}
+
+.akari-media-fade-enter-active,
+.akari-media-fade-leave-active {
+  transition: opacity var(--md-sys-motion-duration-short-4, 200ms)
+    var(--md-sys-motion-easing-standard, ease);
+}
+
+.akari-media-fade-enter-from,
+.akari-media-fade-leave-to {
+  opacity: 0;
+}
+
+@media (max-width: 640px) {
+  .akari-image-preview__bar {
+    inset-block-end: 12px;
+  }
+
+  .akari-image-preview__stage {
+    --_preview-room: 104px;
+
+    padding: 16px 16px 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-image-preview__hint,
+  .akari-media-fade-enter-active,
+  .akari-media-fade-leave-active {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-image-preview__thumb-loading,
+  .akari-image-preview__loading {
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .akari-image-preview__thumb-loading :deep(m3e-loading-indicator),
+  .akari-image-preview__loading :deep(m3e-loading-indicator) {
+    --m3e-loading-indicator-active-indicator-color: CanvasText;
+    color: CanvasText;
+  }
+}
+</style>

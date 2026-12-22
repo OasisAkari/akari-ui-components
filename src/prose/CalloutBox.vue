@@ -1,0 +1,278 @@
+<script lang="ts">
+export type CalloutKind =
+  | 'info'
+  | 'tip'
+  | 'warning'
+  | 'danger'
+  | 'example'
+  | 'help'
+  | 'deprecated'
+
+export type CalloutType = 'tonal' | 'outlined' | 'accent-bar'
+
+export interface CalloutBoxProps {
+  kind?: CalloutKind
+  title?: string
+  collapsible?: boolean
+  defaultOpen?: boolean
+  type?: CalloutType
+}
+</script>
+
+<script setup lang="ts">
+import '@m3e/web/icon'
+import '@m3e/icons/outlined/info'
+import '@m3e/icons/outlined/lightbulb'
+import '@m3e/icons/outlined/warning'
+import '@m3e/icons/outlined/dangerous'
+import '@m3e/icons/outlined/code'
+import '@m3e/icons/outlined/help'
+import '@m3e/icons/outlined/block'
+import '@m3e/icons/outlined/keyboard_arrow_down'
+
+import { computed, ref, useId, watch } from 'vue'
+import { useComponentI18n, useUiVariant } from '../core'
+import { CALLOUT_LOCALES } from './i18n'
+
+const KIND_ICONS: Record<CalloutKind, string> = {
+  info: 'info',
+  tip: 'lightbulb',
+  warning: 'warning',
+  danger: 'dangerous',
+  example: 'code',
+  help: 'help',
+  deprecated: 'block',
+}
+
+const props = withDefaults(defineProps<CalloutBoxProps>(), {
+  kind: 'info',
+  title: '',
+  collapsible: false,
+  defaultOpen: true,
+})
+
+const variant = useUiVariant('CalloutBox', props, { type: 'tonal' })
+const resolvedType = computed<CalloutType>(() => variant.value.type)
+const { t } = useComponentI18n('callout', CALLOUT_LOCALES)
+
+const bodyId = useId()
+const isOpen = ref(props.defaultOpen)
+
+watch(
+  () => props.defaultOpen,
+  (next) => {
+    isOpen.value = next
+  },
+)
+
+const heading = computed(() => props.title || t(props.kind))
+const iconName = computed(() => KIND_ICONS[props.kind] ?? 'info')
+const toggleLabel = computed(() => (isOpen.value ? t('collapse') : t('expand')))
+
+function toggle(): void {
+  if (!props.collapsible) {
+    return
+  }
+  isOpen.value = !isOpen.value
+}
+</script>
+
+<template>
+  <aside
+    class="callout-box"
+    :class="[
+      `callout-box--${props.kind}`,
+      `callout-box--type-${resolvedType}`,
+      {
+        'callout-box--collapsible': props.collapsible,
+        'callout-box--collapsed': props.collapsible && !isOpen,
+      },
+    ]"
+    data-akari-block="flow"
+    :data-kind="props.kind"
+    :data-type="resolvedType"
+  >
+    <button
+      v-if="props.collapsible"
+      type="button"
+      class="callout-box__header callout-box__toggle"
+      :aria-expanded="isOpen"
+      :aria-controls="bodyId"
+      :aria-label="`${heading}: ${toggleLabel}`"
+      @click="toggle"
+    >
+      <span class="callout-box__icon" aria-hidden="true">
+        <slot name="icon">
+          <m3e-icon :name="iconName"></m3e-icon>
+        </slot>
+      </span>
+      <span class="callout-box__title-text">{{ heading }}</span>
+      <span class="callout-box__chevron" aria-hidden="true">
+        <m3e-icon name="keyboard_arrow_down"></m3e-icon>
+      </span>
+    </button>
+    <p v-else class="callout-box__header callout-box__title">
+      <span class="callout-box__icon" aria-hidden="true">
+        <slot name="icon">
+          <m3e-icon :name="iconName"></m3e-icon>
+        </slot>
+      </span>
+      <span class="callout-box__title-text">{{ heading }}</span>
+    </p>
+    <div
+      v-show="!props.collapsible || isOpen"
+      :id="bodyId"
+      class="callout-box__body"
+    >
+      <slot />
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.callout-box {
+  --callout-color: var(--md-sys-color-primary, #6750a4);
+  --callout-radius: var(--akari-ui-callout-radius, var(--md-sys-shape-corner-medium, 12px));
+  --callout-surface: var(--md-sys-color-surface-container-high, #ece6f0);
+  margin: 16px 0;
+  padding: 14px 18px 16px;
+  border-radius: var(--callout-radius);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.callout-box--info,
+.callout-box--help {
+  --callout-color: var(--md-sys-color-primary, #6750a4);
+}
+
+.callout-box--tip,
+.callout-box--example {
+  --callout-color: var(--md-sys-color-tertiary, #7d5260);
+}
+
+.callout-box--warning,
+.callout-box--danger {
+  --callout-color: var(--md-sys-color-error, #b3261e);
+}
+
+.callout-box--deprecated {
+  --callout-color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+/* Variant: tonal (default) */
+.callout-box--type-tonal {
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--callout-color) 10%, var(--callout-surface));
+}
+
+:global(:is([scheme="dark"], [data-theme="dark"])) .callout-box--type-tonal {
+  background: color-mix(in srgb, var(--callout-color) 14%, var(--md-sys-color-surface-container-high, #2b2930));
+}
+
+/* Variant: outlined */
+.callout-box--type-outlined {
+  border: 1px solid color-mix(in srgb, var(--callout-color) 42%, var(--md-sys-color-outline-variant, #cac4d0));
+  background: var(--md-sys-color-surface-container-low, #f7f2fa);
+}
+
+:global(:is([scheme="dark"], [data-theme="dark"])) .callout-box--type-outlined {
+  background: var(--md-sys-color-surface-container-low, #1d1b20);
+}
+
+/* Variant: accent-bar */
+.callout-box--type-accent-bar {
+  border: 1px solid transparent;
+  border-inline-start: 4px solid var(--callout-color);
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+  background: color-mix(in srgb, var(--callout-color) 6%, var(--md-sys-color-surface-container-low, #f7f2fa));
+}
+
+:global(:is([scheme="dark"], [data-theme="dark"])) .callout-box--type-accent-bar {
+  background: color-mix(in srgb, var(--callout-color) 10%, var(--md-sys-color-surface-container-low, #1d1b20));
+}
+
+.callout-box__header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  inline-size: 100%;
+  margin: 0 0 6px;
+  color: var(--callout-color);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: start;
+}
+
+.callout-box--collapsed .callout-box__header {
+  margin-block-end: 0;
+}
+
+.callout-box__toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.callout-box__toggle:focus-visible {
+  outline: 3px solid var(--callout-color);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.callout-box__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.callout-box__icon :deep(m3e-icon) {
+  --m3e-icon-size: 18px;
+}
+
+.callout-box__title-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.callout-box__chevron {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--md-sys-motion-duration-short-3, 160ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.callout-box__chevron :deep(m3e-icon) {
+  --m3e-icon-size: 18px;
+}
+
+.callout-box--collapsible:not(.callout-box--collapsed) .callout-box__chevron {
+  transform: rotate(180deg);
+}
+
+.callout-box__body {
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.callout-box__body :deep(> :first-child) {
+  margin-block-start: 0;
+}
+
+.callout-box__body :deep(> :last-child) {
+  margin-block-end: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .callout-box__chevron {
+    transition: none;
+  }
+}
+</style>

@@ -1,0 +1,533 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { createSSRApp, defineComponent, h, type Component } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { describe, expect, it } from 'vitest'
+
+import {
+  provideUiContext,
+  provideUiVariants,
+  type AkariUiContext,
+  type AkariVariantMap,
+} from '../../src/core'
+import {
+  AliasBar,
+  ApiCatalog,
+  CapabilityMatrix,
+  CliOptionsTable,
+  ConfigSchemaTable,
+  DependencyList,
+  EntityMeta,
+  FactLine,
+  InlineTagList,
+  provideReferenceData,
+  type ReferenceApiGroup,
+  type ReferenceCliCommand,
+  type ReferenceData,
+} from '../../src/reference'
+
+function renderWithProviders(
+  component: Component,
+  props: Record<string, unknown> = {},
+  options?: {
+    context?: AkariUiContext
+    variants?: AkariVariantMap
+    referenceData?: ReferenceData
+  },
+): Promise<string> {
+  const Root = defineComponent({
+    setup() {
+      if (options?.context) {
+        provideUiContext(options.context)
+      }
+      if (options?.variants) {
+        provideUiVariants(options.variants)
+      }
+      if (options?.referenceData) {
+        provideReferenceData(options.referenceData)
+      }
+      return () => h(component, props)
+    },
+  })
+  const app = createSSRApp(Root)
+  app.component(
+    'm3e-icon',
+    defineComponent({
+      props: { name: { type: String, default: '' } },
+      setup(iconProps) {
+        return () => h('span', { class: 'm3e-icon', 'data-name': iconProps.name })
+      },
+    }),
+  )
+  app.component(
+    'm3e-rich-tooltip',
+    defineComponent({
+      props: {
+        id: { type: String, default: '' },
+        for: { type: String, default: '' },
+        position: { type: String, default: 'above' },
+      },
+      setup(tooltipProps, { slots }) {
+        return () =>
+          h(
+            'm3e-rich-tooltip',
+            {
+              id: tooltipProps.id,
+              for: tooltipProps.for,
+              position: tooltipProps.position,
+            },
+            [slots.subhead?.(), slots.default?.()],
+          )
+      },
+    }),
+  )
+  return renderToString(app)
+}
+
+describe('AliasBar', () => {
+  it('renders array and comma-separated aliases and hides when empty', async () => {
+    const empty = await renderWithProviders(AliasBar)
+    expect(empty).not.toContain('akari-alias-bar')
+
+    const html = await renderWithProviders(AliasBar, {
+      names: 'alpha, beta',
+      label: 'Also known as:',
+    })
+    expect(html).toContain('data-akari-block="flow"')
+    expect(html).toContain('Also known as:')
+    expect(html).toContain('>alpha<')
+    expect(html).toContain('>beta<')
+  })
+})
+
+describe('FactLine', () => {
+  it('supports segments, paragraphs, text templates, and type switching', async () => {
+    const fromSegments = await renderWithProviders(FactLine, {
+      segments: [{ text: 'Reads ' }, { code: 'settings.toml' }],
+    })
+    expect(fromSegments).toContain('data-type="subtle"')
+    expect(fromSegments).toMatch(/<code class="akari-fact-line__code"[^>]*>settings\.toml<\/code>/)
+
+    const fromText = await renderWithProviders(
+      FactLine,
+      { text: 'First `a.json` line.\nSecond `b.json` line.' },
+      { variants: { FactLine: { type: 'tinted' } } },
+    )
+    expect(fromText).toContain('data-type="tinted"')
+    expect(fromText).toContain('akari-fact-line--tinted')
+    expect(fromText).toContain('>a.json<')
+    expect(fromText).toContain('>b.json<')
+
+    const fromParagraphs = await renderWithProviders(FactLine, {
+      paragraphs: [[{ text: 'Line 1' }], [{ text: 'Line 2' }]],
+      type: 'subtle',
+    })
+    expect(fromParagraphs).toContain('Line 1')
+    expect(fromParagraphs).toContain('Line 2')
+  })
+})
+
+describe('InlineTagList', () => {
+  it('formats conjunction lists with native Intl.ListFormat across locales', async () => {
+    const enHtml = await renderWithProviders(
+      InlineTagList,
+      { items: ['en', 'zh', 'fr'] },
+      { context: { lang: 'en' } },
+    )
+    expect(enHtml).toContain('data-type="conjunction"')
+    expect(enHtml).toContain('and')
+    expect(enHtml).toContain('>en<')
+
+    const zhHtml = await renderWithProviders(
+      InlineTagList,
+      { items: ['en', 'zh', 'fr'] },
+      { context: { lang: 'zh-CN' } },
+    )
+    const expectedZh = new Intl.ListFormat('zh', {
+      style: 'long',
+      type: 'conjunction',
+    }).formatToParts(['en', 'zh', 'fr'])
+    for (const part of expectedZh) {
+      if (part.type === 'literal') {
+        expect(zhHtml).toContain(part.value)
+      }
+    }
+
+    const frHtml = await renderWithProviders(
+      InlineTagList,
+      { items: ['en', 'fr'] },
+      { context: { lang: 'fr' } },
+    )
+    expect(frHtml).toContain(' et ')
+  })
+
+  it('supports chips mode, variant presets, and emptyText', async () => {
+    const chips = await renderWithProviders(
+      InlineTagList,
+      { items: ['node', 'deno'] },
+      { variants: { InlineTagList: { type: 'chips' } } },
+    )
+    expect(chips).toContain('data-type="chips"')
+    expect(chips).toContain('akari-inline-tag-list__chip')
+    expect(chips).toContain('>deno<')
+
+    const empty = await renderWithProviders(InlineTagList, {
+      items: [],
+      emptyText: 'No runtimes listed',
+    })
+    expect(empty).toContain('No runtimes listed')
+  })
+})
+
+describe('EntityMeta', () => {
+  it('renders custom taxonomies, aliases, notes, and card/inline modes', async () => {
+    const html = await renderWithProviders(
+      EntityMeta,
+      {
+        items: [
+          {
+            name: 'indexer',
+            aliases: ['idx'],
+            badges: [
+              { taxonomy: 'tier', key: 'core' },
+              { taxonomy: 'access', key: 'internal', prefix: 'Access:' },
+            ],
+            note: 'Runs on startup',
+          },
+        ],
+      },
+      {
+        referenceData: {
+          taxonomies: {
+            tier: { core: { label: 'Core', tone: 'primary', icon: 'bolt' } },
+            access: { internal: { label: 'Internal', tone: 'secondary' } },
+          },
+        },
+        variants: { EntityMeta: { type: 'inline' } },
+      },
+    )
+    expect(html).toContain('data-type="inline"')
+    expect(html).toContain('akari-entity-meta--inline')
+    expect(html).toContain('Core')
+    expect(html).toContain('akari-meta-badge--tone-primary')
+    expect(html).toContain('Access: Internal')
+    expect(html).toContain('Runs on startup')
+    expect(html).toContain('>idx<')
+
+    const card = await renderWithProviders(EntityMeta, {
+      items: [{ name: 'worker' }],
+      type: 'card',
+    })
+    expect(card).toContain('data-type="card"')
+    expect(card).toContain('akari-entity-meta--card')
+  })
+})
+
+describe('CliOptionsTable', () => {
+  const sampleCommand: ReferenceCliCommand = {
+    usage: 'tool sync [OPTIONS] <target>',
+    summary: 'Synchronize workspace artifacts.',
+    arguments: [{ name: 'target', required: true, description: 'Directory path' }],
+    options: [
+      {
+        names: ['--output', '-o'],
+        metavar: 'PATH',
+        description: 'Output directory.',
+        default: './dist',
+      },
+      {
+        names: ['--force', '-f'],
+        description: 'Overwrite existing files.',
+        isFlag: true,
+        required: true,
+      },
+    ],
+  }
+
+  it('reads from provideReferenceData and supports table/list modes', async () => {
+    const tableHtml = await renderWithProviders(
+      CliOptionsTable,
+      { command: 'sync' },
+      { referenceData: { cli: { sync: sampleCommand } } },
+    )
+    expect(tableHtml).toContain('data-type="table"')
+    expect(tableHtml).toContain('tool sync [OPTIONS] &lt;target&gt;')
+    expect(tableHtml).toContain('Synchronize workspace artifacts.')
+    expect(tableHtml).toContain('--output, -o')
+    expect(tableHtml).toContain('PATH')
+    expect(tableHtml).toContain('./dist')
+    expect(tableHtml).toContain('Flag')
+    expect(tableHtml).toContain('Required')
+
+    const listHtml = await renderWithProviders(CliOptionsTable, {
+      data: sampleCommand,
+      type: 'list',
+    })
+    expect(listHtml).toContain('data-type="list"')
+    expect(listHtml).toContain('<dl')
+    expect(listHtml).toContain('default ./dist')
+
+    const missing = await renderWithProviders(CliOptionsTable, { command: 'unknown' })
+    expect(missing).toContain('No reference data found for command')
+  })
+})
+
+describe('ConfigSchemaTable', () => {
+  it('supports provider fallback, secret inheritance, DocHint notes, and table/cards modes', async () => {
+    const refData: ReferenceData = {
+      schemas: {
+        auth_config: {
+          name: 'auth_config',
+          file: 'config/auth.yaml',
+          secret: true,
+          fields: [
+            {
+              name: 'token',
+              type: 'string',
+              required: true,
+              secret: true,
+              description: 'Bearer token.',
+            },
+            {
+              name: 'strict',
+              type: 'boolean',
+              default: false,
+              description: 'Reject weak ciphers.',
+            },
+          ],
+        },
+      },
+    }
+
+    const tableHtml = await renderWithProviders(
+      ConfigSchemaTable,
+      {
+        schema: 'auth_config',
+        notes: { token: { label: 'Rotation', kind: 'tip', text: 'Rotate every 90 days.' } },
+        hints: [{ label: 'Reload', kind: 'detail', text: 'Reloads on SIGHUP.' }],
+      },
+      { referenceData: refData },
+    )
+    expect(tableHtml).toContain('data-type="table"')
+    expect(tableHtml).toContain('auth_config')
+    expect(tableHtml).toContain('Sensitive')
+    expect(tableHtml).toContain('Location')
+    expect(tableHtml).toContain('Rotation')
+    expect(tableHtml).toContain('Reload')
+    expect(tableHtml).toContain('false')
+
+    const cardsHtml = await renderWithProviders(
+      ConfigSchemaTable,
+      {
+        schema: 'inline_cfg',
+        fields: [{ name: 'port', type: 'number', default: 8080, description: 'Listen port.' }],
+        locationHint: 'Configured via environment.',
+        secret: false,
+      },
+      { variants: { ConfigSchemaTable: { type: 'cards' } } },
+    )
+    expect(cardsHtml).toContain('data-type="cards"')
+    expect(cardsHtml).toContain('akari-config-schema__cards')
+    expect(cardsHtml).toContain('8080')
+    expect(cardsHtml).not.toContain('Sensitive')
+
+    const missing = await renderWithProviders(ConfigSchemaTable, { schema: 'nope' })
+    expect(missing).toContain('No schema found')
+
+    const empty = await renderWithProviders(ConfigSchemaTable, { schema: 'empty', fields: [] })
+    expect(empty).toContain('This schema defines no fields.')
+  })
+})
+
+describe('CapabilityMatrix', () => {
+  const refData: ReferenceData = {
+    capabilities: {
+      'driver-alpha': { streaming: true, batching: false },
+      'driver-beta': { batching: true, retry: true },
+    },
+    featureLabels: {
+      batching: 'Batch Mode',
+      streaming: 'Streaming',
+      retry: 'Auto Retry',
+    },
+  }
+
+  it('orders matrix columns by featureLabels and supports auto/matrix/single modes', async () => {
+    const matrixHtml = await renderWithProviders(
+      CapabilityMatrix,
+      {},
+      { referenceData: refData },
+    )
+    expect(matrixHtml).toContain('data-type="auto"')
+    expect(matrixHtml).toContain('akari-capability-matrix--matrix')
+    const batchIdx = matrixHtml.indexOf('>Batch Mode<')
+    const streamIdx = matrixHtml.indexOf('>Streaming<')
+    const retryIdx = matrixHtml.indexOf('>Auto Retry<')
+    expect(batchIdx).toBeGreaterThan(-1)
+    expect(batchIdx).toBeLessThan(streamIdx)
+    expect(streamIdx).toBeLessThan(retryIdx)
+
+    const singleHtml = await renderWithProviders(
+      CapabilityMatrix,
+      {
+        target: 'alpha',
+        notes: { streaming: { label: 'SSE', kind: 'detail', text: 'Uses server-sent events.' } },
+        hints: [{ label: 'Note', kind: 'limit', text: 'BETA features may change.' }],
+      },
+      { referenceData: refData },
+    )
+    expect(singleHtml).toContain('akari-capability-matrix--single')
+    expect(singleHtml).toContain('>Streaming<')
+    expect(singleHtml).not.toContain('>Auto Retry<')
+    expect(singleHtml).toContain('SSE')
+    expect(singleHtml).toContain('BETA features may change.')
+
+    const inlineForced = await renderWithProviders(CapabilityMatrix, {
+      targets: [{ key: 'svc-a', label: 'Service A', features: { tls: true } }],
+      featureLabels: { tls: 'TLS 1.3' },
+      type: 'single',
+    })
+    expect(inlineForced).toContain('data-type="single"')
+    expect(inlineForced).toContain('TLS 1.3')
+
+    const missing = await renderWithProviders(CapabilityMatrix)
+    expect(missing).toContain('No capability data found.')
+  })
+})
+
+describe('ApiCatalog', () => {
+  const groups: ReferenceApiGroup[] = [
+    {
+      name: 'Core SDK',
+      entries: [
+        {
+          name: 'Client',
+          kind: 'class',
+          signature: 'new Client(options)',
+          description: 'Primary transport client.',
+          parameters: [{ name: 'options', type: 'ClientOptions', default: '{}' }],
+          methods: [
+            {
+              name: 'send',
+              kind: 'method',
+              signature: 'send(payload): Promise<void>',
+              description: 'Dispatches a payload.',
+            },
+            {
+              name: 'connected',
+              kind: 'property',
+              description: 'Connection state.',
+            },
+          ],
+        },
+        { name: 'formatUrl', kind: 'function', description: 'Normalizes URLs.' },
+        { name: 'ClientOptions', kind: 'interface' },
+        { name: 'RequestId', kind: 'type' },
+        { name: 'DEFAULT_TIMEOUT', kind: 'constant' },
+        { name: '/v1/health', kind: 'endpoint' },
+      ],
+    },
+  ]
+
+  it('renders all 6 entry kinds in detailed and compact modes', async () => {
+    const detailed = await renderWithProviders(
+      ApiCatalog,
+      {},
+      { referenceData: { apis: groups } },
+    )
+    expect(detailed).toContain('data-type="detailed"')
+    expect(detailed).toContain('Class')
+    expect(detailed).toContain('Function')
+    expect(detailed).toContain('Interface')
+    expect(detailed).toContain('Type')
+    expect(detailed).toContain('Constant')
+    expect(detailed).toContain('Endpoint')
+    expect(detailed).toContain('Method')
+    expect(detailed).toContain('Property')
+    expect(detailed).toContain('default {}')
+
+    const compact = await renderWithProviders(ApiCatalog, { groups, type: 'compact' })
+    expect(compact).toContain('data-type="compact"')
+    expect(compact).toContain('<table')
+    expect(compact).toContain('2 members')
+
+    const empty = await renderWithProviders(ApiCatalog)
+    expect(empty).toContain('No API reference entries available.')
+  })
+})
+
+describe('DependencyList', () => {
+  it('supports auto threshold, collapsible/pills modes, scoped names, and provider fallback', async () => {
+    const pills = await renderWithProviders(DependencyList, {
+      items: ['@scope/pkg ^1.2.0', 'validator[extra]>=2.0', 'plain'],
+    })
+    expect(pills).toContain('data-type="auto"')
+    expect(pills).toContain('akari-dependency-list--pills')
+    expect(pills).toContain('>@scope/pkg<')
+    expect(pills).toContain('>^1.2.0<')
+    expect(pills).toContain('>validator[extra]<')
+    expect(pills).toContain('>&gt;=2.0<')
+
+    const folded = await renderWithProviders(
+      DependencyList,
+      {
+        package: 'my-app',
+        collapseThreshold: 2,
+        title: 'Runtime libs',
+      },
+      {
+        referenceData: {
+          dependencies: {
+            'my-app': ['dep-a ^1.0.0', 'dep-b ^2.0.0', 'dep-c ^3.0.0'],
+          },
+        },
+      },
+    )
+    expect(folded).toContain('akari-dependency-list--collapsible')
+    expect(folded).toContain('Runtime libs')
+    expect(folded).toContain('>3<')
+    expect(folded).toContain('Expand')
+
+    const forcedPills = await renderWithProviders(DependencyList, {
+      items: ['a', 'b', 'c'],
+      collapseThreshold: 1,
+      type: 'pills',
+    })
+    expect(forcedPills).toContain('data-type="pills"')
+    expect(forcedPills).toContain('akari-dependency-list--pills')
+
+    const forcedCollapsible = await renderWithProviders(DependencyList, {
+      items: ['a'],
+      type: 'collapsible',
+    })
+    expect(forcedCollapsible).toContain('data-type="collapsible"')
+    expect(forcedCollapsible).toContain('akari-dependency-list--collapsible')
+
+    const empty = await renderWithProviders(DependencyList)
+    expect(empty).toContain('No dependencies declared.')
+  })
+})
+
+describe('reference subpackage zero-coupling guard', () => {
+  it('contains no vitepress, virtual imports, prose coupling, html.dark, or domain hardcoding', () => {
+    const dir = resolve(process.cwd(), 'src/reference')
+    const files = readdirSync(dir)
+    expect(files.length).toBe(14)
+
+    const forbidden = [
+      'vitepress',
+      'virtual:akari-',
+      'useAkariConfig',
+      '.akari-prose',
+      'html.dark',
+    ]
+
+    for (const file of files) {
+      const content = readFileSync(resolve(dir, file), 'utf-8')
+      for (const token of forbidden) {
+        expect(content, `${file} should not contain "${token}"`).not.toContain(token)
+      }
+    }
+  })
+})
