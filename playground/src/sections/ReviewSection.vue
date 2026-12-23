@@ -15,20 +15,20 @@ const review = useReview()
     </header>
 
     <div class="wb-grid">
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <h2 class="wb-card__title">Inline <code>ReviewSettings</code></h2>
-          <span class="wb-badge">
+          <m3e-chip variant="outlined">
             {{ review.enabled.value ? 'Active' : 'Disabled' }} · {{ review.current.value.length }}
             notes
-          </span>
+          </m3e-chip>
         </div>
         <div class="wb-stage">
           <ReviewSettings />
         </div>
-      </article>
+      </m3e-card>
 
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <h2 class="wb-card__title">How <code>ReviewTool</code> Works</h2>
         </div>
@@ -52,10 +52,10 @@ const review = useReview()
             sidebar drawer and this section stay perfectly synchronized.
           </li>
         </ul>
-      </article>
+      </m3e-card>
     </div>
 
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <h2 class="wb-card__title">Selectable Sample Article</h2>
       </div>
@@ -77,6 +77,6 @@ const review = useReview()
           viewports.
         </p>
       </div>
-    </article>
+    </m3e-card>
   </section>
 </template>

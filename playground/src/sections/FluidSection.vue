@@ -10,12 +10,16 @@ import {
   type FluidVariant,
   type FluidWallType,
 } from '../../../src/fluid'
+import WbSelect from '../components/WbSelect.vue'
+import WbSwitch from '../components/WbSwitch.vue'
 
 const wallType = ref<'inherit' | FluidWallType>('inherit')
 const variant = ref<FluidVariant>('silk')
 const texture = ref<FluidTexture>('vine')
 const showPlayground = ref(false)
 const debugMode = ref(false)
+
+const wallTypeOptions = ['inherit', 'interactive', 'ambient', 'static'] as const
 
 const resolvedTypeProp = computed<FluidWallType | undefined>(() =>
   wallType.value === 'inherit' ? undefined : wallType.value,
@@ -32,48 +36,42 @@ const resolvedTypeProp = computed<FluidWallType | undefined>(() =>
       </p>
     </header>
 
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <h2 class="wb-card__title">FluidWall + VineSeedControl</h2>
-        <button
-          type="button"
-          class="wb-btn"
-          :data-active="showPlayground"
+        <m3e-button
+          :variant="showPlayground ? 'filled' : 'tonal'"
+          size="small"
+          shape="rounded"
           @click="showPlayground = !showPlayground"
         >
           {{ showPlayground ? 'Hide FluidWallPlayground' : 'Show FluidWallPlayground' }}
-        </button>
+        </m3e-button>
       </div>
 
       <div class="wb-controls">
-        <label class="wb-control">
-          <span>type</span>
-          <select v-model="wallType">
-            <option value="inherit">inherit</option>
-            <option value="interactive">interactive</option>
-            <option value="ambient">ambient</option>
-            <option value="static">static</option>
-          </select>
-        </label>
+        <WbSelect
+          :model-value="wallType"
+          label="type"
+          :options="wallTypeOptions"
+          @update:model-value="wallType = $event as 'inherit' | FluidWallType"
+        />
 
-        <label class="wb-control">
-          <span>variant</span>
-          <select v-model="variant">
-            <option v-for="v in FLUID_VARIANTS" :key="v" :value="v">{{ v }}</option>
-          </select>
-        </label>
+        <WbSelect
+          :model-value="variant"
+          label="variant"
+          :options="FLUID_VARIANTS"
+          @update:model-value="variant = $event as FluidVariant"
+        />
 
-        <label class="wb-control">
-          <span>texture</span>
-          <select v-model="texture">
-            <option v-for="tex in FLUID_TEXTURES" :key="tex" :value="tex">{{ tex }}</option>
-          </select>
-        </label>
+        <WbSelect
+          :model-value="texture"
+          label="texture"
+          :options="FLUID_TEXTURES"
+          @update:model-value="texture = $event as FluidTexture"
+        />
 
-        <label class="wb-control">
-          <input v-model="debugMode" type="checkbox" />
-          <span>debug</span>
-        </label>
+        <WbSwitch v-model="debugMode" label="debug" />
       </div>
 
       <div class="wb-stage">
@@ -95,15 +93,15 @@ const resolvedTypeProp = computed<FluidWallType | undefined>(() =>
 
         <VineSeedControl />
       </div>
-    </article>
+    </m3e-card>
 
-    <article v-if="showPlayground" class="wb-card">
+    <m3e-card v-if="showPlayground" variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <h2 class="wb-card__title">FluidWallPlayground</h2>
       </div>
       <div class="wb-stage">
         <FluidWallPlayground />
       </div>
-    </article>
+    </m3e-card>
   </section>
 </template>

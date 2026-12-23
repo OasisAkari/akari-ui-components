@@ -30,6 +30,11 @@ import {
   type ReferenceConfigField,
   type ReferenceData,
 } from '../../../src/reference'
+import WbSegmented from '../components/WbSegmented.vue'
+import WbSelect, { type WbSelectOption } from '../components/WbSelect.vue'
+import WbSlider from '../components/WbSlider.vue'
+import WbSwitch from '../components/WbSwitch.vue'
+import WbTextField from '../components/WbTextField.vue'
 
 type DataSourceMode = 'inline' | 'context'
 type TargetFilter = 'all' | 'node' | 'deno' | 'bun'
@@ -404,6 +409,76 @@ const capabilityHints = [
 ]
 
 const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
+
+const dataSourceOptions = [
+  { value: 'inline', label: 'Inline Props' },
+  { value: 'context', label: 'provideReferenceData()' },
+] as const
+
+const cmdTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'card',
+  'inline',
+]
+const cmdSyntaxOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'cli',
+  'prefix',
+  'pattern',
+]
+const cliTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'table',
+  'list',
+]
+const schemaTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'table',
+  'cards',
+]
+const capTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'auto',
+  'matrix',
+  'single',
+]
+const capTargetOptions: WbSelectOption[] = [
+  { value: 'all', label: 'All' },
+  'node',
+  'deno',
+  'bun',
+]
+const apiTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'detailed',
+  'compact',
+]
+const depTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'auto',
+  'collapsible',
+  'pills',
+]
+const entityTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'card',
+  'inline',
+]
+const aliasTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'inline',
+  'pills',
+]
+const factTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'subtle',
+  'tinted',
+]
+const tagTypeOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'conjunction',
+  'chips',
+]
 </script>
 
 <template>
@@ -416,31 +491,17 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
           <code>provideReferenceData()</code>.
         </p>
       </div>
-      <div class="ref-wb__source-toggle" role="group" aria-label="Data source mode">
-        <button
-          type="button"
-          class="wb-btn"
-          :class="{ 'is-active': dataSource === 'inline' }"
-          :aria-pressed="dataSource === 'inline'"
-          @click="dataSource = 'inline'"
-        >
-          Inline Props
-        </button>
-        <button
-          type="button"
-          class="wb-btn"
-          :class="{ 'is-active': dataSource === 'context' }"
-          :aria-pressed="dataSource === 'context'"
-          @click="dataSource = 'context'"
-        >
-          provideReferenceData()
-        </button>
-      </div>
+      <WbSegmented
+        :model-value="dataSource"
+        aria-label="Data source mode"
+        :options="dataSourceOptions"
+        @update:model-value="(v) => (dataSource = v as DataSourceMode)"
+      />
     </header>
 
     <component :is="isContextMode ? ContextScope : 'div'" class="ref-wb__grid">
       <!-- 1. CommandSpec -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>CommandSpec</h3>
@@ -449,31 +510,30 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
               tooltips, taxonomy badge icons, and aliases.
             </p>
           </div>
-          <span class="ref-wb__pill">{{ isContextMode ? 'context' : 'inline' }}</span>
+          <m3e-chip variant="outlined">{{ isContextMode ? 'context' : 'inline' }}</m3e-chip>
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="cmdType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="card">card</option>
-              <option value="inline">inline</option>
-            </select>
-          </label>
-          <label class="wb-control">
-            <span>syntax</span>
-            <select v-model="cmdSyntax">
-              <option value="inherit">inherit (preset)</option>
-              <option value="cli">cli</option>
-              <option value="prefix">prefix</option>
-              <option value="pattern">pattern</option>
-            </select>
-          </label>
-          <label class="wb-control">
-            <span>prefix</span>
-            <input v-model="cmdPrefix" type="text" placeholder="e.g. ! or ~" />
-          </label>
+          <WbSelect
+            compact
+            :model-value="cmdType"
+            label="type"
+            :options="cmdTypeOptions"
+            @update:model-value="(v) => (cmdType = v as 'inherit' | CommandSpecType)"
+          />
+          <WbSelect
+            compact
+            :model-value="cmdSyntax"
+            label="syntax"
+            :options="cmdSyntaxOptions"
+            @update:model-value="(v) => (cmdSyntax = v as 'inherit' | CommandSpecSyntax)"
+          />
+          <WbTextField
+            v-model="cmdPrefix"
+            compact
+            label="prefix"
+            placeholder="e.g. ! or ~"
+          />
         </div>
 
         <div class="wb-stage">
@@ -499,10 +559,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             ]"
           />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 2. CliOptionsTable -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>CliOptionsTable</h3>
@@ -510,18 +570,19 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
               Renders usage, positional arguments, option flags, defaults, and required tags.
             </p>
           </div>
-          <span class="ref-wb__pill">{{ isContextMode ? 'cli["deploy"]' : 'data prop' }}</span>
+          <m3e-chip variant="outlined">{{
+            isContextMode ? 'cli["deploy"]' : 'data prop'
+          }}</m3e-chip>
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="cliType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="table">table</option>
-              <option value="list">list</option>
-            </select>
-          </label>
+          <WbSelect
+            compact
+            :model-value="cliType"
+            label="type"
+            :options="cliTypeOptions"
+            @update:model-value="(v) => (cliType = v as 'inherit' | CliOptionsTableType)"
+          />
         </div>
 
         <div class="wb-stage">
@@ -531,10 +592,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             :type="optional(cliType)"
           />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 3. ConfigSchemaTable -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>ConfigSchemaTable</h3>
@@ -543,28 +604,23 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
               location hint, and cell <code>DocHint</code> annotations.
             </p>
           </div>
-          <span class="ref-wb__pill">{{
+          <m3e-chip variant="outlined">{{
             isContextMode ? 'schemas["server_config"]' : 'fields prop'
-          }}</span>
+          }}</m3e-chip>
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="schemaType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="table">table</option>
-              <option value="cards">cards</option>
-            </select>
-          </label>
-          <label class="wb-control ref-wb__checkbox">
-            <input v-model="schemaSecret" type="checkbox" />
-            <span>secret schema</span>
-          </label>
-          <label class="wb-control ref-wb__grow">
-            <span>locationHint</span>
-            <input v-model="schemaLocationHint" type="text" />
-          </label>
+          <WbSelect
+            compact
+            :model-value="schemaType"
+            label="type"
+            :options="schemaTypeOptions"
+            @update:model-value="(v) => (schemaType = v as 'inherit' | ConfigSchemaTableType)"
+          />
+          <WbSwitch v-model="schemaSecret" label="secret schema" />
+          <div class="ref-wb__grow">
+            <WbTextField v-model="schemaLocationHint" compact label="locationHint" />
+          </div>
         </div>
 
         <div class="wb-stage">
@@ -579,10 +635,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             :type="optional(schemaType)"
           />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 4. CapabilityMatrix -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>CapabilityMatrix</h3>
@@ -591,28 +647,26 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
               <code>DocHint</code> notes.
             </p>
           </div>
-          <span class="ref-wb__pill">{{ isContextMode ? 'capabilities' : 'targets prop' }}</span>
+          <m3e-chip variant="outlined">{{
+            isContextMode ? 'capabilities' : 'targets prop'
+          }}</m3e-chip>
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="capType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="auto">auto</option>
-              <option value="matrix">matrix</option>
-              <option value="single">single</option>
-            </select>
-          </label>
-          <label class="wb-control">
-            <span>target</span>
-            <select v-model="capTarget">
-              <option value="all">All</option>
-              <option value="node">node</option>
-              <option value="deno">deno</option>
-              <option value="bun">bun</option>
-            </select>
-          </label>
+          <WbSelect
+            compact
+            :model-value="capType"
+            label="type"
+            :options="capTypeOptions"
+            @update:model-value="(v) => (capType = v as 'inherit' | CapabilityMatrixType)"
+          />
+          <WbSelect
+            compact
+            :model-value="capTarget"
+            label="target"
+            :options="capTargetOptions"
+            @update:model-value="(v) => (capTarget = v as TargetFilter)"
+          />
         </div>
 
         <div class="wb-stage">
@@ -625,10 +679,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             :type="optional(capType)"
           />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 5. ApiCatalog -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>ApiCatalog</h3>
@@ -638,18 +692,17 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
               <code>endpoint</code>.
             </p>
           </div>
-          <span class="ref-wb__pill">{{ isContextMode ? 'apis' : 'groups prop' }}</span>
+          <m3e-chip variant="outlined">{{ isContextMode ? 'apis' : 'groups prop' }}</m3e-chip>
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="apiType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="detailed">detailed</option>
-              <option value="compact">compact</option>
-            </select>
-          </label>
+          <WbSelect
+            compact
+            :model-value="apiType"
+            label="type"
+            :options="apiTypeOptions"
+            @update:model-value="(v) => (apiType = v as 'inherit' | ApiCatalogType)"
+          />
         </div>
 
         <div class="wb-stage">
@@ -658,10 +711,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             :type="optional(apiType)"
           />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 6. DependencyList -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>DependencyList</h3>
@@ -670,25 +723,22 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
               <code>collapseThreshold</code> (default 8).
             </p>
           </div>
-          <span class="ref-wb__pill">{{
+          <m3e-chip variant="outlined">{{
             isContextMode ? 'dependencies["web-toolkit"]' : `${depCount} items`
-          }}</span>
+          }}</m3e-chip>
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="depType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="auto">auto</option>
-              <option value="collapsible">collapsible</option>
-              <option value="pills">pills</option>
-            </select>
-          </label>
-          <label class="wb-control ref-wb__range">
-            <span>items: {{ depCount }}</span>
-            <input v-model.number="depCount" type="range" min="3" max="12" step="1" />
-          </label>
+          <WbSelect
+            compact
+            :model-value="depType"
+            label="type"
+            :options="depTypeOptions"
+            @update:model-value="(v) => (depType = v as 'inherit' | DependencyListType)"
+          />
+          <div class="ref-wb__range">
+            <WbSlider v-model="depCount" label="items" :min="3" :max="12" :step="1" />
+          </div>
         </div>
 
         <div class="wb-stage">
@@ -698,10 +748,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             :type="optional(depType)"
           />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 7. EntityMeta & AliasBar -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>EntityMeta &amp; AliasBar</h3>
@@ -710,26 +760,26 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
               components, and standalone alias bars.
             </p>
           </div>
-          <span class="ref-wb__pill">{{ isContextMode ? 'taxonomies' : 'inline badges' }}</span>
+          <m3e-chip variant="outlined">{{
+            isContextMode ? 'taxonomies' : 'inline badges'
+          }}</m3e-chip>
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>EntityMeta type</span>
-            <select v-model="entityType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="card">card</option>
-              <option value="inline">inline</option>
-            </select>
-          </label>
-          <label class="wb-control">
-            <span>AliasBar type</span>
-            <select v-model="aliasType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="inline">inline</option>
-              <option value="pills">pills</option>
-            </select>
-          </label>
+          <WbSelect
+            compact
+            :model-value="entityType"
+            label="EntityMeta type"
+            :options="entityTypeOptions"
+            @update:model-value="(v) => (entityType = v as 'inherit' | EntityMetaType)"
+          />
+          <WbSelect
+            compact
+            :model-value="aliasType"
+            label="AliasBar type"
+            :options="aliasTypeOptions"
+            @update:model-value="(v) => (aliasType = v as 'inherit' | AliasBarType)"
+          />
         </div>
 
         <div class="wb-stage ref-wb__stack">
@@ -759,10 +809,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
           />
           <AliasBar :names="['build', 'bundle', 'pkg']" :type="optional(aliasType)" />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 8. FactLine -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>FactLine</h3>
@@ -774,14 +824,13 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="factType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="subtle">subtle</option>
-              <option value="tinted">tinted</option>
-            </select>
-          </label>
+          <WbSelect
+            compact
+            :model-value="factType"
+            label="type"
+            :options="factTypeOptions"
+            @update:model-value="(v) => (factType = v as 'inherit' | FactLineType)"
+          />
         </div>
 
         <div class="wb-stage">
@@ -790,10 +839,10 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             :type="optional(factType)"
           />
         </div>
-      </article>
+      </m3e-card>
 
       <!-- 9. InlineTagList -->
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <div>
             <h3>InlineTagList</h3>
@@ -805,14 +854,13 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
         </div>
 
         <div class="wb-controls">
-          <label class="wb-control">
-            <span>type</span>
-            <select v-model="tagType">
-              <option value="inherit">inherit (preset)</option>
-              <option value="conjunction">conjunction</option>
-              <option value="chips">chips</option>
-            </select>
-          </label>
+          <WbSelect
+            compact
+            :model-value="tagType"
+            label="type"
+            :options="tagTypeOptions"
+            @update:model-value="(v) => (tagType = v as 'inherit' | InlineTagListType)"
+          />
         </div>
 
         <div class="wb-stage">
@@ -820,7 +868,7 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
             Built with <InlineTagList :items="runtimeTags" :type="optional(tagType)" />.
           </p>
         </div>
-      </article>
+      </m3e-card>
     </component>
   </section>
 </template>
@@ -856,21 +904,6 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
   font-size: 0.85em;
 }
 
-.ref-wb__source-toggle {
-  display: inline-flex;
-  gap: 6px;
-  padding: 4px;
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--md-sys-color-surface-container-low, #f7f2fa);
-}
-
-.ref-wb__source-toggle .wb-btn.is-active {
-  background: var(--md-sys-color-primary, #6750a4);
-  color: var(--md-sys-color-on-primary, #ffffff);
-  border-color: transparent;
-}
-
 .ref-wb__grid {
   display: grid;
   gap: 18px;
@@ -890,29 +923,12 @@ const runtimeTags = ['TypeScript', 'Vue 3', 'ESM', 'Web Components']
   font-size: 0.85em;
 }
 
-.ref-wb__pill {
-  padding: 2px 10px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--md-sys-color-secondary-container, #e8def8);
-  color: var(--md-sys-color-on-secondary-container, #1d192b);
-  font-family: var(--akari-ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.ref-wb__checkbox {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  padding-top: 16px;
-}
-
 .ref-wb__grow {
   flex: 1 1 240px;
 }
 
 .ref-wb__range {
+  flex: 1 1 220px;
   min-inline-size: 180px;
 }
 

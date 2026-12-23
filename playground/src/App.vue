@@ -11,6 +11,7 @@ import {
   type AkariVariantMap,
 } from '../../src/core'
 import { configureGpuDetector } from '../../src/gpu'
+import WbSelect from './components/WbSelect.vue'
 import FluidSection from './sections/FluidSection.vue'
 import OverviewSection from './sections/OverviewSection.vue'
 import PrimitivesProseSection from './sections/PrimitivesProseSection.vue'
@@ -93,16 +94,35 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: string }> = 
   { id: 'review', label: 'Review Plugin', icon: 'rate_review' },
 ]
 
-const LOCALES: ReadonlyArray<{ code: string; label: string }> = [
-  { code: 'zh-CN', label: 'zh-CN' },
-  { code: 'en-US', label: 'en-US' },
-  { code: 'ja-JP', label: 'ja-JP' },
-  { code: 'ko-KR', label: 'ko-KR' },
-  { code: 'fr-FR', label: 'fr-FR' },
-  { code: 'ar-SA', label: 'ar-SA' },
-  { code: 'zh-TW', label: 'zh-TW (override)' },
-  { code: 'de-DE', label: 'de-DE (override)' },
-]
+const M3E_VARIANT_OPTIONS = [
+  'tonal-spot',
+  'content',
+  'expressive',
+  'vibrant',
+  'neutral',
+  'monochrome',
+] as const
+
+const CONTRAST_OPTIONS = ['standard', 'medium', 'high'] as const
+const MOTION_OPTIONS = ['expressive', 'standard'] as const
+const PRESET_OPTIONS = ['default', 'clean-docs', 'expressive', 'editorial-blog'] as const
+
+const LOCALE_OPTIONS = [
+  { value: 'zh-CN', label: 'zh-CN' },
+  { value: 'en-US', label: 'en-US' },
+  { value: 'ja-JP', label: 'ja-JP' },
+  { value: 'ko-KR', label: 'ko-KR' },
+  { value: 'fr-FR', label: 'fr-FR' },
+  { value: 'ar-SA', label: 'ar-SA' },
+  { value: 'zh-TW', label: 'zh-TW (override)' },
+  { value: 'de-DE', label: 'de-DE (override)' },
+] as const
+
+const GPU_OPTIONS = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'GOOD', label: 'Force GOOD' },
+  { value: 'BAD', label: 'Force BAD' },
+] as const
 
 const scheme = ref<'light' | 'dark'>('light')
 const seedColor = ref<string>('#6750A4')
@@ -120,12 +140,18 @@ const drawerOpen = ref(false)
 const themeRef = ref<HTMLElement | null>(null)
 const mirroredSheet = ref<CSSStyleSheet | null>(null)
 const mirroredProps: string[] = []
-let navGuards = createNavigationGuardRegistry()
+const navGuards = createNavigationGuardRegistry()
 
 const resolvedDir = computed<'ltr' | 'rtl'>(() => {
   if (direction.value !== 'auto') return direction.value
   return locale.value.toLowerCase().startsWith('ar') ? 'rtl' : 'ltr'
 })
+
+const directionOptions = computed(() => [
+  { value: 'auto', label: `auto (${resolvedDir.value})` },
+  { value: 'ltr', label: 'ltr' },
+  { value: 'rtl', label: 'rtl' },
+])
 
 const activePreset = computed<AkariVariantMap>(() => STYLE_PRESETS[presetId.value])
 
@@ -201,7 +227,6 @@ async function mirrorThemeTokens(): Promise<void> {
   }
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
-  // Primary strategy: mirror :host rules from shadowRoot adoptedStyleSheets to :root.
   const shadowSheets = el.shadowRoot?.adoptedStyleSheets ?? []
   const cssTexts: string[] = []
   for (const sheet of shadowSheets) {
@@ -228,7 +253,6 @@ async function mirrorThemeTokens(): Promise<void> {
     }
   }
 
-  // Fallback / live guarantee: copy computed --md-sys-* custom properties onto :root.
   const computedStyle = getComputedStyle(el)
   const rootStyle = document.documentElement.style
   for (const prop of mirroredProps) {
@@ -294,14 +318,14 @@ onBeforeUnmount(() => {
   >
     <div class="wb-shell">
       <header class="wb-topbar">
-        <button
-          type="button"
-          class="wb-btn wb-mobile-toggle"
+        <m3e-icon-button
+          class="wb-mobile-toggle"
+          variant="standard"
           aria-label="Toggle navigation"
           @click="sidebarOpen = !sidebarOpen"
         >
           <m3e-icon name="menu" />
-        </button>
+        </m3e-icon-button>
 
         <div class="wb-brand">
           <m3e-icon name="palette" />
@@ -309,15 +333,16 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="wb-topbar__controls">
-          <button
-            type="button"
-            class="wb-btn"
+          <m3e-button
+            variant="tonal"
+            size="small"
+            shape="rounded"
             :title="scheme === 'dark' ? 'Switch to light' : 'Switch to dark'"
             @click="scheme = scheme === 'dark' ? 'light' : 'dark'"
           >
-            <m3e-icon :name="scheme === 'dark' ? 'light_mode' : 'dark_mode'" />
-            <span>{{ scheme }}</span>
-          </button>
+            <m3e-icon slot="icon" :name="scheme === 'dark' ? 'light_mode' : 'dark_mode'" />
+            {{ scheme }}
+          </m3e-button>
 
           <div class="wb-chip-group" aria-label="Seed color">
             <button
@@ -338,108 +363,97 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <label class="wb-select-pill">
-            <span>Variant</span>
-            <select v-model="m3eVariant">
-              <option value="tonal-spot">tonal-spot</option>
-              <option value="content">content</option>
-              <option value="expressive">expressive</option>
-              <option value="vibrant">vibrant</option>
-              <option value="neutral">neutral</option>
-              <option value="monochrome">monochrome</option>
-            </select>
-          </label>
+          <WbSelect
+            v-model="m3eVariant"
+            label="Variant"
+            :options="M3E_VARIANT_OPTIONS"
+            compact
+          />
 
-          <label class="wb-select-pill">
-            <span>Contrast</span>
-            <select v-model="contrast">
-              <option value="standard">standard</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
-            </select>
-          </label>
+          <WbSelect
+            v-model="contrast"
+            label="Contrast"
+            :options="CONTRAST_OPTIONS"
+            compact
+          />
 
-          <label class="wb-select-pill">
-            <span>Motion</span>
-            <select v-model="motionScheme" aria-label="Motion scheme">
-              <option value="expressive">expressive</option>
-              <option value="standard">standard</option>
-            </select>
-          </label>
+          <WbSelect
+            v-model="motionScheme"
+            label="Motion"
+            :options="MOTION_OPTIONS"
+            compact
+          />
 
-          <label class="wb-select-pill">
-            <m3e-icon name="public" />
-            <select v-model="locale" aria-label="Locale">
-              <option v-for="item in LOCALES" :key="item.code" :value="item.code">
-                {{ item.label }}
-              </option>
-            </select>
-          </label>
+          <WbSelect
+            v-model="locale"
+            label="Locale"
+            icon="public"
+            :options="LOCALE_OPTIONS"
+            compact
+          />
 
-          <label class="wb-select-pill">
-            <span>Dir</span>
-            <select v-model="direction" aria-label="Direction">
-              <option value="auto">auto ({{ resolvedDir }})</option>
-              <option value="ltr">ltr</option>
-              <option value="rtl">rtl</option>
-            </select>
-          </label>
+          <WbSelect
+            v-model="direction"
+            label="Dir"
+            :options="directionOptions"
+            compact
+          />
 
-          <label class="wb-select-pill">
-            <m3e-icon name="tune" />
-            <select v-model="presetId" aria-label="Global style preset">
-              <option value="default">default</option>
-              <option value="clean-docs">clean-docs</option>
-              <option value="expressive">expressive</option>
-              <option value="editorial-blog">editorial-blog</option>
-            </select>
-          </label>
+          <WbSelect
+            v-model="presetId"
+            label="Preset"
+            icon="tune"
+            :options="PRESET_OPTIONS"
+            compact
+          />
 
-          <label class="wb-select-pill">
-            <span class="wb-badge" :data-tier="gpuState.tier.value ?? 'GOOD'">
-              GPU: {{ gpuState.tier.value ?? '...' }}
-            </span>
-            <select v-model="gpuOverride" aria-label="GPU override">
-              <option value="auto">Auto</option>
-              <option value="GOOD">Force GOOD</option>
-              <option value="BAD">Force BAD</option>
-            </select>
-          </label>
+          <m3e-chip class="wb-gpu-chip" :data-tier="gpuState.tier.value ?? 'GOOD'">
+            GPU: {{ gpuState.tier.value ?? '...' }}
+          </m3e-chip>
+
+          <WbSelect
+            v-model="gpuOverride"
+            label="GPU"
+            :options="GPU_OPTIONS"
+            compact
+          />
         </div>
 
-        <button
-          type="button"
-          class="wb-btn"
-          :data-active="drawerOpen"
+        <m3e-button
+          :variant="drawerOpen ? 'filled' : 'tonal'"
+          size="small"
+          shape="rounded"
           @click="drawerOpen = !drawerOpen"
         >
-          <m3e-icon name="settings" />
-          <span>Panels ({{ hostSettingsPanels.length }})</span>
-        </button>
+          <m3e-icon slot="icon" name="settings" />
+          Panels ({{ hostSettingsPanels.length }})
+        </m3e-button>
       </header>
 
       <div class="wb-body">
         <nav class="wb-sidebar" :data-open="sidebarOpen" aria-label="Workbench sections">
-          <button
-            v-for="section in SECTIONS"
-            :key="section.id"
-            type="button"
-            class="wb-nav-btn"
-            :data-active="activeSection === section.id"
-            @click="selectSection(section.id)"
-          >
-            <m3e-icon :name="section.icon" />
-            <span>{{ section.label }}</span>
-          </button>
+          <m3e-nav-menu>
+            <m3e-nav-menu-item
+              v-for="section in SECTIONS"
+              :key="section.id"
+              :selected="activeSection === section.id"
+              @click="selectSection(section.id)"
+            >
+              <m3e-icon slot="icon" :name="section.icon" />
+              <span slot="label">{{ section.label }}</span>
+            </m3e-nav-menu-item>
+          </m3e-nav-menu>
 
-          <div class="wb-sidebar__meta">
+          <m3e-divider />
+
+          <m3e-card variant="outlined" class="wb-sidebar__meta-card">
             <div><strong>Preset:</strong> {{ presetId }}</div>
             <div><strong>Motion:</strong> {{ motionScheme }}</div>
             <div><strong>Locale:</strong> {{ locale }} ({{ resolvedDir }})</div>
             <div><strong>GPU:</strong> {{ gpuState.tier.value ?? 'pending' }}</div>
             <div><strong>Overlays:</strong> {{ hostOverlays.length }}</div>
             <div><strong>Settings Panels:</strong> {{ hostSettingsPanels.length }}</div>
-          </div>
+          </m3e-card>
         </nav>
 
         <main id="workbench-content" class="wb-main">
@@ -460,10 +474,15 @@ onBeforeUnmount(() => {
           <aside class="wb-drawer" aria-label="Host settings panels">
             <div class="wb-drawer__head">
               <h2 class="wb-card__title">Host Settings Panels</h2>
-              <button type="button" class="wb-btn" aria-label="Close drawer" @click="drawerOpen = false">
+              <m3e-icon-button
+                variant="standard"
+                aria-label="Close drawer"
+                @click="drawerOpen = false"
+              >
                 <m3e-icon name="close" />
-              </button>
+              </m3e-icon-button>
             </div>
+            <m3e-divider />
             <p class="wb-card__desc">
               Live components registered via <code>useHostSettingsPanels()</code> from installed plugins
               (<code>createFluidPlugin</code> &amp; <code>createReviewPlugin</code>).

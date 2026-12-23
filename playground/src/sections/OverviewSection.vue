@@ -40,13 +40,14 @@ const sampleThumb =
     </header>
 
     <div class="wb-grid">
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <h2 class="wb-card__title">GPU Detection (<code>useGpuTier()</code>)</h2>
-          <span class="wb-badge" :data-tier="gpu.tier.value ?? 'GOOD'">
+          <m3e-chip class="wb-gpu-chip" :data-tier="gpu.tier.value ?? 'GOOD'">
             {{ gpu.tier.value ?? 'pending' }}
-          </span>
+          </m3e-chip>
         </div>
+        <m3e-divider />
         <p class="wb-card__desc">
           Single-canvas WebGL2-first probe with immediate <code>loseContext()</code> cleanup.
           Use the top bar dropdown to force <code>GOOD</code> / <code>BAD</code> live.
@@ -67,12 +68,13 @@ const sampleThumb =
             2,
           )
         }}</pre>
-      </article>
+      </m3e-card>
 
-      <article class="wb-card">
+      <m3e-card variant="outlined" class="wb-card">
         <div class="wb-card__header">
           <h2 class="wb-card__title">Host Registry (<code>useHostRegistry()</code>)</h2>
         </div>
+        <m3e-divider />
         <p class="wb-card__desc">
           App-scoped registry populated by <code>createUiPlugin()</code>.
         </p>
@@ -92,13 +94,14 @@ const sampleThumb =
             2,
           )
         }}</pre>
-      </article>
+      </m3e-card>
     </div>
 
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <h2 class="wb-card__title">Active Style Preset: <code>{{ presetId }}</code></h2>
       </div>
+      <m3e-divider />
       <div class="wb-stage">
         <CalloutBox kind="info" title="Preset Inheritance Preview">
           Switch the global preset in the top bar (or pick <code>zh-TW</code> / <code>de-DE</code>
@@ -121,6 +124,6 @@ const sampleThumb =
         />
       </div>
       <pre class="wb-code">{{ presetJson }}</pre>
-    </article>
+    </m3e-card>
   </section>
 </template>

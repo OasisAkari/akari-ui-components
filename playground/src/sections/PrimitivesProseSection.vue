@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import {
   DocHint,
   ImagePreview,
+  type DocHintExpandDirection,
   type DocHintKind,
   type DocHintPosition,
   type DocHintType,
@@ -23,6 +24,8 @@ import {
   type LinkCardImageFit,
   type LinkCardType,
 } from '../../../src/prose'
+import WbSelect from '../components/WbSelect.vue'
+import WbSwitch from '../components/WbSwitch.vue'
 
 function svgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -82,19 +85,44 @@ const BADGE_ICON_SVG = svgDataUrl(`
 `)
 
 // 1. DocHint controls
-const hintType = ref<'inherit' | DocHintType>('inherit')
-const hintKind = ref<DocHintKind>('detail')
-const hintPosition = ref<DocHintPosition>('above')
+const hintTypeOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'pill', label: 'pill' },
+  { value: 'icon', label: 'icon' },
+  { value: 'underline', label: 'underline' },
+]
+const hintKindOptions: readonly DocHintKind[] = ['detail', 'tip', 'rule', 'limit']
+const hintPositionOptions: readonly DocHintPosition[] = [
+  'above',
+  'below',
+  'before',
+  'after',
+  'above-before',
+  'above-after',
+  'below-before',
+  'below-after',
+]
+const hintExpandDirectionOptions: readonly DocHintExpandDirection[] = ['auto', 'start', 'end']
+
+const hintType = ref<string>('inherit')
+const hintKind = ref<string>('detail')
+const hintPosition = ref<string>('above')
+const hintExpandDirection = ref<string>('auto')
 const resolvedHintType = computed<DocHintType | undefined>(() =>
-  hintType.value === 'inherit' ? undefined : hintType.value,
+  hintType.value === 'inherit' ? undefined : (hintType.value as DocHintType),
 )
 
 // 2. ImagePreview controls
-const previewType = ref<'inherit' | ImagePreviewType>('inherit')
+const previewTypeOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'tinted', label: 'tinted' },
+  { value: 'neutral', label: 'neutral' },
+]
+const previewType = ref<string>('inherit')
 const controlledOpen = ref(false)
 const controlledBtn = ref<HTMLElement | null>(null)
 const resolvedPreviewType = computed<ImagePreviewType | undefined>(() =>
-  previewType.value === 'inherit' ? undefined : previewType.value,
+  previewType.value === 'inherit' ? undefined : (previewType.value as ImagePreviewType),
 )
 
 function openControlledPreview(): void {
@@ -102,13 +130,12 @@ function openControlledPreview(): void {
 }
 
 // 3. CalloutBox controls
-const calloutType = ref<'inherit' | CalloutType>('inherit')
-const calloutKind = ref<CalloutKind>('tip')
-const calloutCollapsible = ref(true)
-const calloutDefaultOpen = ref(true)
-const resolvedCalloutType = computed<CalloutType | undefined>(() =>
-  calloutType.value === 'inherit' ? undefined : calloutType.value,
-)
+const calloutTypeOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'tonal', label: 'tonal' },
+  { value: 'outlined', label: 'outlined' },
+  { value: 'accent-bar', label: 'accent-bar' },
+]
 const calloutKinds: readonly CalloutKind[] = [
   'info',
   'tip',
@@ -118,24 +145,49 @@ const calloutKinds: readonly CalloutKind[] = [
   'help',
   'deprecated',
 ]
+const calloutType = ref<string>('inherit')
+const calloutKind = ref<string>('tip')
+const calloutCollapsible = ref(true)
+const calloutDefaultOpen = ref(true)
+const resolvedCalloutType = computed<CalloutType | undefined>(() =>
+  calloutType.value === 'inherit' ? undefined : (calloutType.value as CalloutType),
+)
 
 // 4. LinkCard controls
-const cardType = ref<'inherit' | LinkCardType>('inherit')
-const cardImageFit = ref<'inherit' | LinkCardImageFit>('inherit')
+const cardTypeOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'compact', label: 'compact' },
+  { value: 'cover', label: 'cover' },
+  { value: 'post', label: 'post' },
+]
+const cardImageFitOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'contain', label: 'contain' },
+  { value: 'cover', label: 'cover' },
+  { value: 'pixelated', label: 'pixelated' },
+]
+const cardType = ref<string>('inherit')
+const cardImageFit = ref<string>('inherit')
 const cardUsePixelArt = ref(false)
 const resolvedCardType = computed<LinkCardType | undefined>(() =>
-  cardType.value === 'inherit' ? undefined : cardType.value,
+  cardType.value === 'inherit' ? undefined : (cardType.value as LinkCardType),
 )
 const resolvedCardImageFit = computed<LinkCardImageFit | undefined>(() =>
-  cardImageFit.value === 'inherit' ? undefined : cardImageFit.value,
+  cardImageFit.value === 'inherit' ? undefined : (cardImageFit.value as LinkCardImageFit),
 )
 const cardImageSrc = computed(() => (cardUsePixelArt.value ? BADGE_ICON_SVG : LANDSCAPE_SVG))
 
 // 5. ChatTranscript controls
-const chatType = ref<'inherit' | ChatTranscriptType>('inherit')
+const chatTypeOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'im', label: 'im' },
+  { value: 'minimal', label: 'minimal' },
+  { value: 'terminal', label: 'terminal' },
+]
+const chatType = ref<string>('inherit')
 const chatOneShot = ref(false)
 const resolvedChatType = computed<ChatTranscriptType | undefined>(() =>
-  chatType.value === 'inherit' ? undefined : chatType.value,
+  chatType.value === 'inherit' ? undefined : (chatType.value as ChatTranscriptType),
 )
 
 const chatParticipants: ChatParticipantMap = {
@@ -233,43 +285,25 @@ const chatCard: ChatCard = {
     </header>
 
     <!-- 1. DocHint -->
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <div>
           <h3>DocHint</h3>
           <p class="pp-subtitle">Progressive-disclosure inline tooltip (desktop) and bottom sheet (mobile).</p>
         </div>
-        <span class="pp-badge">{{ hintType === 'inherit' ? 'preset' : hintType }}</span>
+        <m3e-chip variant="outlined">{{ hintType === 'inherit' ? 'preset' : hintType }}</m3e-chip>
       </div>
 
       <div class="wb-controls">
-        <label class="wb-control">
-          <span>type</span>
-          <select v-model="hintType">
-            <option value="inherit">inherit (preset)</option>
-            <option value="pill">pill</option>
-            <option value="icon">icon</option>
-            <option value="underline">underline</option>
-          </select>
-        </label>
-        <label class="wb-control">
-          <span>kind</span>
-          <select v-model="hintKind">
-            <option value="detail">detail</option>
-            <option value="tip">tip</option>
-            <option value="rule">rule</option>
-            <option value="limit">limit</option>
-          </select>
-        </label>
-        <label class="wb-control">
-          <span>position</span>
-          <select v-model="hintPosition">
-            <option value="above">above</option>
-            <option value="below">below</option>
-            <option value="above-after">above-after</option>
-            <option value="below-after">below-after</option>
-          </select>
-        </label>
+        <WbSelect v-model="hintType" label="type" :options="hintTypeOptions" compact />
+        <WbSelect v-model="hintKind" label="kind" :options="hintKindOptions" compact />
+        <WbSelect v-model="hintPosition" label="position" :options="hintPositionOptions" compact />
+        <WbSelect
+          v-model="hintExpandDirection"
+          label="expandDirection"
+          :options="hintExpandDirectionOptions"
+          compact
+        />
       </div>
 
       <div class="wb-stage">
@@ -279,42 +313,37 @@ const chatCard: ChatCard = {
             label="URL resolution"
             title="Context-aware links"
             text="Relative paths pass through `resolveUrl` from `useUiContext()`. See [example docs](https://example.com) for details."
-            :kind="hintKind"
-            :position="hintPosition"
+            :kind="hintKind as DocHintKind"
+            :position="hintPosition as DocHintPosition"
+            :expand-direction="hintExpandDirection as DocHintExpandDirection"
             :type="resolvedHintType"
           />
           to inspect its tooltip behavior across <code>pill</code>, <code>icon</code>, and <code>underline</code> modes.
         </p>
       </div>
-    </article>
+    </m3e-card>
 
     <!-- 2. ImagePreview -->
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <div>
           <h3>ImagePreview</h3>
           <p class="pp-subtitle">Uncontrolled thumbnail trigger and controlled modal preview with zoom/rotate.</p>
         </div>
-        <span class="pp-badge">{{ previewType === 'inherit' ? 'preset' : previewType }}</span>
+        <m3e-chip variant="outlined">{{ previewType === 'inherit' ? 'preset' : previewType }}</m3e-chip>
       </div>
 
       <div class="wb-controls">
-        <label class="wb-control">
-          <span>type</span>
-          <select v-model="previewType">
-            <option value="inherit">inherit (preset)</option>
-            <option value="tinted">tinted</option>
-            <option value="neutral">neutral</option>
-          </select>
-        </label>
-        <button
+        <WbSelect v-model="previewType" label="type" :options="previewTypeOptions" compact />
+        <m3e-button
           ref="controlledBtn"
-          type="button"
-          class="wb-btn"
+          variant="tonal"
+          size="small"
+          shape="rounded"
           @click="openControlledPreview"
         >
           Open controlled preview
-        </button>
+        </m3e-button>
       </div>
 
       <div class="wb-stage pp-media-row">
@@ -340,48 +369,29 @@ const chatCard: ChatCard = {
           />
         </div>
       </div>
-    </article>
+    </m3e-card>
 
     <!-- 3. CalloutBox -->
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <div>
           <h3>CalloutBox</h3>
           <p class="pp-subtitle">Seven semantic kinds, collapsible disclosure, and custom <code>#icon</code> slot.</p>
         </div>
-        <span class="pp-badge">{{ calloutType === 'inherit' ? 'preset' : calloutType }}</span>
+        <m3e-chip variant="outlined">{{ calloutType === 'inherit' ? 'preset' : calloutType }}</m3e-chip>
       </div>
 
       <div class="wb-controls">
-        <label class="wb-control">
-          <span>type</span>
-          <select v-model="calloutType">
-            <option value="inherit">inherit (preset)</option>
-            <option value="tonal">tonal</option>
-            <option value="outlined">outlined</option>
-            <option value="accent-bar">accent-bar</option>
-          </select>
-        </label>
-        <label class="wb-control">
-          <span>kind</span>
-          <select v-model="calloutKind">
-            <option v-for="k in calloutKinds" :key="k" :value="k">{{ k }}</option>
-          </select>
-        </label>
-        <label class="wb-control pp-checkbox">
-          <input v-model="calloutCollapsible" type="checkbox" />
-          <span>collapsible</span>
-        </label>
-        <label class="wb-control pp-checkbox">
-          <input v-model="calloutDefaultOpen" type="checkbox" />
-          <span>defaultOpen</span>
-        </label>
+        <WbSelect v-model="calloutType" label="type" :options="calloutTypeOptions" compact />
+        <WbSelect v-model="calloutKind" label="kind" :options="calloutKinds" compact />
+        <WbSwitch v-model="calloutCollapsible" label="collapsible" />
+        <WbSwitch v-model="calloutDefaultOpen" label="defaultOpen" />
       </div>
 
       <div class="wb-stage">
         <CalloutBox
           :key="`callout-${calloutCollapsible}-${calloutDefaultOpen}`"
-          :kind="calloutKind"
+          :kind="calloutKind as CalloutKind"
           :type="resolvedCalloutType"
           :collapsible="calloutCollapsible"
           :default-open="calloutDefaultOpen"
@@ -398,41 +408,22 @@ const chatCard: ChatCard = {
           <p>Override the default M3E outlined icon with any inline SVG or Vue component.</p>
         </CalloutBox>
       </div>
-    </article>
+    </m3e-card>
 
     <!-- 4. LinkCard -->
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <div>
           <h3>LinkCard</h3>
           <p class="pp-subtitle">Compact horizontal row, hero cover, and editorial post card with <code>imageFit</code>.</p>
         </div>
-        <span class="pp-badge">{{ cardType === 'inherit' ? 'preset' : cardType }}</span>
+        <m3e-chip variant="outlined">{{ cardType === 'inherit' ? 'preset' : cardType }}</m3e-chip>
       </div>
 
       <div class="wb-controls">
-        <label class="wb-control">
-          <span>type</span>
-          <select v-model="cardType">
-            <option value="inherit">inherit (preset)</option>
-            <option value="compact">compact</option>
-            <option value="cover">cover</option>
-            <option value="post">post</option>
-          </select>
-        </label>
-        <label class="wb-control">
-          <span>imageFit</span>
-          <select v-model="cardImageFit">
-            <option value="inherit">inherit (preset)</option>
-            <option value="contain">contain</option>
-            <option value="cover">cover</option>
-            <option value="pixelated">pixelated</option>
-          </select>
-        </label>
-        <label class="wb-control pp-checkbox">
-          <input v-model="cardUsePixelArt" type="checkbox" />
-          <span>pixel icon fixture</span>
-        </label>
+        <WbSelect v-model="cardType" label="type" :options="cardTypeOptions" compact />
+        <WbSelect v-model="cardImageFit" label="imageFit" :options="cardImageFitOptions" compact />
+        <WbSwitch v-model="cardUsePixelArt" label="pixel icon fixture" />
       </div>
 
       <div class="wb-stage">
@@ -449,32 +440,21 @@ const chatCard: ChatCard = {
           :type="resolvedCardType"
         />
       </div>
-    </article>
+    </m3e-card>
 
     <!-- 5. ChatTranscript -->
-    <article class="wb-card">
+    <m3e-card variant="outlined" class="wb-card">
       <div class="wb-card__header">
         <div>
           <h3>ChatTranscript</h3>
           <p class="pp-subtitle">Multi-actor transcript with lazy sanitized Markdown, image preview, inline hints, actions, and card.</p>
         </div>
-        <span class="pp-badge">{{ chatType === 'inherit' ? 'preset' : chatType }}</span>
+        <m3e-chip variant="outlined">{{ chatType === 'inherit' ? 'preset' : chatType }}</m3e-chip>
       </div>
 
       <div class="wb-controls">
-        <label class="wb-control">
-          <span>type</span>
-          <select v-model="chatType">
-            <option value="inherit">inherit (preset)</option>
-            <option value="im">im</option>
-            <option value="minimal">minimal</option>
-            <option value="terminal">terminal</option>
-          </select>
-        </label>
-        <label class="wb-control pp-checkbox">
-          <input v-model="chatOneShot" type="checkbox" />
-          <span>oneShot</span>
-        </label>
+        <WbSelect v-model="chatType" label="type" :options="chatTypeOptions" compact />
+        <WbSwitch v-model="chatOneShot" label="oneShot" />
       </div>
 
       <div class="wb-stage">
@@ -488,7 +468,7 @@ const chatCard: ChatCard = {
           :type="resolvedChatType"
         />
       </div>
-    </article>
+    </m3e-card>
   </section>
 </template>
 
@@ -517,28 +497,6 @@ const chatCard: ChatCard = {
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 13px;
   line-height: 18px;
-}
-
-.pp-badge {
-  flex: none;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--md-sys-color-secondary-container, #e8def8);
-  color: var(--md-sys-color-on-secondary-container, #1d192b);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 18px;
-}
-
-.pp-checkbox {
-  flex-direction: row;
-  gap: 6px;
-  align-items: center;
-  cursor: pointer;
-}
-
-.pp-checkbox input {
-  accent-color: var(--md-sys-color-primary, #6750a4);
 }
 
 .pp-prose-line {
