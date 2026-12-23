@@ -1,8 +1,9 @@
 /*
  * Subtle surface pattern system. One of five tiles is selected via
  * `data-akari-pattern` on a container and applied to any layer marked
- * `data-akari-pattern-layer` or surface marked `data-akari-lit`. At rest the
- * pattern is barely visible, strongest in one corner; moving a mouse or pen
+ * `data-akari-pattern-layer` or surface marked `data-akari-lit` (except
+ * `data-akari-lit="custom"`, which draws its own pattern/glow layers). At rest
+ * the pattern is barely visible, strongest in one corner; moving a mouse or pen
  * (driven by `usePointerLight`) softly reveals the pattern and a faint glow.
  */
 [data-akari-pattern] {
@@ -10,27 +11,32 @@
   --akari-pattern-spot: 0.1;
 }
 
-[data-akari-pattern='dots'] :is([data-akari-pattern-layer], [data-akari-lit]::before) {
+[data-akari-pattern='dots'] [data-akari-pattern-layer],
+[data-akari-pattern='dots'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='18'%20height='18'%3E%3Ccircle%20cx='9'%20cy='9'%20r='1.25'/%3E%3C/svg%3E");
   --akari-pattern-size: 18px;
 }
 
-[data-akari-pattern='grid'] :is([data-akari-pattern-layer], [data-akari-lit]::before) {
+[data-akari-pattern='grid'] [data-akari-pattern-layer],
+[data-akari-pattern='grid'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%20fill='none'%20stroke='black'%3E%3Cpath%20d='M0%20.5H24M.5%200V24'/%3E%3C/svg%3E");
   --akari-pattern-size: 24px;
 }
 
-[data-akari-pattern='plus'] :is([data-akari-pattern-layer], [data-akari-lit]::before) {
+[data-akari-pattern='plus'] [data-akari-pattern-layer],
+[data-akari-pattern='plus'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='28'%20height='28'%20fill='none'%20stroke='black'%20stroke-linecap='round'%3E%3Cpath%20d='M14%2010v8M10%2014h8'/%3E%3C/svg%3E");
   --akari-pattern-size: 28px;
 }
 
-[data-akari-pattern='diagonal'] :is([data-akari-pattern-layer], [data-akari-lit]::before) {
+[data-akari-pattern='diagonal'] [data-akari-pattern-layer],
+[data-akari-pattern='diagonal'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='14'%20height='14'%20fill='none'%20stroke='black'%3E%3Cpath%20d='M-1%2015%2015-1M-1%201l2-2M13%2015l2-2'/%3E%3C/svg%3E");
   --akari-pattern-size: 14px;
 }
 
-[data-akari-pattern='waves'] :is([data-akari-pattern-layer], [data-akari-lit]::before) {
+[data-akari-pattern='waves'] [data-akari-pattern-layer],
+[data-akari-pattern='waves'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='16'%20fill='none'%20stroke='black'%20stroke-linecap='round'%3E%3Cpath%20d='M0%208q4-5%208%200t8%200%208%200%208%200'/%3E%3C/svg%3E");
   --akari-pattern-size: 32px 16px;
 }
@@ -65,8 +71,8 @@
   isolation: isolate;
 }
 
-[data-akari-pattern] [data-akari-lit]::before,
-[data-akari-pattern] [data-akari-lit]::after {
+[data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::before,
+[data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::after {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   content: '';
@@ -78,7 +84,7 @@
 }
 
 /* The pattern layer: tile masked by corner falloff and pointer spotlight. */
-[data-akari-pattern] [data-akari-lit]::before {
+[data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-spot: 0;
   background-color: var(--md-sys-color-on-surface, #1d1b20);
   -webkit-mask-image:
@@ -120,8 +126,8 @@
   }
 }
 
-[dir='rtl'] [data-akari-pattern] [data-akari-lit]::before,
-[data-akari-pattern][dir='rtl'] [data-akari-lit]::before {
+[dir='rtl'] [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::before,
+[data-akari-pattern][dir='rtl'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --_corner: radial-gradient(
     circle at 0% 0%,
     rgb(0 0 0 / 0.06),
@@ -130,7 +136,7 @@
 }
 
 /* The glow layer. */
-[data-akari-pattern] [data-akari-lit]::after {
+[data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::after {
   background: radial-gradient(
     circle 300px at var(--akari-light-x) var(--akari-light-y),
     color-mix(
@@ -165,25 +171,25 @@
 }
 
 /* Lit only under a mouse or pen (`data-akari-hover`, set by `usePointerLight`). */
-:root[data-akari-hover] [data-akari-pattern] [data-akari-lit]:hover::before {
+:root[data-akari-hover] [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom']):hover::before {
   --akari-spot: 1;
 }
 
-:root[data-akari-hover] [data-akari-pattern] [data-akari-lit]:hover::after {
+:root[data-akari-hover] [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom']):hover::after {
   opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-akari-pattern] [data-akari-lit]::before,
-  [data-akari-pattern] [data-akari-lit]::after {
+  [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::before,
+  [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::after {
     transition: none;
     animation: none;
   }
 }
 
 @media (forced-colors: active) {
-  [data-akari-pattern] [data-akari-lit]::before,
-  [data-akari-pattern] [data-akari-lit]::after {
+  [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::before,
+  [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::after {
     display: none;
   }
 }

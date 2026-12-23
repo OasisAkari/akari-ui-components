@@ -113,6 +113,26 @@ describe('dist contract & build hygiene', () => {
     }
   })
 
+  it('emits valid comma-separated pattern tile selectors for all 5 patterns in dist/primitives/style.css', () => {
+    const css = readFileSync(resolve(DIST, 'primitives/style.css'), 'utf8')
+    // Pseudo-elements are invalid inside :is(), which would silently drop the whole rule.
+    expect(css).not.toMatch(/:is\([^)]*::?(?:before|after)\b/)
+
+    for (const name of ['dots', 'grid', 'plus', 'diagonal', 'waves']) {
+      const layerRe = new RegExp(
+        `\\[data-akari-pattern=['"]?${name}['"]?\\]\\s*\\[data-akari-pattern-layer\\]`,
+      )
+      const litBeforeRe = new RegExp(
+        `\\[data-akari-pattern=['"]?${name}['"]?\\]\\s*\\[data-akari-lit\\]:not\\(\\[data-akari-lit=['"]?custom['"]?\\]\\)::?(?:before)\\b`,
+      )
+      expect(css, `${name} layer selector`).toMatch(layerRe)
+      expect(css, `${name} lit ::before selector`).toMatch(litBeforeRe)
+    }
+
+    const tileMatches = css.match(/--akari-pattern-tile\s*:/g) ?? []
+    expect(tileMatches.length).toBeGreaterThanOrEqual(5)
+  })
+
   it('preserves granular tree-shaking and lazy dependency isolation in dist/', () => {
     const calloutJs = resolve(DIST, 'prose/CalloutBox.vue.js')
     const linkCardJs = resolve(DIST, 'prose/LinkCard.vue.js')

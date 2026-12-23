@@ -128,7 +128,7 @@ watch([src, darkSrc], async () => {
     :data-scheme="scheme"
     :data-akari-pattern="effectivePattern ?? undefined"
   >
-    <div class="akari-page-hero__text" data-akari-lit>
+    <div class="akari-page-hero__text" data-akari-lit="custom">
       <slot
         name="backdrop"
         :hero="hero"
@@ -188,7 +188,7 @@ watch([src, darkSrc], async () => {
 
     <div
       class="akari-page-hero__media"
-      data-akari-lit
+      data-akari-lit="custom"
       data-akari-media="managed"
       :data-fit="hero.fit"
       :data-state="loaded ? 'loaded' : 'loading'"
@@ -513,16 +513,36 @@ watch([src, darkSrc], async () => {
   z-index: 1;
   display: grid;
   place-items: center;
-  background-color: var(
-    --akari-media-color,
-    var(--md-sys-color-surface-container-highest, #e6e0e9)
+  border-radius: inherit;
+  background-color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 16%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
   );
-  color: var(--md-sys-color-primary, #6750a4);
+  color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
   pointer-events: none;
 }
 
+.akari-page-hero__media[data-fit='contain'] .akari-page-hero__loading {
+  inset: clamp(16px, 3cqi, 40px);
+}
+
 .akari-page-hero__loading m3e-loading-indicator {
-  --m3e-loading-indicator-container-size: 48px;
+  --m3e-loading-indicator-container-size: 40px;
+  --m3e-loading-indicator-active-indicator-color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  color: color-mix(
+    in srgb,
+    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
 }
 
 .akari-page-hero[data-scheme='dark'] .akari-page-hero__image--light {
@@ -568,6 +588,15 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__pattern,
   .akari-page-hero__light {
     display: none;
+  }
+
+  .akari-page-hero__loading {
+    background-color: Canvas;
+  }
+
+  .akari-page-hero__loading m3e-loading-indicator {
+    --m3e-loading-indicator-active-indicator-color: CanvasText;
+    color: CanvasText;
   }
 }
 </style>
