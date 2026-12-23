@@ -150,7 +150,13 @@ m3e-theme[scheme='dark'] {
   justify-content: center;
 }
 
+.akari-morph-dialog:modal {
+  overscroll-behavior: contain;
+}
+
 .akari-morph-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: transparent;
 }
 

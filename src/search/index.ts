@@ -2,7 +2,10 @@ export { default as SearchTrigger } from './SearchTrigger.vue'
 export { default as SearchDock } from './SearchDock.vue'
 export { default as SearchDockField } from './SearchDockField.vue'
 export { default as SearchDockLayer } from './SearchDockLayer.vue'
-export { default as SearchDialog } from './SearchDialog.vue'
+export {
+  default as SearchDialog,
+  type SearchDialogProps,
+} from './SearchDialog.vue'
 
 export { AKARI_SEARCH_KEY, AKARI_SEARCH_DOCK_KEY } from './symbols'
 export { provideSearch, useSearch, useOptionalSearch } from './useSearch'
@@ -40,6 +43,8 @@ export { createSearchPlugin, type SearchHostPlugin } from './plugin'
 export type {
   AkariSearchResult,
   AkariSearchTriggerRole,
+  SearchDialogType,
+  SearchDialogMobileLayout,
   AkariSearchDockVariant,
   AkariSearchDockAlign,
   AkariSearchDockHomeAlign,

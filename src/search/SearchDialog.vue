@@ -1,3 +1,20 @@
+<script lang="ts">
+import type {
+  SearchDialogMobileLayout,
+  SearchDialogType,
+} from './types'
+
+export interface SearchDialogProps {
+  /** Dialog presentation mode: `'auto'` picks `mobileLayout` on compact viewports and `'modal'` on desktop. */
+  type?: SearchDialogType
+  /** Layout used on compact viewports (`max-width: 767px`) when `type` is `'auto'`. */
+  mobileLayout?: SearchDialogMobileLayout
+}
+
+const SEARCH_DIALOG_TYPES = ['auto', 'modal', 'fullscreen', 'top-sheet'] as const
+const SEARCH_DIALOG_MOBILE_LAYOUTS = ['fullscreen', 'top-sheet', 'modal'] as const
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import '@m3e/web/search'
@@ -6,13 +23,19 @@ import '@m3e/web/icon'
 import '@m3e/web/icon-button'
 import '@m3e/web/loading-indicator'
 import '@m3e/web/button'
+import '@m3e/icons/outlined/arrow_back'
 import '@m3e/icons/outlined/search'
 import '@m3e/icons/outlined/close'
 import '@m3e/icons/outlined/error'
 import '@m3e/icons/outlined/search_off'
 import '@m3e/icons/outlined/article'
 
-import { acquireScrollLock, useComponentI18n } from '../core'
+import {
+  acquireScrollLock,
+  useComponentI18n,
+  useMediaQuery,
+  useUiVariant,
+} from '../core'
 import { useContainerTransform } from '../motion'
 import { splitHighlight } from './highlight'
 import {
@@ -23,6 +46,35 @@ import {
 import type { AkariSearchResult } from './types'
 import { useOptionalSearch } from './useSearch'
 
+const props = defineProps<SearchDialogProps>()
+
+const variant = useUiVariant(
+  'SearchDialog',
+  {
+    get type() {
+      return props.type
+    },
+    get mobileLayout() {
+      return props.mobileLayout
+    },
+  },
+  { type: 'auto', mobileLayout: 'fullscreen' },
+  {
+    type: SEARCH_DIALOG_TYPES,
+    mobileLayout: SEARCH_DIALOG_MOBILE_LAYOUTS,
+  },
+)
+
+const isCompact = useMediaQuery('(max-width: 767px)')
+const effectiveLayout = computed<'modal' | 'fullscreen' | 'top-sheet'>(() =>
+  variant.value.type === 'auto'
+    ? isCompact.value
+      ? variant.value.mobileLayout
+      : 'modal'
+    : variant.value.type,
+)
+const isFullscreen = computed(() => effectiveLayout.value === 'fullscreen')
+
 const { t, localeTag } = useComponentI18n('search', SEARCH_LOCALES)
 const search = useOptionalSearch()
 
@@ -32,6 +84,8 @@ const scrim = ref<HTMLElement | null>(null)
 const ghostHost = ref<HTMLElement | null>(null)
 const content = ref<HTMLElement | null>(null)
 const bar = ref<HTMLElement | null>(null)
+const backButton = ref<HTMLElement | null>(null)
+const clearButton = ref<HTMLElement | null>(null)
 const closeButton = ref<HTMLElement | null>(null)
 const body = ref<HTMLElement | null>(null)
 const input = ref<HTMLInputElement | null>(null)
@@ -77,10 +131,10 @@ const { open: openDialog, close: closeDialog } = useContainerTransform({
   content,
   scrim,
   ghostHost,
-  // The search bar stays as the morphing anchor; body and close button fade.
+  // The search bar stays as the morphing anchor; body and action buttons fade.
   anchor: bar,
   fadingParts: () =>
-    [body.value, closeButton.value].filter(
+    [body.value, backButton.value, clearButton.value, closeButton.value].filter(
       (element): element is HTMLElement => !!element,
     ),
   trigger: () => search?.getTrigger() ?? null,
@@ -88,6 +142,60 @@ const { open: openDialog, close: closeDialog } = useContainerTransform({
   focus: focusInput,
   onClosed: () => search?.finalizeClose(),
 })
+
+const viewportTop = ref<number | null>(null)
+const viewportHeight = ref<number | null>(null)
+const keyboardInset = ref(0)
+const keyboardOpen = computed(() => keyboardInset.value > 80)
+
+const dialogStyle = computed<Record<string, string> | undefined>(() => {
+  if (viewportHeight.value === null) return undefined
+  return {
+    '--akari-search-vp-top': `${viewportTop.value ?? 0}px`,
+    '--akari-search-vp-height': `${viewportHeight.value}px`,
+    '--akari-search-kb-inset': `${keyboardInset.value}px`,
+  }
+})
+
+let viewportAttached = false
+
+function syncViewport(): void {
+  if (typeof window === 'undefined') return
+  const vv = window.visualViewport
+  if (!vv) {
+    viewportTop.value = null
+    viewportHeight.value = null
+    keyboardInset.value = 0
+    return
+  }
+  const top = Math.max(0, Math.round(vv.offsetTop))
+  const height = Math.max(160, Math.round(vv.height))
+  const layoutHeight = window.innerHeight || height
+  const inset = Math.max(0, Math.round(layoutHeight - (vv.height + vv.offsetTop)))
+  viewportTop.value = top
+  viewportHeight.value = height
+  keyboardInset.value = inset
+}
+
+function attachViewport(): void {
+  if (typeof window === 'undefined' || viewportAttached) return
+  viewportAttached = true
+  syncViewport()
+  window.visualViewport?.addEventListener('resize', syncViewport)
+  window.visualViewport?.addEventListener('scroll', syncViewport)
+  window.addEventListener('resize', syncViewport)
+}
+
+function detachViewport(): void {
+  if (typeof window === 'undefined' || !viewportAttached) return
+  viewportAttached = false
+  window.visualViewport?.removeEventListener('resize', syncViewport)
+  window.visualViewport?.removeEventListener('scroll', syncViewport)
+  window.removeEventListener('resize', syncViewport)
+  viewportTop.value = null
+  viewportHeight.value = null
+  keyboardInset.value = 0
+}
 
 let releaseScrollLock: (() => void) | null = null
 
@@ -104,10 +212,14 @@ watch(
   () => search?.isOpen.value ?? false,
   (open) => {
     syncScrollLock(open)
+    if (open) attachViewport()
+    else detachViewport()
   },
+  { immediate: true },
 )
 
 onUnmounted(() => {
+  detachViewport()
   releaseScrollLock?.()
   releaseScrollLock = null
 })
@@ -129,6 +241,11 @@ watch(activeIndex, async (index) => {
 
 function onClose(): void {
   search?.closeSearch()
+}
+
+function clearQuery(): void {
+  search?.setQuery('')
+  focusInput()
 }
 
 function onRetry(): void {
@@ -175,6 +292,10 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     v-if="search"
     ref="dialog"
     class="akari-morph-dialog akari-search-dialog"
+    :data-type="variant.type"
+    :data-layout="effectiveLayout"
+    :data-keyboard-open="keyboardOpen ? '' : undefined"
+    :style="dialogStyle"
     tabindex="-1"
     :aria-label="t('label')"
     @cancel.prevent="onClose"
@@ -193,14 +314,30 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     >
       <div ref="content" class="akari-search-dialog__content">
         <header class="akari-search-dialog__header">
+          <m3e-icon-button
+            v-if="isFullscreen"
+            ref="backButton"
+            class="akari-search-dialog__back"
+            :aria-label="t('close')"
+            @click="onClose"
+          >
+            <m3e-icon name="arrow_back"></m3e-icon>
+          </m3e-icon-button>
+
           <m3e-search-bar ref="bar" class="akari-search-dialog__bar">
-            <m3e-icon slot="leading" name="search"></m3e-icon>
+            <m3e-icon
+              v-if="!isFullscreen"
+              slot="leading"
+              name="search"
+            ></m3e-icon>
             <input
               id="akari-search-input"
               ref="input"
               slot="input"
               class="akari-search-dialog__input"
               type="search"
+              inputmode="search"
+              enterkeyhint="search"
               name="q"
               role="searchbox"
               :value="query"
@@ -211,9 +348,30 @@ function parts(text: string | undefined, result: AkariSearchResult) {
               @input="onInput"
               @keydown="onKeydown"
             />
+            <m3e-icon-button
+              v-if="!isFullscreen && hasQuery"
+              ref="clearButton"
+              slot="trailing"
+              class="akari-search-dialog__clear"
+              :aria-label="t('clear')"
+              @click="clearQuery"
+            >
+              <m3e-icon name="close"></m3e-icon>
+            </m3e-icon-button>
           </m3e-search-bar>
 
           <m3e-icon-button
+            v-if="isFullscreen && hasQuery"
+            ref="clearButton"
+            class="akari-search-dialog__clear"
+            :aria-label="t('clear')"
+            @click="clearQuery"
+          >
+            <m3e-icon name="close"></m3e-icon>
+          </m3e-icon-button>
+
+          <m3e-icon-button
+            v-else-if="!isFullscreen"
             ref="closeButton"
             class="akari-search-dialog__close"
             :aria-label="t('close')"
@@ -341,9 +499,15 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 </template>
 
 <style scoped>
+.akari-search-dialog {
+  inset-block-start: var(--akari-search-vp-top, 0px);
+  inset-block-end: auto;
+  height: var(--akari-search-vp-height, 100dvh);
+}
+
 .akari-search-dialog__panel {
   width: min(720px, calc(100vw - 32px));
-  max-height: min(680px, calc(100dvh - 64px));
+  max-height: min(680px, calc(var(--akari-search-vp-height, 100dvh) - 32px));
   min-height: 280px;
 }
 
@@ -398,6 +562,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   }
 }
 
+.akari-search-dialog__back,
+.akari-search-dialog__clear,
 .akari-search-dialog__close {
   flex: none;
 }
@@ -409,6 +575,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 1rem;
 }
 
 .akari-search-dialog__input::placeholder {
@@ -610,31 +777,163 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   color: var(--md-sys-color-error);
 }
 
+/* Fullscreen layout (M3 full-screen search view) */
+.akari-search-dialog[open][data-layout='fullscreen'] {
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__panel {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__header {
+  min-block-size: 64px;
+  padding-block: max(8px, env(safe-area-inset-top, 0px)) 8px;
+  padding-inline: max(8px, env(safe-area-inset-left, 0px))
+    max(8px, env(safe-area-inset-right, 0px));
+  gap: 4px;
+  border-block-end: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__bar {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  --m3e-search-bar-container-height: 48px;
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__bar:hover {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__back,
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__clear {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+:dir(rtl) .akari-search-dialog__back m3e-icon {
+  transform: scaleX(-1);
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__body {
+  padding-block: 12px max(16px, env(safe-area-inset-bottom, 0px));
+  padding-inline: max(16px, env(safe-area-inset-left, 0px))
+    max(16px, env(safe-area-inset-right, 0px));
+}
+
+.akari-search-dialog[data-layout='fullscreen'][data-keyboard-open]
+  .akari-search-dialog__body {
+  padding-block-end: 8px;
+}
+
+.akari-search-dialog[data-layout='fullscreen'][data-keyboard-open]
+  .akari-search-state {
+  min-height: 0;
+  padding: 16px;
+}
+
+.akari-search-dialog[data-layout='fullscreen'][data-keyboard-open]
+  .akari-search-state__hint {
+  display: none;
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__hints {
+  display: none;
+}
+
+.akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__footer {
+  justify-content: flex-end;
+}
+
+/* Top-sheet layout */
+.akari-search-dialog[open][data-layout='top-sheet'] {
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.akari-search-dialog[data-layout='top-sheet'] .akari-search-dialog__panel {
+  width: min(680px, 100vw);
+  max-height: calc(var(--akari-search-vp-height, 100dvh) - 12px);
+  min-height: 0;
+  border-radius: 0 0 28px 28px;
+  padding-block-start: env(safe-area-inset-top, 0px);
+}
+
+.akari-search-dialog[data-layout='top-sheet'] .akari-search-dialog__header {
+  padding-block: 16px 12px;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px))
+    max(16px, env(safe-area-inset-right, 0px));
+  gap: 6px;
+}
+
+.akari-search-dialog[data-layout='top-sheet'] .akari-search-dialog__body {
+  padding-block: 0 max(16px, env(safe-area-inset-bottom, 0px));
+  padding-inline: max(16px, env(safe-area-inset-left, 0px))
+    max(16px, env(safe-area-inset-right, 0px));
+}
+
+.akari-search-dialog[data-layout='top-sheet'][data-keyboard-open]
+  .akari-search-state {
+  min-height: 0;
+  padding: 14px;
+}
+
+.akari-search-dialog[data-layout='top-sheet'][data-keyboard-open]
+  .akari-search-state__hint {
+  display: none;
+}
+
+.akari-search-dialog[data-layout='top-sheet'] .akari-search-dialog__hints {
+  display: none;
+}
+
+.akari-search-dialog[data-layout='top-sheet'] .akari-search-dialog__footer {
+  justify-content: flex-end;
+}
+
+@media (pointer: coarse) {
+  .akari-search-dialog__close,
+  .akari-search-dialog__back,
+  .akari-search-dialog__clear {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
 @media (max-width: 600px) {
-  .akari-search-dialog__panel {
+  .akari-search-dialog[data-layout='modal'] .akari-search-dialog__panel {
     width: calc(100vw - 16px);
-    max-height: calc(100dvh - 16px);
+    max-height: calc(var(--akari-search-vp-height, 100dvh) - 16px);
     border-radius: 24px;
   }
 
-  .akari-search-dialog__header {
+  .akari-search-dialog[data-layout='modal'] .akari-search-dialog__header {
     gap: 6px;
     padding: 16px 16px 12px;
   }
 
-  .akari-search-dialog__body {
+  .akari-search-dialog[data-layout='modal'] .akari-search-dialog__body {
     padding: 0 16px 16px;
   }
 
-  .akari-search-dialog__hints {
+  .akari-search-dialog[data-layout='modal'] .akari-search-dialog__hints {
     display: none;
   }
 
-  .akari-search-dialog__footer {
+  .akari-search-dialog[data-layout='modal'] .akari-search-dialog__footer {
     justify-content: flex-end;
   }
 
-  .akari-search-state {
+  .akari-search-dialog[data-layout='modal'] .akari-search-state {
     padding: 16px;
   }
 }

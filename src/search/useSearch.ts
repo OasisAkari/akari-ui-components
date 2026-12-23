@@ -294,7 +294,7 @@ export function provideSearch(options: SearchProviderOptions): AkariSearchApi {
   }
 
   function handleInputKeydown(event: KeyboardEvent): void {
-    if (event.isComposing) return
+    if (event.isComposing || event.keyCode === 229) return
 
     switch (event.key) {
       case 'ArrowDown':

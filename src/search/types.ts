@@ -15,6 +15,10 @@ export interface AkariSearchResult {
 
 export type AkariSearchTriggerRole = 'home' | 'dock'
 
+export type SearchDialogType = 'auto' | 'modal' | 'fullscreen' | 'top-sheet'
+
+export type SearchDialogMobileLayout = 'fullscreen' | 'top-sheet' | 'modal'
+
 export type AkariSearchDockVariant = 'bar' | 'pill' | 'icon' | 'hero'
 
 /** Where a docked trigger's contents sit along its inline axis. */

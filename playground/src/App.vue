@@ -30,6 +30,8 @@ type SectionId = 'overview' | 'primitives' | 'reference' | 'fluid' | 'review' | 
 type PresetId = 'default' | 'clean-docs' | 'expressive' | 'editorial-blog'
 type GpuOverride = 'auto' | 'GOOD' | 'BAD'
 type DirectionMode = 'auto' | 'ltr' | 'rtl'
+type SearchDialogTypeOption = 'auto' | 'modal' | 'fullscreen' | 'top-sheet'
+type SearchDialogMobileLayoutOption = 'fullscreen' | 'top-sheet' | 'modal'
 
 const SEED_SWATCHES = ['#6750A4', '#006874', '#9C4146', '#386A20', '#B55000'] as const
 
@@ -346,6 +348,8 @@ const sidebarOpen = ref(false)
 const drawerOpen = ref(false)
 const searchLatencyMs = ref(120)
 const searchSimulateError = ref(false)
+const searchDialogType = ref<SearchDialogTypeOption>('auto')
+const searchDialogMobileLayout = ref<SearchDialogMobileLayoutOption>('fullscreen')
 
 const themeRef = ref<HTMLElement | null>(null)
 const mirroredSheet = ref<CSSStyleSheet | null>(null)
@@ -363,7 +367,14 @@ const directionOptions = computed(() => [
   { value: 'rtl', label: 'rtl' },
 ])
 
-const activePreset = computed<AkariVariantMap>(() => STYLE_PRESETS[presetId.value])
+const activePreset = computed<AkariVariantMap>(() => ({
+  ...STYLE_PRESETS[presetId.value],
+  SearchDialog: {
+    ...STYLE_PRESETS[presetId.value].SearchDialog,
+    type: searchDialogType.value,
+    mobileLayout: searchDialogMobileLayout.value,
+  },
+}))
 
 const activeSectionTitle = computed(
   () => SECTIONS.find((s) => s.id === activeSection.value)?.label ?? 'Workbench',
@@ -758,8 +769,12 @@ onBeforeUnmount(() => {
             :motion-scheme="motionScheme"
             :search-latency-ms="searchLatencyMs"
             :search-simulate-error="searchSimulateError"
+            :search-dialog-type="searchDialogType"
+            :search-dialog-mobile-layout="searchDialogMobileLayout"
             @update:search-latency-ms="searchLatencyMs = $event"
             @update:search-simulate-error="searchSimulateError = $event"
+            @update:search-dialog-type="searchDialogType = $event"
+            @update:search-dialog-mobile-layout="searchDialogMobileLayout = $event"
           />
           <ReadingSettingsSection
             v-else-if="activeSection === 'reading-settings'"

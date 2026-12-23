@@ -5,6 +5,7 @@ export interface SearchMessages extends Record<string, string> {
   label: string
   shortcutLabel: string
   close: string
+  clear: string
   introTitle: string
   introText: string
   introShortcut: string
@@ -29,6 +30,7 @@ export const SEARCH_LOCALES: AkariLocaleBundle<SearchMessages> = {
     label: 'Search documentation',
     shortcutLabel: '{label}, shortcut {shortcut}',
     close: 'Close search',
+    clear: 'Clear search',
     introTitle: 'Search the docs',
     introText: 'Type a page title, a component name or words from the text.',
     introShortcut: 'Press {keys} to open it anytime',
@@ -51,6 +53,7 @@ export const SEARCH_LOCALES: AkariLocaleBundle<SearchMessages> = {
     label: '搜索文档',
     shortcutLabel: '{label}，快捷键 {shortcut}',
     close: '关闭搜索',
+    clear: '清空搜索',
     introTitle: '搜索文档',
     introText: '输入页面标题、组件名或正文关键词。',
     introShortcut: '使用 {keys} 随时打开',
@@ -73,6 +76,7 @@ export const SEARCH_LOCALES: AkariLocaleBundle<SearchMessages> = {
     label: 'ドキュメントを検索',
     shortcutLabel: '{label}、ショートカット {shortcut}',
     close: '検索を閉じる',
+    clear: '検索をクリア',
     introTitle: 'ドキュメントを検索',
     introText: 'ページのタイトル、コンポーネント名、本文の語句を入力してください。',
     introShortcut: '{keys} でいつでも開けます',
@@ -95,6 +99,7 @@ export const SEARCH_LOCALES: AkariLocaleBundle<SearchMessages> = {
     label: '문서 검색',
     shortcutLabel: '{label}, 단축키 {shortcut}',
     close: '검색 닫기',
+    clear: '검색어 지우기',
     introTitle: '문서 검색',
     introText: '페이지 제목, 컴포넌트 이름 또는 본문의 단어를 입력하세요.',
     introShortcut: '{keys}로 언제든지 열 수 있습니다',
@@ -117,6 +122,7 @@ export const SEARCH_LOCALES: AkariLocaleBundle<SearchMessages> = {
     label: 'Rechercher dans la documentation',
     shortcutLabel: '{label}, raccourci {shortcut}',
     close: 'Fermer la recherche',
+    clear: 'Effacer la recherche',
     introTitle: 'Rechercher dans la documentation',
     introText:
       "Saisissez le titre d'une page, le nom d'un composant ou des mots du texte.",
@@ -141,6 +147,7 @@ export const SEARCH_LOCALES: AkariLocaleBundle<SearchMessages> = {
     label: 'البحث في التوثيق',
     shortcutLabel: '{label}، الاختصار {shortcut}',
     close: 'إغلاق البحث',
+    clear: 'مسح البحث',
     introTitle: 'ابحث في التوثيق',
     introText: 'اكتب عنوان صفحة أو اسم مكوّن أو كلمات من النص.',
     introShortcut: 'اضغط {keys} لفتحه في أي وقت',

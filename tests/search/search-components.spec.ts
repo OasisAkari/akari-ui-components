@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, createSSRApp, defineComponent, h, nextTick, provide, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -980,5 +982,338 @@ describe('SSR, component mounts, and createSearchPlugin', () => {
     plugin.setup?.({ app })
     expect(app.component('SearchDock')).toBe(SearchDock)
     expect(app.component('SearchTrigger')).toBe(SearchTrigger)
+  })
+})
+
+describe('SearchDialog responsive layouts, visualViewport, IME guard, and 0px morph radius', () => {
+  function mockDialogMethods(): void {
+    if (typeof HTMLDialogElement !== 'undefined') {
+      if (!('showModal' in HTMLDialogElement.prototype)) {
+        Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+          configurable: true,
+          value(this: HTMLDialogElement) {
+            this.setAttribute('open', '')
+          },
+        })
+      }
+      if (!('close' in HTMLDialogElement.prototype)) {
+        Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+          configurable: true,
+          value(this: HTMLDialogElement) {
+            this.removeAttribute('open')
+            this.dispatchEvent(new Event('close'))
+          },
+        })
+      }
+    }
+  }
+
+  function mockMatchMedia(mobile: boolean) {
+    let matches = mobile
+    const listeners = new Set<(event: MediaQueryListEvent) => void>()
+    const mql = {
+      get matches() {
+        return matches
+      },
+      media: '(max-width: 767px)',
+      onchange: null,
+      addEventListener: (_: string, cb: (event: MediaQueryListEvent) => void) => listeners.add(cb),
+      removeEventListener: (_: string, cb: (event: MediaQueryListEvent) => void) => listeners.delete(cb),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    }
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      ...mql,
+      media: query,
+      get matches() {
+        return query.includes('max-width: 767px') ? matches : false
+      },
+    }) as unknown as MediaQueryList)
+    return {
+      setMobile(next: boolean) {
+        matches = next
+        for (const cb of listeners) cb({ matches: next } as MediaQueryListEvent)
+      },
+    }
+  }
+
+  function mockVisualViewport(initial: { width: number; height: number; offsetTop: number }) {
+    const state = { ...initial }
+    const addEventListener = vi.fn()
+    const removeEventListener = vi.fn()
+    const handlers = new Map<string, Set<EventListener>>()
+
+    const vv = {
+      get width() {
+        return state.width
+      },
+      get height() {
+        return state.height
+      },
+      get offsetTop() {
+        return state.offsetTop
+      },
+      offsetLeft: 0,
+      pageLeft: 0,
+      pageTop: 0,
+      scale: 1,
+      addEventListener: addEventListener.mockImplementation((type: string, cb: EventListener) => {
+        if (!handlers.has(type)) handlers.set(type, new Set())
+        handlers.get(type)!.add(cb)
+      }),
+      removeEventListener: removeEventListener.mockImplementation((type: string, cb: EventListener) => {
+        handlers.get(type)?.delete(cb)
+      }),
+      dispatchEvent: vi.fn(() => true),
+    }
+
+    const prev = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: vv,
+    })
+    cleanups.push(() => {
+      if (prev) {
+        Object.defineProperty(window, 'visualViewport', prev)
+      } else {
+        // @ts-expect-error test cleanup
+        delete window.visualViewport
+      }
+    })
+
+    return {
+      vv,
+      addEventListener,
+      removeEventListener,
+      emit(type: 'resize' | 'scroll', next?: Partial<typeof state>) {
+        if (next) Object.assign(state, next)
+        for (const cb of handlers.get(type) ?? []) {
+          cb(new Event(type))
+        }
+      },
+    }
+  }
+
+  it('resolves SearchDialog type and mobileLayout via 4-tier variants (prop > page > preset > default)', async () => {
+    mockDialogMethods()
+    mockMatchMedia(true)
+
+    const pageVariants = ref<AkariVariantMap>({})
+    const presetVariants = ref<AkariVariantMap>({
+      SearchDialog: { type: 'top-sheet', mobileLayout: 'modal' },
+    })
+    const explicitType = ref<'auto' | 'modal' | 'fullscreen' | 'top-sheet' | undefined>(undefined)
+    const explicitMobile = ref<'fullscreen' | 'top-sheet' | 'modal' | undefined>(undefined)
+    let api!: AkariSearchApi
+
+    const Tree = defineComponent({
+      setup() {
+        api = provideSearch({ search: async () => [] })
+        return () =>
+          h(SearchDialog, {
+            type: explicitType.value,
+            mobileLayout: explicitMobile.value,
+          })
+      },
+    })
+    const Provider = defineComponent({
+      setup() {
+        provideUiContext(() => ({ pageVariants: pageVariants.value }))
+        provideUiVariants(() => presetVariants.value)
+        return () => h(Tree)
+      },
+    })
+
+    const container = mount(() => h(Provider))
+    api.openSearch()
+    await nextTick()
+    const dialog = container.querySelector<HTMLElement>('.akari-search-dialog')!
+    expect(dialog.getAttribute('data-type')).toBe('top-sheet')
+    expect(dialog.getAttribute('data-layout')).toBe('top-sheet')
+
+    // Page variant overrides preset
+    pageVariants.value = { SearchDialog: { type: 'auto', mobileLayout: 'modal' } }
+    await nextTick()
+    expect(dialog.getAttribute('data-type')).toBe('auto')
+    expect(dialog.getAttribute('data-layout')).toBe('modal')
+
+    // Explicit prop overrides page variant
+    explicitMobile.value = 'top-sheet'
+    await nextTick()
+    expect(dialog.getAttribute('data-layout')).toBe('top-sheet')
+
+    explicitType.value = 'fullscreen'
+    await nextTick()
+    expect(dialog.getAttribute('data-type')).toBe('fullscreen')
+    expect(dialog.getAttribute('data-layout')).toBe('fullscreen')
+  })
+
+  it('resolves type="auto" to modal on desktop, fullscreen on mobile, and honors mobileLayout="top-sheet"', async () => {
+    mockDialogMethods()
+    const media = mockMatchMedia(false)
+    let api!: AkariSearchApi
+    const mobileLayout = ref<'fullscreen' | 'top-sheet' | 'modal'>('fullscreen')
+
+    const Tree = defineComponent({
+      setup() {
+        api = provideSearch({ search: async () => [] })
+        return () => h(SearchDialog, { type: 'auto', mobileLayout: mobileLayout.value })
+      },
+    })
+
+    const container = mount(() => h(Tree))
+    api.openSearch()
+    await nextTick()
+    const dialog = container.querySelector<HTMLElement>('.akari-search-dialog')!
+    expect(dialog.getAttribute('data-layout')).toBe('modal')
+
+    media.setMobile(true)
+    await nextTick()
+    expect(dialog.getAttribute('data-layout')).toBe('fullscreen')
+
+    mobileLayout.value = 'top-sheet'
+    await nextTick()
+    expect(dialog.getAttribute('data-layout')).toBe('top-sheet')
+  })
+
+  it('tracks window.visualViewport resize/scroll while open and detaches listeners on close and unmount', async () => {
+    mockDialogMethods()
+    mockMatchMedia(true)
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+    const viewport = mockVisualViewport({ width: 390, height: 800, offsetTop: 0 })
+    let api!: AkariSearchApi
+
+    const Tree = defineComponent({
+      setup() {
+        api = provideSearch({ search: async () => [] })
+        return () => h(SearchDialog, { type: 'auto' })
+      },
+    })
+
+    const container = mount(() => h(Tree))
+    api.openSearch()
+    await nextTick()
+
+    const dialog = container.querySelector<HTMLElement>('.akari-search-dialog')!
+    expect(viewport.addEventListener).toHaveBeenCalledWith('resize', expect.any(Function))
+    expect(viewport.addEventListener).toHaveBeenCalledWith('scroll', expect.any(Function))
+    expect(dialog.style.getPropertyValue('--akari-search-vp-top')).toBe('0px')
+    expect(dialog.style.getPropertyValue('--akari-search-vp-height')).toBe('800px')
+    expect(dialog.style.getPropertyValue('--akari-search-kb-inset')).toBe('0px')
+    expect(dialog.hasAttribute('data-keyboard-open')).toBe(false)
+
+    // Keyboard opens (height drops by 320px) and shifts offsetTop.
+    viewport.emit('resize', { height: 480, offsetTop: 24 })
+    await nextTick()
+    expect(dialog.style.getPropertyValue('--akari-search-vp-top')).toBe('24px')
+    expect(dialog.style.getPropertyValue('--akari-search-vp-height')).toBe('480px')
+    expect(dialog.style.getPropertyValue('--akari-search-kb-inset')).toBe('296px')
+    expect(dialog.hasAttribute('data-keyboard-open')).toBe(true)
+
+    // Scroll updates offsetTop cleanly.
+    viewport.emit('scroll', { offsetTop: 40 })
+    await nextTick()
+    expect(dialog.style.getPropertyValue('--akari-search-vp-top')).toBe('40px')
+    expect(dialog.style.getPropertyValue('--akari-search-kb-inset')).toBe('280px')
+
+    // Closing removes visualViewport listeners.
+    api.closeSearch()
+    await nextTick()
+    expect(viewport.removeEventListener).toHaveBeenCalledWith('resize', expect.any(Function))
+    expect(viewport.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function))
+
+    // Re-open then unmount also detaches listeners cleanly.
+    viewport.removeEventListener.mockClear()
+    api.openSearch()
+    await nextTick()
+    cleanups.pop()?.()
+    expect(viewport.removeEventListener).toHaveBeenCalledWith('resize', expect.any(Function))
+    expect(viewport.removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function))
+  })
+
+  it('renders fullscreen back & conditional clear buttons with mobile input hints', async () => {
+    mockDialogMethods()
+    mockMatchMedia(true)
+    let api!: AkariSearchApi
+
+    const Tree = defineComponent({
+      setup() {
+        api = provideSearch({ search: async () => SAMPLE_RESULTS, debounce: 0 })
+        return () => h(SearchDialog, { type: 'fullscreen' })
+      },
+    })
+
+    const container = mount(() => h(Tree))
+    api.openSearch()
+    await nextTick()
+
+    const input = container.querySelector<HTMLInputElement>('#akari-search-input')!
+    expect(input.getAttribute('enterkeyhint')).toBe('search')
+    expect(input.getAttribute('inputmode')).toBe('search')
+
+    const backBtn = container.querySelector<HTMLElement>('.akari-search-dialog__back')!
+    expect(backBtn).not.toBeNull()
+    const backIcon = backBtn.querySelector('m3e-icon') as (Element & { name?: string }) | null
+    expect(backIcon?.getAttribute('name') ?? backIcon?.name).toBe('arrow_back')
+    expect(container.querySelector('.akari-search-dialog__clear')).toBeNull()
+
+    api.setQuery('guide')
+    await nextTick()
+    const clearBtn = container.querySelector<HTMLElement>('.akari-search-dialog__clear')!
+    expect(clearBtn).not.toBeNull()
+
+    // Clicking clear empties query without closing the dialog.
+    clearBtn.click()
+    await nextTick()
+    expect(api.query.value).toBe('')
+    expect(api.isOpen.value).toBe(true)
+    expect(container.querySelector('.akari-search-dialog__clear')).toBeNull()
+
+    // Clicking back button closes the dialog.
+    backBtn.click()
+    await nextTick()
+    expect(api.isOpen.value).toBe(false)
+  })
+
+  it('ignores Safari IME confirmation keyCode 229 on Enter', async () => {
+    vi.useFakeTimers()
+    const navigated: string[] = []
+    let api!: AkariSearchApi
+
+    const Tree = defineComponent({
+      setup() {
+        api = provideSearch({
+          search: async () => SAMPLE_RESULTS,
+          debounce: 0,
+          navigate: (href) => {
+            navigated.push(href)
+          },
+        })
+        return () => h('div')
+      },
+    })
+    mount(() => h(Tree))
+
+    api.openSearch()
+    api.setQuery('guide')
+    await vi.advanceTimersByTimeAsync(0)
+    await nextTick()
+    expect(api.results.value).toHaveLength(3)
+
+    const imeEnter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+    Object.defineProperty(imeEnter, 'keyCode', { value: 229 })
+    api.handleInputKeydown(imeEnter)
+    expect(navigated).toEqual([])
+    expect(api.isOpen.value).toBe(true)
+  })
+
+  it('preserves 0px panel border-radius in useContainerTransform (fullscreen mode)', () => {
+    const source = readFileSync(
+      resolve(import.meta.dirname, '../../src/motion/useContainerTransform.ts'),
+      'utf8',
+    )
+    expect(source).toContain('const parsedRadius = Number.parseFloat(panelStyle.borderTopLeftRadius)')
+    expect(source).toContain('Number.isFinite(parsedRadius) ? parsedRadius : 28')
   })
 })

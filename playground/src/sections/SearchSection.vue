@@ -11,6 +11,7 @@ import {
 } from '../../../src/motion'
 import {
   SearchDock,
+  useSearch,
   type AkariSearchDockAlign,
   type AkariSearchDockVariant,
 } from '../../../src/search'
@@ -19,16 +20,49 @@ import WbSlider from '../components/WbSlider.vue'
 import WbSwitch from '../components/WbSwitch.vue'
 import WbTextField from '../components/WbTextField.vue'
 
+type SearchDialogTypeOption = 'auto' | 'modal' | 'fullscreen' | 'top-sheet'
+type SearchDialogMobileLayoutOption = 'fullscreen' | 'top-sheet' | 'modal'
+
+const SEARCH_DIALOG_TYPE_OPTIONS: readonly SearchDialogTypeOption[] = [
+  'auto',
+  'fullscreen',
+  'top-sheet',
+  'modal',
+]
+const SEARCH_DIALOG_MOBILE_LAYOUT_OPTIONS: readonly SearchDialogMobileLayoutOption[] = [
+  'fullscreen',
+  'top-sheet',
+  'modal',
+]
+
 const props = defineProps<{
   motionScheme: AkariMotionScheme
   searchLatencyMs: number
   searchSimulateError: boolean
+  searchDialogType: SearchDialogTypeOption
+  searchDialogMobileLayout: SearchDialogMobileLayoutOption
 }>()
 
 const emit = defineEmits<{
   'update:searchLatencyMs': [value: number]
   'update:searchSimulateError': [value: boolean]
+  'update:searchDialogType': [value: SearchDialogTypeOption]
+  'update:searchDialogMobileLayout': [value: SearchDialogMobileLayoutOption]
 }>()
+
+const search = useSearch()
+
+function onSearchDialogTypeChange(value: string): void {
+  if (SEARCH_DIALOG_TYPE_OPTIONS.includes(value as SearchDialogTypeOption)) {
+    emit('update:searchDialogType', value as SearchDialogTypeOption)
+  }
+}
+
+function onSearchDialogMobileLayoutChange(value: string): void {
+  if (SEARCH_DIALOG_MOBILE_LAYOUT_OPTIONS.includes(value as SearchDialogMobileLayoutOption)) {
+    emit('update:searchDialogMobileLayout', value as SearchDialogMobileLayoutOption)
+  }
+}
 
 // 1. SearchDock live lab controls
 const dockVariantOptions = [
@@ -174,6 +208,33 @@ const reducedMotion = computed(() => prefersReducedMotion())
           label="Simulate search error"
           @update:model-value="emit('update:searchSimulateError', $event)"
         />
+      </div>
+
+      <div class="wb-controls sm-dialog-controls">
+        <span class="sm-dock-landing__label">SearchDialog Mobile Layout</span>
+        <WbSelect
+          :model-value="searchDialogType"
+          label="type"
+          :options="SEARCH_DIALOG_TYPE_OPTIONS"
+          compact
+          @update:model-value="onSearchDialogTypeChange"
+        />
+        <WbSelect
+          :model-value="searchDialogMobileLayout"
+          label="mobileLayout"
+          :options="SEARCH_DIALOG_MOBILE_LAYOUT_OPTIONS"
+          compact
+          @update:model-value="onSearchDialogMobileLayoutChange"
+        />
+        <m3e-button
+          variant="tonal"
+          size="small"
+          shape="rounded"
+          @click="search?.openSearch()"
+        >
+          <m3e-icon slot="icon" name="search" />
+          Open SearchDialog
+        </m3e-button>
       </div>
 
       <div class="wb-stage">
@@ -324,6 +385,13 @@ const reducedMotion = computed(() => prefersReducedMotion())
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 13px;
   line-height: 18px;
+}
+
+.sm-dialog-controls {
+  align-items: center;
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
 }
 
 .sm-dock-landing {

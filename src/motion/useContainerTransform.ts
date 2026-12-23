@@ -301,7 +301,8 @@ export function useContainerTransform(
       anchor.getBoundingClientRect(),
       panelStyle.direction === 'rtl',
     )
-    const radius = Number.parseFloat(panelStyle.borderTopLeftRadius) || 28
+    const parsedRadius = Number.parseFloat(panelStyle.borderTopLeftRadius)
+    const radius = Number.isFinite(parsedRadius) ? parsedRadius : 28
 
     return {
       collapsedTransform: `translate(${morph.translateX}px, ${morph.translateY}px)`,
