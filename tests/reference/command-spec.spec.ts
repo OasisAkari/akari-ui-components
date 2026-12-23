@@ -375,6 +375,29 @@ describe('CommandSpec', () => {
     expect(explicitSyntaxBeatsPrefix).toContain('data-syntax="pattern"')
     expect(explicitSyntaxBeatsPrefix).toContain('>^ok$<')
     expect(explicitSyntaxBeatsPrefix).not.toContain('~^ok$')
+
+    const explicitCliSuppressesPrefix = await renderWithProviders(
+      CommandSpec,
+      { usage: 'akari doctor', syntax: 'cli' },
+      {
+        referenceData: { commandPrefix: '!' },
+      },
+    )
+    expect(explicitCliSuppressesPrefix).toContain('data-syntax="cli"')
+    expect(explicitCliSuppressesPrefix).toContain('>akari doctor<')
+    expect(explicitCliSuppressesPrefix).not.toContain('!akari doctor')
+
+    const presetCliSuppressesPrefix = await renderWithProviders(
+      CommandSpec,
+      { usage: 'akari doctor' },
+      {
+        variants: { CommandSpec: { syntax: 'cli' } },
+        referenceData: { commandPrefix: '!' },
+      },
+    )
+    expect(presetCliSuppressesPrefix).toContain('data-syntax="cli"')
+    expect(presetCliSuppressesPrefix).toContain('>akari doctor<')
+    expect(presetCliSuppressesPrefix).not.toContain('!akari doctor')
   })
 
   it('supports all 6 locales and message overrides', async () => {

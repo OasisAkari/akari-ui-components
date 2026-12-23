@@ -91,7 +91,7 @@ const effectiveSyntax = computed<CommandSpecSyntax>(() => {
 const usages = computed<string[]>(() => (Array.isArray(props.usage) ? props.usage : [props.usage]))
 
 const effectivePrefix = computed<string>(() => {
-  if (effectiveSyntax.value === 'pattern') {
+  if (effectiveSyntax.value !== 'prefix') {
     return ''
   }
   return props.prefix !== undefined ? props.prefix : (refData.value.commandPrefix ?? '')
