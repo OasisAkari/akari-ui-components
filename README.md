@@ -86,7 +86,7 @@ Invalid values outside `allowed` are skipped cleanly.
 
 | Subpath | Component | `type` Values | Default | Notes |
 | --- | --- | --- | --- | --- |
-| `primitives` | `DocHint` | `'pill' \| 'icon' \| 'underline'` | `'pill'` | Uses `uiContext.contentSelector` |
+| `primitives` | `DocHint` | `'pill' \| 'badge' \| 'icon' \| 'underline'` | `'pill'` | Uses `uiContext.contentSelector` |
 | `primitives` | `ImagePreview` | `'tinted' \| 'neutral'` | `'tinted'` | `teleportTo` prop or `uiContext.teleportTarget` |
 | `prose` | `CalloutBox` | `'tonal' \| 'outlined' \| 'accent-bar'` | `'tonal'` | Collapsible toggle |
 | `prose` | `LinkCard` | `'compact' \| 'cover' \| 'post'` | `'compact'` | `imageFit?: 'contain' \| 'cover' \| 'pixelated'` |

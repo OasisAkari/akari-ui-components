@@ -10,7 +10,7 @@ import {
 import { AKARI_UI_CONTEXT_KEY, AKARI_UI_VARIANTS_KEY } from './symbols'
 
 export interface AkariComponentVariants {
-  DocHint?: { type?: 'pill' | 'icon' | 'underline'; [key: string]: unknown }
+  DocHint?: { type?: 'pill' | 'badge' | 'icon' | 'underline'; [key: string]: unknown }
   ImagePreview?: { type?: 'tinted' | 'neutral'; [key: string]: unknown }
   CalloutBox?: { type?: 'tonal' | 'outlined' | 'accent-bar'; [key: string]: unknown }
   LinkCard?: {

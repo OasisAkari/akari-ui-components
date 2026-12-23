@@ -88,6 +88,7 @@ const BADGE_ICON_SVG = svgDataUrl(`
 const hintTypeOptions = [
   { value: 'inherit', label: 'inherit (preset)' },
   { value: 'pill', label: 'pill' },
+  { value: 'badge', label: 'badge' },
   { value: 'icon', label: 'icon' },
   { value: 'underline', label: 'underline' },
 ]

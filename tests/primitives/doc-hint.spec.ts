@@ -385,4 +385,46 @@ describe('DocHint', () => {
     expect(endHtml).not.toContain('doc-hint--align-end')
     expect(endHtml).toContain('position="above-before"')
   })
+
+  it('renders type="badge" as an always-expanded inline phrase-level badge via prop, preset, and page variant', async () => {
+    const assertBadge = (html: string, expectedLabel: string) => {
+      expect(html.startsWith('<p>')).toBe(true)
+      expect(html.endsWith('</p>')).toBe(true)
+      const innerHtml = html.slice(3, -4)
+      expect(innerHtml).not.toMatch(/<(?:div|p|section|aside|ul|ol|h[1-6])\b/i)
+      expect(html).toContain('data-type="badge"')
+      expect(html).toContain('doc-hint--type-badge')
+      expect(html).toContain('class="doc-hint__icon"')
+      expect(html).toContain(`<span class="doc-hint__label">${expectedLabel}</span>`)
+      expect(html).toContain('class="doc-hint__cue"')
+      expect(html).toContain('name="keyboard_arrow_down"')
+      expect(html).not.toContain('class="doc-hint__expand"')
+    }
+
+    const fromProp = await renderDocHint({
+      kind: 'tip',
+      type: 'badge',
+      label: 'Always visible',
+      expandDirection: 'start',
+      text: 'Body',
+    })
+    assertBadge(fromProp, 'Always visible')
+    expect(fromProp).toContain('doc-hint--align-end')
+
+    const fromPreset = await renderDocHint(
+      { kind: 'rule', label: 'Preset badge', text: 'Body' },
+      { variants: { DocHint: { type: 'badge' } } },
+    )
+    assertBadge(fromPreset, 'Preset badge')
+    expect(fromPreset).not.toContain('doc-hint--align-end')
+
+    const fromPage = await renderDocHint(
+      { kind: 'detail', label: 'Page badge', text: 'Body' },
+      {
+        variants: { DocHint: { type: 'icon' } },
+        context: { pageVariants: { DocHint: { type: 'badge' } } },
+      },
+    )
+    assertBadge(fromPage, 'Page badge')
+  })
 })

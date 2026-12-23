@@ -12,7 +12,7 @@ export type DocHintPosition =
   | 'below-before'
   | 'below-after'
 export type DocHintExpandDirection = 'auto' | 'start' | 'end'
-export type DocHintType = 'pill' | 'icon' | 'underline'
+export type DocHintType = 'pill' | 'badge' | 'icon' | 'underline'
 
 export type DocHintProps = {
   label?: string
@@ -24,7 +24,7 @@ export type DocHintProps = {
   type?: DocHintType
 }
 
-const DOC_HINT_TYPES = ['pill', 'icon', 'underline'] as const
+const DOC_HINT_TYPES = ['pill', 'badge', 'icon', 'underline'] as const
 
 // Track the single currently open hint per Vue App instance across tooltips and sheets.
 const appClosers = new WeakMap<App, () => void>()
@@ -480,7 +480,9 @@ function clampTooltipToViewport(): void {
   const currentBottomEdge = currentTopEdge + height
 
   const anchorEl =
-    resolvedType.value === 'underline' ? triggerEl.value : (rootEl.value ?? triggerEl.value)
+    resolvedType.value === 'underline' || resolvedType.value === 'badge'
+      ? triggerEl.value
+      : (rootEl.value ?? triggerEl.value)
   const triggerRect = anchorEl?.getBoundingClientRect()
   const isRtl = rootEl.value ? window.getComputedStyle(rootEl.value).direction === 'rtl' : false
   const viewportWidth = window.innerWidth
@@ -846,6 +848,11 @@ onBeforeUnmount(() => {
       <template v-if="resolvedType === 'underline'">
         <span class="doc-hint__underline-text">{{ resolvedLabel }}</span>
       </template>
+      <template v-else-if="resolvedType === 'badge'">
+        <m3e-icon class="doc-hint__icon" :name="kindIcon" aria-hidden="true"></m3e-icon>
+        <span class="doc-hint__label">{{ resolvedLabel }}</span>
+        <m3e-icon class="doc-hint__cue" name="keyboard_arrow_down" aria-hidden="true"></m3e-icon>
+      </template>
       <template v-else>
         <m3e-icon class="doc-hint__icon" :name="kindIcon" aria-hidden="true"></m3e-icon>
         <span
@@ -1092,6 +1099,40 @@ onBeforeUnmount(() => {
 .doc-hint--type-icon .doc-hint__trigger {
   inline-size: 20px;
   padding: 3px;
+}
+
+/* Variant: badge (in-flow pill with label visible by default). */
+.doc-hint--type-badge {
+  inline-size: auto;
+  block-size: auto;
+  vertical-align: middle;
+}
+
+.doc-hint--type-badge .doc-hint__trigger {
+  position: relative;
+  inset: auto;
+  inline-size: auto;
+  max-inline-size: min(100%, calc(100vw - 24px));
+  block-size: 20px;
+  gap: 3px;
+  padding-block: 3px;
+  padding-inline: 5px 4px;
+}
+
+.doc-hint--type-badge.doc-hint--align-end .doc-hint__trigger {
+  flex-direction: row-reverse;
+  padding-inline: 4px 5px;
+}
+
+.doc-hint--type-badge .doc-hint__label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline: 0;
+}
+
+.doc-hint--type-badge .doc-hint__cue {
+  padding-inline: 0;
 }
 
 /* Variant: underline (editorial inline dotted/dashed text trigger). */
