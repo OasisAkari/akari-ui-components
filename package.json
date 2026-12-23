@@ -4,6 +4,28 @@
   "type": "module",
   "private": false,
   "description": "Reusable, framework-agnostic Vue 3 UI components, composables, and GPU detection.",
+  "license": "MIT",
+  "author": "OasisAkari",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OasisAkari/akari-ui-components.git"
+  },
+  "homepage": "https://github.com/OasisAkari/akari-ui-components#readme",
+  "bugs": {
+    "url": "https://github.com/OasisAkari/akari-ui-components/issues"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "m3e",
+    "material-3",
+    "ui-components",
+    "docs",
+    "gpu-detection"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -62,7 +84,7 @@
     "build": "vite build && vue-tsc -p tsconfig.build.json --declaration --emitDeclarationOnly",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
-    "prepare": "npm run build",
+    "prepack": "npm run build",
     "dev": "vite --config playground/vite.config.ts",
     "build:playground": "vite build --config playground/vite.config.ts",
     "preview:playground": "vite preview --config playground/vite.config.ts"

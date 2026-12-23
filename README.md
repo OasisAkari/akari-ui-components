@@ -266,6 +266,24 @@ npm run build:playground
 npm run preview:playground
 ```
 
+## Publishing (GitHub Actions)
+
+CI runs on every push to `main` and every pull request (`.github/workflows/ci.yml`). Releases publish to npm via `.github/workflows/publish.yml` with provenance enabled.
+
+### Authentication Options
+
+- **OIDC Trusted Publishing (recommended)**: Configure `OasisAkari/akari-ui-components` and `publish.yml` as a Trusted Publisher in npmjs package settings. No secret token is required.
+- **`NPM_TOKEN` fallback**: Alternatively, add an `NPM_TOKEN` repository secret with publish permission. The workflow writes `_authToken` to a temporary `NPM_CONFIG_USERCONFIG` only when `NPM_TOKEN` is non-empty, so empty tokens never interfere with OIDC.
+
+### Releasing a New Version
+
+```bash
+npm version patch   # or minor / major / prerelease
+git push origin main --follow-tags
+```
+
+The `v*` tag triggers `publish.yml`, which verifies the tag matches `package.json#version`, runs `typecheck`, clean `build`, `test`, and `npm pack --dry-run`, and publishes to `latest` (or `next` for prerelease versions).
+
 ## Development
 
 ```bash

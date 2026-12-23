@@ -1,0 +1,91 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run npm publish --dry-run instead of publishing'
+        required: false
+        type: boolean
+        default: false
+      dist_tag:
+        description: 'npm dist-tag (auto picks next for prereleases, latest otherwise)'
+        required: false
+        type: choice
+        default: auto
+        options:
+          - auto
+          - latest
+          - next
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Upgrade npm for OIDC Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify tag matches package.json version
+        if: github.ref_type == 'tag'
+        run: |
+          EXPECTED="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$EXPECTED" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version ($EXPECTED)"
+            exit 1
+          fi
+
+      - name: Full verification gate
+        run: npm run typecheck && rm -rf dist && npm run build && npm test && npm pack --dry-run
+
+      - name: Resolve dist-tag
+        id: tag
+        run: |
+          INPUT_TAG="${{ inputs.dist_tag || 'auto' }}"
+          if [ "$INPUT_TAG" != "auto" ]; then
+            DIST_TAG="$INPUT_TAG"
+          else
+            VERSION="$(node -p "require('./package.json').version")"
+            if echo "$VERSION" | grep -q '-'; then
+              DIST_TAG="next"
+            else
+              DIST_TAG="latest"
+            fi
+          fi
+          echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "Using dist-tag: $DIST_TAG"
+
+      - name: Publish to npm
+        env:
+          DIST_TAG: ${{ steps.tag.outputs.dist_tag }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            npm publish --dry-run --access public --tag "$DIST_TAG"
+          elif [ -n "$NODE_AUTH_TOKEN" ]; then
+            TMP_NPMRC="$(mktemp)"
+            trap 'rm -f "$TMP_NPMRC"' EXIT
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > "$TMP_NPMRC"
+            NPM_CONFIG_USERCONFIG="$TMP_NPMRC" npm publish --provenance --access public --tag "$DIST_TAG"
+          else
+            npm publish --provenance --access public --tag "$DIST_TAG"
+          fi
