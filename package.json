@@ -111,7 +111,7 @@
     }
   },
   "devDependencies": {
-    "@m3e/icons": "1.0.21",
+    "@m3e/icons": "1.0.24",
     "@m3e/web": "2.10.3",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.0.0",
