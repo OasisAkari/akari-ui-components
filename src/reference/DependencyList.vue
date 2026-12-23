@@ -102,41 +102,43 @@ function toggleOpen(): void {
     :data-type="resolvedType"
   >
     <div v-if="shouldFold" class="akari-dependency-list__card" :class="{ 'is-open': isOpen }">
-      <button
-        type="button"
-        class="akari-dependency-list__trigger"
-        :aria-expanded="isOpen"
-        :aria-controls="panelId"
-        @click="toggleOpen"
-      >
-        <span class="akari-dependency-list__icon-badge" aria-hidden="true">
-          <m3e-icon class="akari-dependency-list__icon" name="package_2"></m3e-icon>
-        </span>
-        <span class="akari-dependency-list__title">{{ titleLabel }}</span>
-        <span class="akari-dependency-list__count">{{ parsedItems.length }}</span>
-        <span class="akari-dependency-list__spacer" aria-hidden="true"></span>
-        <span class="akari-dependency-list__action">{{ toggleLabel }}</span>
-        <span class="akari-dependency-list__chevron-wrap" aria-hidden="true">
-          <m3e-icon
-            class="akari-dependency-list__chevron"
-            name="keyboard_arrow_down"
-          ></m3e-icon>
-        </span>
-      </button>
-      <div
-        :id="panelId"
-        class="akari-dependency-list__collapse"
-        :aria-hidden="!isOpen"
-        :inert="!isOpen ? true : undefined"
-      >
-        <div class="akari-dependency-list__collapse-inner">
-          <div class="akari-dependency-list__divider" aria-hidden="true"></div>
-          <ul class="akari-dependency-list__grid">
-            <li v-for="item in parsedItems" :key="item.raw" class="akari-dependency-list__tile">
-              <code class="akari-dependency-list__name">{{ item.name }}</code>
-              <span v-if="item.spec" class="akari-dependency-list__spec">{{ item.spec }}</span>
-            </li>
-          </ul>
+      <div class="akari-dependency-list__surface">
+        <button
+          type="button"
+          class="akari-dependency-list__trigger"
+          :aria-expanded="isOpen"
+          :aria-controls="panelId"
+          @click="toggleOpen"
+        >
+          <span class="akari-dependency-list__icon-badge" aria-hidden="true">
+            <m3e-icon class="akari-dependency-list__icon" name="package_2"></m3e-icon>
+          </span>
+          <span class="akari-dependency-list__title">{{ titleLabel }}</span>
+          <span class="akari-dependency-list__count">{{ parsedItems.length }}</span>
+          <span class="akari-dependency-list__spacer" aria-hidden="true"></span>
+          <span class="akari-dependency-list__action">{{ toggleLabel }}</span>
+          <span class="akari-dependency-list__chevron-wrap" aria-hidden="true">
+            <m3e-icon
+              class="akari-dependency-list__chevron"
+              name="keyboard_arrow_down"
+            ></m3e-icon>
+          </span>
+        </button>
+        <div
+          :id="panelId"
+          class="akari-dependency-list__collapse"
+          :aria-hidden="!isOpen"
+          :inert="!isOpen ? true : undefined"
+        >
+          <div class="akari-dependency-list__collapse-inner">
+            <div class="akari-dependency-list__divider" aria-hidden="true"></div>
+            <ul class="akari-dependency-list__grid">
+              <li v-for="item in parsedItems" :key="item.raw" class="akari-dependency-list__tile">
+                <code class="akari-dependency-list__name">{{ item.name }}</code>
+                <span v-if="item.spec" class="akari-dependency-list__spec">{{ item.spec }}</span>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
@@ -172,11 +174,17 @@ function toggleOpen(): void {
 }
 
 .akari-dependency-list__card {
+  --_card-radius: var(--akari-ui-deps-radius, var(--md-sys-shape-corner-extra-large, 24px));
   position: relative;
   border: none;
-  border-radius: var(--akari-ui-deps-radius, var(--md-sys-shape-corner-extra-large, 24px));
-  background: var(--md-sys-color-surface-container-low, #f7f2fa);
+  border-radius: var(--_card-radius);
   overflow: visible;
+}
+
+.akari-dependency-list__surface {
+  border-radius: inherit;
+  background: var(--md-sys-color-surface-container-low, #f7f2fa);
+  overflow: hidden;
 }
 
 .akari-dependency-list__card::after {
@@ -212,7 +220,7 @@ function toggleOpen(): void {
   margin: 0;
   padding: 12px 14px;
   border: none;
-  border-radius: inherit;
+  border-radius: 0;
   background: transparent;
   color: var(--md-sys-color-on-surface, #1d1b20);
   font: inherit;
@@ -226,11 +234,6 @@ function toggleOpen(): void {
     var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
-.akari-dependency-list__card.is-open .akari-dependency-list__trigger {
-  border-end-start-radius: 0;
-  border-end-end-radius: 0;
-}
-
 .akari-dependency-list__trigger:hover {
   background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 6%, transparent);
 }
@@ -242,7 +245,12 @@ function toggleOpen(): void {
 .akari-dependency-list__trigger:focus-visible {
   outline: 3px solid var(--md-sys-color-primary, #6750a4);
   outline-offset: -3px;
-  border-radius: inherit;
+  border-start-start-radius: var(--_card-radius);
+  border-start-end-radius: var(--_card-radius);
+}
+
+.akari-dependency-list__card:not(.is-open) .akari-dependency-list__trigger:focus-visible {
+  border-radius: var(--_card-radius);
 }
 
 .akari-dependency-list__icon-badge {
@@ -328,9 +336,6 @@ function toggleOpen(): void {
 .akari-dependency-list__collapse {
   display: grid;
   grid-template-rows: 0fr;
-  border-end-start-radius: inherit;
-  border-end-end-radius: inherit;
-  overflow: hidden;
   transition: grid-template-rows var(--md-sys-motion-duration-medium-2, 300ms)
     var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
