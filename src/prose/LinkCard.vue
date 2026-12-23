@@ -232,12 +232,10 @@ const rootTag = computed(() => {
   text-decoration: none;
   overflow: hidden;
   transition:
-    border-color var(--md-sys-motion-duration-short-3, 150ms)
-      var(--md-sys-motion-easing-standard, ease),
-    background-color var(--md-sys-motion-duration-short-3, 150ms)
-      var(--md-sys-motion-easing-standard, ease),
-    box-shadow var(--md-sys-motion-duration-short-3, 150ms)
-      var(--md-sys-motion-easing-standard, ease);
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .link-card {
@@ -247,10 +245,21 @@ const rootTag = computed(() => {
 a.link-card:hover {
   border-color: var(--md-sys-color-primary, #6750a4);
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
+  box-shadow:
+    0 2px 10px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 12%, transparent),
+    0 1px 4px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
+  transform: translateY(-2px);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:hover {
   background: var(--md-sys-color-surface-container, #211f26);
+  box-shadow:
+    0 4px 16px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 40%, transparent),
+    0 2px 6px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
+}
+
+a.link-card:active {
+  transform: translateY(0) scale(0.992);
 }
 
 a.link-card:focus-visible {
@@ -300,6 +309,11 @@ a.link-card:focus-visible {
   inline-size: 100%;
   block-size: 100%;
   margin: 0;
+  transition: transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
+}
+
+a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
+  transform: scale(1.03);
 }
 
 /* compact */
@@ -437,6 +451,14 @@ a.link-card:focus-visible {
 .link-card__footer :deep(m3e-icon) {
   --m3e-icon-size: 14px;
   flex: none;
+  transition:
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+a.link-card:hover .link-card__footer :deep(m3e-icon) {
+  color: var(--md-sys-color-primary, #6750a4);
+  transform: scale(1.1);
 }
 
 .link-card__host {
@@ -470,8 +492,17 @@ a.link-card:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .link-card {
+  .link-card,
+  .link-card__media img,
+  .link-card__footer :deep(m3e-icon) {
     transition: none;
+  }
+
+  a.link-card:hover,
+  a.link-card:active,
+  a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated),
+  a.link-card:hover .link-card__footer :deep(m3e-icon) {
+    transform: none;
   }
 }
 </style>

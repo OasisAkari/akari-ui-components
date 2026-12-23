@@ -583,65 +583,69 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <form
-      v-if="editorOpen"
-      ref="editor"
-      class="akari-review__editor"
-      :class="{ 'akari-review__editor--compact': isCompact }"
-      :style="editorStyle"
-      :aria-label="t('editorLabel')"
-      @submit.prevent="save"
-      @click.stop
-    >
-      <p class="akari-review__quote">{{ quote }}</p>
-      <div
-        v-if="activeQuickPhrases.length"
-        class="akari-review__phrases"
-        :aria-label="t('quickPhrasesLabel')"
+    <Transition name="akari-review-pop">
+      <form
+        v-if="editorOpen"
+        ref="editor"
+        class="akari-review__editor"
+        :class="{ 'akari-review__editor--compact': isCompact }"
+        :style="editorStyle"
+        :aria-label="t('editorLabel')"
+        @submit.prevent="save"
+        @click.stop
       >
-        <span class="akari-review__phrases-label">{{ t('quickPhrasesLabel') }}</span>
-        <button
-          v-for="phrase in activeQuickPhrases"
-          :key="phrase"
-          type="button"
-          @click="insertPhrase(phrase)"
+        <p class="akari-review__quote">{{ quote }}</p>
+        <div
+          v-if="activeQuickPhrases.length"
+          class="akari-review__phrases"
+          :aria-label="t('quickPhrasesLabel')"
         >
-          {{ phrase }}
-        </button>
-      </div>
-      <textarea
-        ref="textarea"
-        v-model="comment"
-        rows="4"
-        :placeholder="t('commentPlaceholder')"
-      ></textarea>
-      <div class="akari-review__editor-actions">
-        <button type="button" @click="closeEditor">{{ t('cancel') }}</button>
-        <button type="submit" class="akari-review__primary">{{ t('save') }}</button>
-      </div>
-    </form>
+          <span class="akari-review__phrases-label">{{ t('quickPhrasesLabel') }}</span>
+          <button
+            v-for="phrase in activeQuickPhrases"
+            :key="phrase"
+            type="button"
+            @click="insertPhrase(phrase)"
+          >
+            {{ phrase }}
+          </button>
+        </div>
+        <textarea
+          ref="textarea"
+          v-model="comment"
+          rows="4"
+          :placeholder="t('commentPlaceholder')"
+        ></textarea>
+        <div class="akari-review__editor-actions">
+          <button type="button" @click="closeEditor">{{ t('cancel') }}</button>
+          <button type="submit" class="akari-review__primary">{{ t('save') }}</button>
+        </div>
+      </form>
+    </Transition>
 
-    <div
-      v-if="viewerOpen && activeAnnotation"
-      ref="viewer"
-      class="akari-review__viewer"
-      :class="{ 'akari-review__viewer--compact': isCompact }"
-      :style="viewerStyle"
-      role="dialog"
-      :aria-label="t('viewerLabel')"
-      @click.stop
-    >
-      <p class="akari-review__quote">{{ activeAnnotation.quote }}</p>
-      <p v-if="activeAnnotation.comment" class="akari-review__comment">
-        {{ activeAnnotation.comment }}
-      </p>
-      <div class="akari-review__editor-actions">
-        <button type="button" @click="removeActiveAnnotation">
-          {{ t('removeAnnotation') }}
-        </button>
-        <button type="button" @click="closeViewer">{{ t('close') }}</button>
+    <Transition name="akari-review-pop">
+      <div
+        v-if="viewerOpen && activeAnnotation"
+        ref="viewer"
+        class="akari-review__viewer"
+        :class="{ 'akari-review__viewer--compact': isCompact }"
+        :style="viewerStyle"
+        role="dialog"
+        :aria-label="t('viewerLabel')"
+        @click.stop
+      >
+        <p class="akari-review__quote">{{ activeAnnotation.quote }}</p>
+        <p v-if="activeAnnotation.comment" class="akari-review__comment">
+          {{ activeAnnotation.comment }}
+        </p>
+        <div class="akari-review__editor-actions">
+          <button type="button" @click="removeActiveAnnotation">
+            {{ t('removeAnnotation') }}
+          </button>
+          <button type="button" @click="closeViewer">{{ t('close') }}</button>
+        </div>
       </div>
-    </div>
+    </Transition>
   </div>
 </template>
 
@@ -702,6 +706,17 @@ onUnmounted(() => {
   color: var(--_on-surface);
   font: inherit;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-review__compact-toggle:active:not(:disabled),
+.akari-review__compact-export:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .akari-review__compact-toggle[aria-pressed='true'] {
@@ -774,6 +789,29 @@ onUnmounted(() => {
   font-size: 0.75rem;
 }
 
+.akari-review-pop-enter-active {
+  transition:
+    opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-review-pop-leave-active {
+  transition:
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    transform var(--md-sys-motion-duration-short-3, 150ms)
+      var(--md-sys-motion-easing-emphasized-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15));
+}
+
+.akari-review-pop-enter-from {
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+}
+
+.akari-review-pop-leave-to {
+  opacity: 0;
+  transform: translateY(4px) scale(0.97);
+}
+
 .akari-review__phrases button {
   min-height: 28px;
   padding: 0 9px;
@@ -784,7 +822,15 @@ onUnmounted(() => {
   font: inherit;
   font-size: 0.75rem;
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-review__phrases button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .akari-review__phrases button:hover,
@@ -807,6 +853,10 @@ onUnmounted(() => {
   font-size: 0.875rem;
   line-height: 1.5;
   resize: vertical;
+  transition:
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
 .akari-review__editor-actions {
@@ -826,12 +876,42 @@ onUnmounted(() => {
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-review__editor-actions button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .akari-review__primary {
   background: var(--_primary) !important;
   border-color: var(--_primary) !important;
   color: var(--_on-primary) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-review-pop-enter-active,
+  .akari-review-pop-leave-active,
+  .akari-review__compact-toggle,
+  .akari-review__compact-export,
+  .akari-review__phrases button,
+  .akari-review__editor textarea,
+  .akari-review__editor-actions button {
+    transition: none;
+  }
+
+  .akari-review-pop-enter-from,
+  .akari-review-pop-leave-to,
+  .akari-review__compact-toggle:active:not(:disabled),
+  .akari-review__compact-export:active:not(:disabled),
+  .akari-review__phrases button:active:not(:disabled),
+  .akari-review__editor-actions button:active:not(:disabled) {
+    transform: none;
+  }
 }
 </style>
 

@@ -485,8 +485,8 @@ onBeforeUnmount(() => {
   cursor: help;
   text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 3px;
-  transition: background-color var(--md-sys-motion-duration-short-3, 150ms)
-    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+  transition: background-color
+    var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .akari-command-spec__param:hover,
@@ -522,13 +522,16 @@ onBeforeUnmount(() => {
   white-space: normal;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-4px);
+  transform-origin: top left;
+  transform: translateY(-4px) scale(0.96);
   transition:
-    opacity var(--md-sys-motion-duration-short-4, 200ms)
-      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
-    transform var(--md-sys-motion-duration-short-4, 200ms)
-      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
     visibility 0s linear var(--md-sys-motion-duration-short-4, 200ms);
+}
+
+:is([dir='rtl'], :dir(rtl)) .akari-command-spec__tip {
+  transform-origin: top right;
 }
 
 .akari-command-spec__param:hover .akari-command-spec__tip,
@@ -536,7 +539,7 @@ onBeforeUnmount(() => {
 .akari-command-spec__param.is-active .akari-command-spec__tip {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
   transition-delay: 0s;
 }
 
@@ -605,8 +608,8 @@ onBeforeUnmount(() => {
 }
 
 .akari-command-spec__slot--ready {
-  transition: height var(--md-sys-motion-duration-medium-2, 240ms)
-    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: height
+    var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
 }
 
 @media (max-width: 640px) {

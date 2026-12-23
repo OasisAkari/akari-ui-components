@@ -127,6 +127,11 @@ onBeforeUnmount(() => {
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
   color: var(--md-sys-color-on-surface, #1d1b20);
   font: inherit;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-vine-seed-control input:not([type='checkbox']) {
@@ -157,5 +162,20 @@ onBeforeUnmount(() => {
 .akari-vine-seed-control button:hover {
   border-color: var(--md-sys-color-primary, #6750a4);
   color: var(--md-sys-color-primary, #6750a4);
+}
+
+.akari-vine-seed-control button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-vine-seed-control input:not([type='checkbox']),
+  .akari-vine-seed-control button {
+    transition: none;
+  }
+
+  .akari-vine-seed-control button:active:not(:disabled) {
+    transform: none;
+  }
 }
 </style>

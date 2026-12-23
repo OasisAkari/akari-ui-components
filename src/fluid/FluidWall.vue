@@ -3251,7 +3251,8 @@ onBeforeUnmount(() => {
   inline-size: 100%;
   block-size: 100%;
   opacity: 0;
-  transition: opacity 450ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-long-1, 450ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall.is-painted .akari-fluid-wall__canvas canvas {
@@ -3303,7 +3304,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall__vine-canvas,
 .akari-fluid-wall__vine-outside--portal {
   opacity: 0;
-  transition: opacity 900ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-extra-long-3, 900ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 @keyframes akari-fluid-vine-in {
@@ -3323,7 +3325,8 @@ onBeforeUnmount(() => {
   pointer-events: none;
   mix-blend-mode: plus-lighter;
   opacity: 0;
-  transition: opacity 900ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-extra-long-3, 900ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall__vine-bloom.is-vine-ready {
@@ -3383,7 +3386,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall__vine-canvas.is-vine-ready,
 .akari-fluid-wall__vine-outside--portal.is-vine-ready {
   opacity: 1;
-  animation: akari-fluid-vine-in 900ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: akari-fluid-vine-in var(--md-sys-motion-duration-extra-long-3, 900ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)) both;
 }
 
 /* Holds the old plan's last frame while a new one fades in over it. */
@@ -3454,7 +3458,8 @@ onBeforeUnmount(() => {
     transparent 74%
   );
   opacity: var(--_lit-alpha);
-  transition: opacity 460ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-long-1, 450ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__grid-lit {
@@ -3535,7 +3540,8 @@ onBeforeUnmount(() => {
     transparent 72%
   );
   opacity: calc(var(--_lit-alpha) * var(--_texture-alpha) * 0.55);
-  transition: opacity 460ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-long-1, 450ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall__texture-press {
@@ -3580,7 +3586,8 @@ onBeforeUnmount(() => {
   );
   opacity: var(--_vine-halo-alpha);
   mix-blend-mode: screen;
-  transition: opacity 420ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-medium-4, 400ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall__ribbons,
@@ -3601,7 +3608,8 @@ onBeforeUnmount(() => {
   stroke-opacity: 0.16;
   stroke-width: 0.85;
   stroke-linejoin: miter;
-  transition: stroke-opacity 260ms cubic-bezier(0.2, 0, 0, 1);
+  transition: stroke-opacity var(--md-sys-motion-duration-medium-1, 250ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall__ribbon-scallop {
@@ -3609,7 +3617,8 @@ onBeforeUnmount(() => {
   stroke: var(--md-sys-color-on-surface);
   stroke-opacity: 0.18;
   stroke-width: 0.9;
-  transition: stroke-opacity 260ms cubic-bezier(0.2, 0, 0, 1);
+  transition: stroke-opacity var(--md-sys-motion-duration-medium-1, 250ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall__ribbons-hover {
@@ -3626,7 +3635,8 @@ onBeforeUnmount(() => {
     rgba(0, 0, 0, 0.2) 70%,
     transparent 100%
   );
-  transition: opacity 420ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-medium-4, 400ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall__ribbons-press {
@@ -3641,7 +3651,8 @@ onBeforeUnmount(() => {
     rgba(0, 0, 0, 0.75) 55%,
     transparent 82%
   );
-  transition: opacity 420ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity var(--md-sys-motion-duration-medium-4, 400ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-fluid-wall__ribbon-hover-fill {
@@ -3773,8 +3784,23 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .akari-fluid-wall__canvas canvas {
+  .akari-fluid-wall__canvas canvas,
+  .akari-fluid-wall__vine-canvas,
+  .akari-fluid-wall__vine-outside--portal,
+  .akari-fluid-wall__vine-bloom,
+  .akari-fluid-wall__grid-lit,
+  .akari-fluid-wall__texture-lit,
+  .akari-fluid-wall__vine-halo,
+  .akari-fluid-wall__ribbon-lace,
+  .akari-fluid-wall__ribbon-scallop,
+  .akari-fluid-wall__ribbons-hover,
+  .akari-fluid-wall__ribbons-press {
     transition: none;
+  }
+
+  .akari-fluid-wall__vine-canvas.is-vine-ready,
+  .akari-fluid-wall__vine-outside--portal.is-vine-ready {
+    animation: none;
   }
 }
 </style>

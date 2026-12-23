@@ -157,7 +157,9 @@ describe('CalloutBox', () => {
     expect(closedHtml).toContain('callout-box--collapsed')
     expect(closedHtml).toContain('aria-expanded="false"')
     expect(closedHtml).toContain('Details: Expand callout')
-    expect(closedHtml).toContain('display:none')
+    expect(closedHtml).toContain('aria-hidden="true"')
+    expect(closedHtml).toContain('inert')
+    expect(closedHtml).not.toContain('display:none')
   })
 
   it('provides all 6 locales with fallback to en and message overrides', async () => {

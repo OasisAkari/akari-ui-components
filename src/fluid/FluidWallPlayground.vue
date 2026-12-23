@@ -1467,6 +1467,15 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.fluid-playground__variants button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .fluid-playground__variants button[aria-pressed="true"] {
@@ -1507,6 +1516,7 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
   min-inline-size: 0;
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 0.75rem;
+  transition: opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .fluid-playground__field select,
@@ -1520,6 +1530,10 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
   color: var(--md-sys-color-on-surface, #1d1b20);
   font: inherit;
   font-size: 0.875rem;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .fluid-playground__field .fluid-playground__color {
@@ -1583,6 +1597,10 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
   color: var(--md-sys-color-on-surface, #1d1b20);
   font: inherit;
   font-size: 0.8125rem;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .fluid-playground__parts {
@@ -1638,6 +1656,15 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
   font: inherit;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.fluid-playground__part-reset:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .fluid-playground__chip {
@@ -1651,6 +1678,15 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.fluid-playground__chip:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .fluid-playground__actions {
@@ -1669,6 +1705,15 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
   font: inherit;
   font-size: 0.875rem;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.fluid-playground__actions button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .fluid-playground__actions .fluid-playground__copy {
@@ -1717,6 +1762,27 @@ onBeforeUnmount(() => window.clearTimeout(copiedTimer));
 @media (max-width: 700px) {
   .fluid-playground {
     padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fluid-playground__variants button,
+  .fluid-playground__field,
+  .fluid-playground__field select,
+  .fluid-playground__field .fluid-playground__text,
+  .fluid-playground__preset-row .fluid-playground__text,
+  .fluid-playground__preset-row select,
+  .fluid-playground__part-reset,
+  .fluid-playground__chip,
+  .fluid-playground__actions button {
+    transition: none;
+  }
+
+  .fluid-playground__variants button:active:not(:disabled),
+  .fluid-playground__part-reset:active:not(:disabled),
+  .fluid-playground__chip:active:not(:disabled),
+  .fluid-playground__actions button:active:not(:disabled) {
+    transform: none;
   }
 }
 </style>

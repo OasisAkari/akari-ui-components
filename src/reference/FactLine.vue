@@ -110,13 +110,22 @@ const lines = computed<InlineNode[][]>(() => {
 }
 
 .akari-fact-line__link {
+  padding-inline: 2px;
+  margin-inline: -2px;
+  border-radius: var(--md-sys-shape-corner-extra-small, 4px);
   color: var(--md-sys-color-primary, #6750a4);
   text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 55%, transparent);
   text-underline-offset: 2px;
+  transition:
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    text-decoration-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .akari-fact-line__link:hover {
-  text-decoration-thickness: 2px;
+  background-color: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 10%, transparent);
+  text-decoration-color: var(--md-sys-color-primary, #6750a4);
 }
 
 .akari-fact-line__code {
@@ -131,5 +140,11 @@ const lines = computed<InlineNode[][]>(() => {
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line__code {
   background-color: var(--md-sys-color-surface-container, #211f26);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-fact-line__link {
+    transition: none;
+  }
 }
 </style>

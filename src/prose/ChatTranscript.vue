@@ -965,8 +965,7 @@ function terminalPrompt(role: string): string {
 }
 
 .chat-transcript-shell--ready {
-  transition: height var(--md-sys-motion-duration-medium-2, 240ms)
-    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: height var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
 }
 
 .chat-transcript-shell__inner {
@@ -1018,8 +1017,24 @@ function terminalPrompt(role: string): string {
   color: var(--md-sys-color-primary, #6750a4);
   cursor: pointer;
   transition:
-    opacity var(--md-sys-motion-duration-short-3, 150ms) ease,
-    background-color var(--md-sys-motion-duration-short-3, 150ms) ease;
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.chat-transcript__reset:hover:not(:disabled) {
+  border-color: var(--md-sys-color-primary, #6750a4);
+  background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 12%, var(--md-sys-color-surface-container-high, #ece6f0));
+}
+
+.chat-transcript__reset:hover:not(:disabled) m3e-icon {
+  transform: rotate(-30deg);
+}
+
+.chat-transcript__reset:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .chat-transcript__reset:disabled {
@@ -1034,6 +1049,7 @@ function terminalPrompt(role: string): string {
 
 .chat-transcript__reset m3e-icon {
   --m3e-icon-size: 18px;
+  transition: transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .chat-transcript__status {
@@ -1326,8 +1342,11 @@ function terminalPrompt(role: string): string {
   line-height: 18px;
   cursor: pointer;
   transition:
-    background-color var(--md-sys-motion-duration-short-3, 150ms) ease,
-    border-color var(--md-sys-motion-duration-short-3, 150ms) ease;
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .chat-transcript__button--dismiss {
@@ -1342,6 +1361,10 @@ function terminalPrompt(role: string): string {
   color: var(--md-sys-color-on-primary-container, #21005d);
 }
 
+.chat-transcript__button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
 .chat-transcript__button:disabled {
   cursor: default;
   opacity: 0.45;
@@ -1354,18 +1377,18 @@ function terminalPrompt(role: string): string {
 
 .chat-transcript__row--appended,
 .chat-transcript__divider--appended {
-  animation: chat-transcript-append var(--md-sys-motion-duration-medium-2, 300ms)
-    var(--md-sys-motion-easing-emphasized-decelerate, ease) both;
+  animation: chat-transcript-append var(--md-sys-motion-duration-medium-3, 350ms)
+    var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
 }
 
 @keyframes chat-transcript-append {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -1576,7 +1599,11 @@ function terminalPrompt(role: string): string {
   background: color-mix(in srgb, #000 52%, transparent);
   color: #fff;
   opacity: 0.72;
-  transition: opacity 150ms ease;
+  transform: scale(0.92);
+  transition:
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
   pointer-events: none;
 }
 
@@ -1586,8 +1613,11 @@ function terminalPrompt(role: string): string {
 }
 
 .chat-transcript__image:hover .chat-transcript__image-hint,
-.chat-transcript__image:focus-visible .chat-transcript__image-hint {
+.chat-transcript__image:focus-visible .chat-transcript__image-hint,
+.chat-transcript__markdown :deep(.chat-transcript__image:hover .chat-transcript__image-hint),
+.chat-transcript__markdown :deep(.chat-transcript__image:focus-visible .chat-transcript__image-hint) {
   opacity: 1;
+  transform: scale(1);
 }
 
 .chat-transcript__row--card {
@@ -1622,8 +1652,10 @@ function terminalPrompt(role: string): string {
 @media (prefers-reduced-motion: reduce) {
   .chat-transcript-shell--ready,
   .chat-transcript__reset,
+  .chat-transcript__reset m3e-icon,
   .chat-transcript__button,
-  .chat-transcript__image-hint {
+  .chat-transcript__image-hint,
+  .chat-transcript__markdown :deep(.chat-transcript__image-hint) {
     transition: none;
   }
 
@@ -1631,6 +1663,14 @@ function terminalPrompt(role: string): string {
   .chat-transcript__divider--appended,
   .chat-transcript__loading-dots span {
     animation: none;
+  }
+
+  .chat-transcript__reset:hover:not(:disabled) m3e-icon,
+  .chat-transcript__reset:active:not(:disabled),
+  .chat-transcript__button:active:not(:disabled),
+  .chat-transcript__image-hint,
+  .chat-transcript__markdown :deep(.chat-transcript__image-hint) {
+    transform: none;
   }
 }
 </style>

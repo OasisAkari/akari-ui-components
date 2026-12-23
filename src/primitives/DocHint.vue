@@ -962,10 +962,13 @@ onBeforeUnmount(() => {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
-    background-color 180ms
-      var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-    box-shadow 180ms
-      var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.doc-hint__trigger:active {
+  transform: scale(0.95);
 }
 
 .doc-hint--align-end .doc-hint__trigger {
@@ -1028,12 +1031,13 @@ onBeforeUnmount(() => {
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
   transition:
-    background-color 160ms
-      var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-    color 160ms
-      var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-    text-decoration-color 160ms
-      var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    text-decoration-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+}
+
+.doc-hint--type-underline .doc-hint__trigger:active {
+  transform: none;
 }
 
 .doc-hint--type-underline .doc-hint__trigger:hover,
@@ -1058,9 +1062,9 @@ onBeforeUnmount(() => {
   grid-template-columns: 0fr;
   opacity: 0;
   transition:
-    grid-template-columns 200ms
+    grid-template-columns var(--md-sys-motion-duration-short-4, 200ms)
       var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-    opacity 160ms ease;
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .doc-hint__expand-inner {
@@ -1083,8 +1087,9 @@ onBeforeUnmount(() => {
   box-sizing: content-box;
   padding-inline-end: 3px;
   opacity: 0.78;
-  transition: transform 180ms
-    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition:
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .doc-hint__trigger:hover .doc-hint__expand,
@@ -1092,6 +1097,9 @@ onBeforeUnmount(() => {
 .doc-hint--open .doc-hint__expand {
   grid-template-columns: 1fr;
   opacity: 1;
+  transition:
+    grid-template-columns var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .doc-hint--open .doc-hint__cue {
@@ -1200,8 +1208,7 @@ onBeforeUnmount(() => {
   text-decoration: underline;
   text-underline-offset: 2px;
   border-radius: 4px;
-  transition: background-color 150ms
-    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .doc-hint__link:hover,
@@ -1246,8 +1253,7 @@ onBeforeUnmount(() => {
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
   color: var(--md-sys-color-on-surface, #1d1b20);
   box-shadow: 0 -4px 24px color-mix(in srgb, var(--md-sys-color-shadow, #000) 16%, transparent);
-  transition: transform 240ms
-    var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+  transition: transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint-sheet {
@@ -1349,24 +1355,21 @@ onBeforeUnmount(() => {
   border-radius: 4px;
 }
 
-.doc-hint-sheet-enter-active,
+.doc-hint-sheet-enter-active {
+  transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
 .doc-hint-sheet-leave-active {
-  transition: opacity 220ms
-    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
-.doc-hint-sheet-enter-active .doc-hint-sheet,
-.doc-hint-sheet-leave-active .doc-hint-sheet {
-  transition: transform 260ms
-    var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+.doc-hint-sheet-enter-active .doc-hint-sheet {
+  transition: transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
 }
 
 .doc-hint-sheet-leave-active .doc-hint-sheet {
-  transition-duration: 200ms;
-  transition-timing-function: var(
-    --md-sys-motion-easing-emphasized-accelerate,
-    cubic-bezier(0.3, 0, 0.8, 0.15)
-  );
+  transition: transform var(--md-sys-motion-duration-short-4, 200ms)
+    var(--md-sys-motion-easing-emphasized-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15));
 }
 
 .doc-hint-sheet-enter-from,
@@ -1384,6 +1387,7 @@ onBeforeUnmount(() => {
   .doc-hint__expand,
   .doc-hint__cue,
   .doc-hint__link,
+  .doc-hint__body :deep(a),
   .doc-hint-sheet,
   .doc-hint-sheet-enter-active,
   .doc-hint-sheet-leave-active,

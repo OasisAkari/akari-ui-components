@@ -108,6 +108,7 @@ const scheme = ref<'light' | 'dark'>('light')
 const seedColor = ref<string>('#6750A4')
 const m3eVariant = ref<'tonal-spot' | 'content' | 'expressive' | 'vibrant' | 'neutral' | 'monochrome'>('tonal-spot')
 const contrast = ref<'standard' | 'medium' | 'high'>('standard')
+const motionScheme = ref<'expressive' | 'standard'>('expressive')
 const locale = ref('zh-CN')
 const direction = ref<DirectionMode>('auto')
 const presetId = ref<PresetId>('default')
@@ -260,7 +261,7 @@ watch([scheme, locale, resolvedDir], () => {
   void mirrorThemeTokens()
 })
 
-watch([seedColor, m3eVariant, contrast], () => {
+watch([seedColor, m3eVariant, contrast, motionScheme], () => {
   void mirrorThemeTokens()
 })
 
@@ -289,6 +290,7 @@ onBeforeUnmount(() => {
     :scheme="scheme"
     :variant="m3eVariant"
     :contrast="contrast"
+    :motion="motionScheme"
   >
     <div class="wb-shell">
       <header class="wb-topbar">
@@ -354,6 +356,14 @@ onBeforeUnmount(() => {
               <option value="standard">standard</option>
               <option value="medium">medium</option>
               <option value="high">high</option>
+            </select>
+          </label>
+
+          <label class="wb-select-pill">
+            <span>Motion</span>
+            <select v-model="motionScheme" aria-label="Motion scheme">
+              <option value="expressive">expressive</option>
+              <option value="standard">standard</option>
             </select>
           </label>
 
@@ -424,6 +434,7 @@ onBeforeUnmount(() => {
 
           <div class="wb-sidebar__meta">
             <div><strong>Preset:</strong> {{ presetId }}</div>
+            <div><strong>Motion:</strong> {{ motionScheme }}</div>
             <div><strong>Locale:</strong> {{ locale }} ({{ resolvedDir }})</div>
             <div><strong>GPU:</strong> {{ gpuState.tier.value ?? 'pending' }}</div>
             <div><strong>Overlays:</strong> {{ hostOverlays.length }}</div>
@@ -444,25 +455,27 @@ onBeforeUnmount(() => {
         </main>
       </div>
 
-      <div v-if="drawerOpen" class="wb-drawer-backdrop" @click.self="drawerOpen = false">
-        <aside class="wb-drawer" aria-label="Host settings panels">
-          <div class="wb-drawer__head">
-            <h2 class="wb-card__title">Host Settings Panels</h2>
-            <button type="button" class="wb-btn" aria-label="Close drawer" @click="drawerOpen = false">
-              <m3e-icon name="close" />
-            </button>
-          </div>
-          <p class="wb-card__desc">
-            Live components registered via <code>useHostSettingsPanels()</code> from installed plugins
-            (<code>createFluidPlugin</code> &amp; <code>createReviewPlugin</code>).
-          </p>
-          <component
-            :is="Panel"
-            v-for="(Panel, idx) in hostSettingsPanels"
-            :key="idx"
-          />
-        </aside>
-      </div>
+      <Transition name="wb-drawer">
+        <div v-if="drawerOpen" class="wb-drawer-backdrop" @click.self="drawerOpen = false">
+          <aside class="wb-drawer" aria-label="Host settings panels">
+            <div class="wb-drawer__head">
+              <h2 class="wb-card__title">Host Settings Panels</h2>
+              <button type="button" class="wb-btn" aria-label="Close drawer" @click="drawerOpen = false">
+                <m3e-icon name="close" />
+              </button>
+            </div>
+            <p class="wb-card__desc">
+              Live components registered via <code>useHostSettingsPanels()</code> from installed plugins
+              (<code>createFluidPlugin</code> &amp; <code>createReviewPlugin</code>).
+            </p>
+            <component
+              :is="Panel"
+              v-for="(Panel, idx) in hostSettingsPanels"
+              :key="idx"
+            />
+          </aside>
+        </div>
+      </Transition>
 
       <component :is="Overlay" v-for="(Overlay, idx) in hostOverlays" :key="idx" />
     </div>

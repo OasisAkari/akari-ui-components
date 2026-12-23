@@ -917,13 +917,16 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 62%, transparent);
   color: var(--md-sys-color-inverse-on-surface, #f5eff7);
   opacity: 0;
-  transition: opacity var(--md-sys-motion-duration-short-4, 200ms)
-    var(--md-sys-motion-easing-standard, ease);
+  transform: scale(0.88);
+  transition:
+    opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-image-preview__trigger:hover .akari-image-preview__hint,
 .akari-image-preview__trigger:focus-visible .akari-image-preview__hint {
   opacity: 1;
+  transform: scale(1);
 }
 
 .akari-image-preview__trigger[data-state='loading'] .akari-image-preview__hint {
@@ -1032,10 +1035,8 @@ onBeforeUnmount(() => {
   display: block;
   flex: 0 0 auto;
   transition:
-    transform var(--md-sys-motion-duration-short-4, 200ms)
-      var(--md-sys-motion-easing-standard, ease),
-    opacity var(--md-sys-motion-duration-short-4, 200ms)
-      var(--md-sys-motion-easing-emphasized-decelerate, ease);
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
   max-inline-size: min(94vw, 1600px);
   max-block-size: calc(100dvh - var(--_preview-room));
   border-radius: var(--md-sys-shape-corner-medium, 12px);
@@ -1086,10 +1087,17 @@ onBeforeUnmount(() => {
   line-height: 40px;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-image-preview__scale:hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.akari-image-preview__scale:active {
+  transform: scale(0.95);
 }
 
 .akari-image-preview__divider {
@@ -1112,13 +1120,12 @@ onBeforeUnmount(() => {
 .akari-image-preview__overlay[data-leaving] .akari-image-preview__bar,
 .akari-image-preview__overlay[data-leaving] .akari-image-preview__close {
   opacity: 0;
-  transition: opacity 160ms linear;
+  transition: opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .akari-media-fade-enter-active,
 .akari-media-fade-leave-active {
-  transition: opacity var(--md-sys-motion-duration-short-4, 200ms)
-    var(--md-sys-motion-easing-standard, ease);
+  transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 .akari-media-fade-enter-from,
@@ -1140,6 +1147,12 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .akari-image-preview__hint,
+  .akari-image-preview__image,
+  .akari-image-preview__scale,
+  .akari-image-preview__bar,
+  .akari-image-preview__close,
+  .akari-image-preview__overlay[data-leaving] .akari-image-preview__bar,
+  .akari-image-preview__overlay[data-leaving] .akari-image-preview__close,
   .akari-media-fade-enter-active,
   .akari-media-fade-leave-active {
     transition: none;

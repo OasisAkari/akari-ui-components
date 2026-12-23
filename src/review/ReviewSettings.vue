@@ -141,7 +141,9 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   padding: 2px;
   border: 1px solid var(--_outline);
   border-radius: 999px;
-  transition: background-color 160ms linear;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
 .akari-review-settings__track i {
@@ -149,7 +151,9 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   height: 14px;
   border-radius: 50%;
   background: var(--_on-surface-variant);
-  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  transition:
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
 .akari-review-settings__switch[aria-checked='true'] .akari-review-settings__track {
@@ -189,6 +193,9 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   padding: 8px 10px;
   border: 1px solid var(--_outline-variant);
   border-radius: 12px;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
 .akari-review-settings__item blockquote {
@@ -213,6 +220,14 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   font: inherit;
   font-size: 0.75rem;
   cursor: pointer;
+  transition:
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-review-settings__item button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .akari-review-settings__actions {
@@ -231,10 +246,35 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-review-settings__actions button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .akari-review-settings__actions button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-review-settings__track,
+  .akari-review-settings__track i,
+  .akari-review-settings__item,
+  .akari-review-settings__item button,
+  .akari-review-settings__actions button {
+    transition: none;
+  }
+
+  .akari-review-settings__item button:active:not(:disabled),
+  .akari-review-settings__actions button:active:not(:disabled) {
+    transform: none;
+  }
 }
 </style>

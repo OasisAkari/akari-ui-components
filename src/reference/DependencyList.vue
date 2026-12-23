@@ -178,8 +178,8 @@ function toggleOpen(): void {
   box-shadow: none;
   overflow: hidden;
   transition:
-    border-radius 320ms var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-    box-shadow 320ms var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+    border-radius var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
 }
 
 .akari-dependency-list__card.is-open {
@@ -213,8 +213,8 @@ function toggleOpen(): void {
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 180ms
-    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: background-color
+    var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .akari-dependency-list__trigger:hover {
@@ -290,9 +290,9 @@ function toggleOpen(): void {
   background: var(--md-sys-color-surface-container, #f3edf7);
   color: var(--md-sys-color-on-surface-variant, #49454f);
   transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    transform 160ms cubic-bezier(0.2, 0, 0, 1);
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-dependency-list__trigger:hover .akari-dependency-list__chevron-wrap,
@@ -303,7 +303,8 @@ function toggleOpen(): void {
 
 .akari-dependency-list__chevron {
   --m3e-icon-size: 18px;
-  transition: transform 320ms var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: transform
+    var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-dependency-list__card.is-open .akari-dependency-list__chevron {
@@ -313,14 +314,14 @@ function toggleOpen(): void {
 .akari-dependency-list__collapse {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 340ms
+  transition: grid-template-rows var(--md-sys-motion-duration-medium-2, 300ms)
     var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .akari-dependency-list__card.is-open .akari-dependency-list__collapse {
   grid-template-rows: 1fr;
-  transition: grid-template-rows 380ms
-    var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+  transition: grid-template-rows
+    var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
 }
 
 .akari-dependency-list__collapse-inner {
@@ -329,17 +330,18 @@ function toggleOpen(): void {
   opacity: 0;
   transform: translateY(-6px);
   transition:
-    opacity 220ms ease,
-    transform 280ms var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-duration-medium-1, 250ms)
+      var(--md-sys-motion-easing-emphasized-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15));
 }
 
 .akari-dependency-list__card.is-open .akari-dependency-list__collapse-inner {
   opacity: 1;
   transform: translateY(0);
   transition:
-    opacity 260ms ease 60ms,
-    transform 360ms
-      var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+    opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00))
+      var(--md-sys-motion-duration-short-1, 50ms),
+    transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
 }
 
 .akari-dependency-list__divider {
@@ -373,10 +375,13 @@ function toggleOpen(): void {
   background: var(--md-sys-color-surface-container-lowest, #ffffff);
   color: var(--md-sys-color-on-surface, #1d1b20);
   overflow-wrap: anywhere;
-  transition: background-color 160ms ease;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-dependency-list__tile:hover {
+  transform: translateY(-1px);
   background: color-mix(
     in srgb,
     var(--md-sys-color-primary-container, #eaddff) 55%,
