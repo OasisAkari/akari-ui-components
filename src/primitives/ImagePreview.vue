@@ -4,8 +4,10 @@ import type { AkariMediaMeta } from '../core'
 export type ImagePreviewType = 'tinted' | 'neutral'
 
 export type ImagePreviewProps = {
-  /** The picture the preview opens. */
-  src: string
+  /** The picture the preview opens. Optional when wrapping a slotted `<img>`. */
+  src?: string
+  /** Optional original/un-hashed source path for resolveMediaMeta lookup. */
+  metaSrc?: string
   /** Description of the picture; empty for decoration. */
   alt?: string
   /** Name of the button that opens the preview. */
@@ -66,6 +68,8 @@ function prefersReducedMotion(): boolean {
 }
 
 const props = withDefaults(defineProps<ImagePreviewProps>(), {
+  src: '',
+  metaSrc: '',
   alt: '',
   label: '',
   open: null,
@@ -103,12 +107,21 @@ const leaving = ref(false)
 // own indicator rather than leaving an empty frame on screen.
 const thumbLoaded = ref(false)
 const pictureLoaded = ref(false)
+const slottedSrc = ref('')
+const slottedMetaSrc = ref('')
+const slottedAlt = ref('')
+
+const effectiveSrc = computed(() => props.src || slottedSrc.value)
+const effectiveAlt = computed(() => props.alt || slottedAlt.value)
+const effectiveMetaKey = computed(
+  () => props.metaSrc || slottedMetaSrc.value || props.src || slottedSrc.value,
+)
 
 const imageMeta = computed<MediaMeta | null>(() => {
   if (props.meta !== undefined) {
     return props.meta
   }
-  return uiContext.value.resolveMediaMeta(props.src)
+  return effectiveMetaKey.value ? uiContext.value.resolveMediaMeta(effectiveMetaKey.value) : null
 })
 
 const useTint = computed(() => resolvedType.value === 'tinted')
@@ -199,7 +212,7 @@ let suppressStageClick = false
 const triggerLabel = computed(() => props.label || t('open'))
 
 const dialogLabel = computed(() =>
-  props.alt ? t('preview', { alt: props.alt }) : t('previewNoAlt'),
+  effectiveAlt.value ? t('preview', { alt: effectiveAlt.value }) : t('previewNoAlt'),
 )
 
 const rotationFit = computed(() => {
@@ -384,7 +397,20 @@ async function waitForBox(element: HTMLElement | null): Promise<boolean> {
   return false
 }
 
+function syncSlottedImage(image: HTMLImageElement | null): void {
+  if (!image) {
+    slottedSrc.value = ''
+    slottedMetaSrc.value = ''
+    slottedAlt.value = ''
+    return
+  }
+  slottedSrc.value = image.currentSrc || image.getAttribute('src') || image.src || ''
+  slottedMetaSrc.value = image.getAttribute('data-akari-image-src') || ''
+  slottedAlt.value = image.getAttribute('alt') || ''
+}
+
 function onThumbSettled(): void {
+  syncSlottedImage(thumbElement)
   thumbLoaded.value = true
 }
 
@@ -405,6 +431,7 @@ function settleThumb(): void {
   }
 
   const image = triggerEl.value?.querySelector('img') ?? null
+  syncSlottedImage(image)
   const source = image
     ? `${image.getAttribute('src') ?? ''}|${image.getAttribute('srcset') ?? ''}`
     : null
@@ -491,7 +518,10 @@ async function animateOpen(trigger: HTMLElement | null): Promise<void> {
 }
 
 async function openFrom(trigger: HTMLElement | null): Promise<void> {
-  if (!mounted.value || visible.value || !props.src) {
+  if (props.open === null) {
+    syncSlottedImage(trigger?.querySelector('img') ?? thumbElement)
+  }
+  if (!mounted.value || visible.value || !effectiveSrc.value) {
     return
   }
   if (props.open === null && !thumbLoaded.value) {
@@ -651,6 +681,11 @@ watch(
   },
 )
 
+watch(effectiveSrc, () => {
+  pictureLoaded.value = false
+  fluidWidth.value = null
+})
+
 onMounted(() => {
   mounted.value = true
   settleThumb()
@@ -692,9 +727,10 @@ onBeforeUnmount(() => {
     >
       <slot>
         <img
+          v-if="effectiveSrc"
           class="akari-image-preview__thumb"
-          :src="props.src"
-          :alt="props.alt"
+          :src="effectiveSrc"
+          :alt="effectiveAlt"
           loading="lazy"
           decoding="async"
         />
@@ -741,8 +777,8 @@ onBeforeUnmount(() => {
               v-if="visible"
               ref="picture"
               class="akari-image-preview__image"
-              :src="props.src"
-              :alt="props.alt"
+              :src="effectiveSrc"
+              :alt="effectiveAlt"
               :style="imageStyle"
               draggable="false"
               @load="onImageLoad"
@@ -830,14 +866,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .akari-image-preview {
   display: inline-flex;
+  max-inline-size: 100%;
 }
 
 .akari-image-preview__trigger {
   position: relative;
   display: inline-flex;
+  max-inline-size: 100%;
   padding: 0;
   border: 0;
-  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  border-radius: var(--akari-ui-image-radius, var(--md-sys-shape-corner-large, 16px));
   background: transparent;
   color: inherit;
   cursor: zoom-in;
@@ -848,10 +886,18 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-.akari-image-preview__thumb {
+.akari-image-preview__thumb,
+.akari-image-preview__trigger :deep(img) {
   display: block;
   max-inline-size: 100%;
-  margin-block: 0;
+  block-size: auto;
+  margin: 0;
+  border-radius: inherit;
+}
+
+.akari-image-preview__trigger :deep(picture) {
+  display: block;
+  max-inline-size: 100%;
   border-radius: inherit;
 }
 

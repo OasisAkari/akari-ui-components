@@ -685,6 +685,7 @@ function terminalPrompt(role: string): string {
           { 'chat-transcript--fixed-image-width': props.imageWidth > 0 },
         ]"
         :style="imageWidthStyle"
+        data-akari-media="managed"
         :data-type="resolvedType"
         :aria-label="t('label')"
         :aria-busy="pending"
@@ -1173,11 +1174,15 @@ function terminalPrompt(role: string): string {
   color: var(--md-sys-color-on-secondary-container, #1d192b);
 }
 
-.chat-transcript__avatar img {
+.chat-transcript__avatar img,
+.chat-transcript__avatar :deep(img) {
   display: block;
   inline-size: 100%;
   block-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: 100%;
   margin: 0;
+  border-radius: 0;
   object-fit: cover;
 }
 

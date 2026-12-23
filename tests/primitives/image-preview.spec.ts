@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { createSSRApp, defineComponent, h } from 'vue'
+import { createSSRApp, defineComponent, h, type VNode } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 
@@ -33,6 +33,7 @@ function renderImagePreview(
   options?: {
     context?: AkariUiContext
     variants?: AkariVariantMap
+    slot?: () => VNode | string | Array<VNode | string>
   },
 ): Promise<string> {
   const Root = defineComponent({
@@ -43,7 +44,7 @@ function renderImagePreview(
       if (options?.variants) {
         provideUiVariants(options.variants)
       }
-      return () => h(ImagePreview, props)
+      return () => h(ImagePreview, props, options?.slot ? { default: options.slot } : undefined)
     },
   })
   const app = createSSRApp(Root)
@@ -280,9 +281,41 @@ describe('ImagePreview', () => {
     expect(source).toContain('measurePicture')
     expect(source).toContain('settleThumb')
     expect(source).toContain('onImageError')
+    expect(source).toContain('block-size: auto')
+    expect(source).toContain('.akari-image-preview__trigger :deep(img)')
     expect(source).toContain('@media (forced-colors: active)')
     expect(source).toContain("emit('update:open'")
     expect(source).not.toMatch(/style="opacity:\s*0"[\s\S]{0,120}:style="overlayStyle"/)
+  })
+
+  it('supports slotted <img> without src prop and uses metaSrc for resolveMediaMeta', async () => {
+    const resolvedKeys: string[] = []
+    const html = await renderImagePreview(
+      { alt: 'Chart', metaSrc: './chart.png' },
+      {
+        context: {
+          resolveMediaMeta: (key) => {
+            resolvedKeys.push(key)
+            return key === './chart.png'
+              ? { width: 1200, height: 600, color: '#22aa88' }
+              : null
+          },
+        },
+        slot: () =>
+          h('img', {
+            src: '/assets/chart.webp',
+            alt: 'Chart',
+            width: '1200',
+            height: '600',
+            'data-akari-image-src': './chart.png',
+          }),
+      },
+    )
+    expect(resolvedKeys).toContain('./chart.png')
+    expect(html).toContain('--akari-media-color:#22aa88')
+    expect(html).toContain('aspect-ratio:1200 / 600')
+    expect(html).toContain('src="/assets/chart.webp"')
+    expect(html).toContain('data-akari-image-src="./chart.png"')
   })
 
   it('falls back gracefully when an invalid type variant is provided', async () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
@@ -482,5 +483,27 @@ describe('ChatTranscript', () => {
     )
     expect(overridden).toContain('aria-label="Custom log"')
     expect(Object.keys(CHAT_TRANSCRIPT_LOCALES)).toEqual(['en', 'zh', 'ja', 'ko', 'fr', 'ar'])
+  })
+
+  it('marks chat-transcript root as managed media for lazy-media opt-out', async () => {
+    const html = await renderChat({
+      assistantAvatar: '/avatar.jpg',
+      log: ['assistant: hi'],
+    })
+    expect(html).toMatch(/<section[^>]*class="chat-transcript\b[^"]*"[^>]*data-akari-media="managed"/)
+  })
+
+  it('resets margin and border-radius on avatar images including #avatar slot content', () => {
+    const source = readFileSync(
+      new URL('../../src/prose/ChatTranscript.vue', import.meta.url),
+      'utf-8',
+    )
+    const rule = source.match(
+      /\.chat-transcript__avatar img,\s*\.chat-transcript__avatar :deep\(img\)\s*\{([^}]*)\}/,
+    )
+    expect(rule).not.toBeNull()
+    const body = rule?.[1] ?? ''
+    expect(body).toContain('margin: 0;')
+    expect(body).toContain('border-radius: 0;')
   })
 })

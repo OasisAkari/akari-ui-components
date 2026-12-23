@@ -3,7 +3,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { provideUiContext } from '../../src/core'
-import { DocHint, ImagePreview } from '../../src/primitives'
+import { DocHint, ImagePreview, enhanceLazyMedia } from '../../src/primitives'
 
 const mountedApps: Array<{ app: App; container: HTMLElement }> = []
 
@@ -504,5 +504,60 @@ describe('ImagePreview DOM interactions', () => {
     container.remove()
     mountedApps.pop()
     expect(document.documentElement.style.overflow).toBe('scroll')
+  })
+
+  it('opens modal from a slotted <img> without src prop using slotted src and alt', async () => {
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          provideUiContext({
+            lang: 'en',
+            resolveMediaMeta: (key) =>
+              key === './chart.png' ? { width: 1200, height: 600, color: '#3366ff' } : null,
+          })
+          return () =>
+            h(ImagePreview, null, {
+              default: () =>
+                h('img', {
+                  src: '/assets/chart.webp',
+                  alt: 'Slotted alt',
+                  'data-akari-image-src': './chart.png',
+                }),
+            })
+        },
+      }),
+    )
+
+    const slottedImg = container.querySelector('img') as HTMLImageElement
+    Object.defineProperty(slottedImg, 'complete', { value: true, configurable: true })
+    slottedImg.dispatchEvent(new Event('load'))
+    await nextTick()
+
+    const trigger = container.querySelector('.akari-image-preview__trigger') as HTMLButtonElement
+    trigger.click()
+    await flushAsync()
+
+    const modalImg = document.body.querySelector('.akari-image-preview__image') as HTMLImageElement
+    expect(modalImg).not.toBeNull()
+    expect(new URL(modalImg.getAttribute('src') ?? '', window.location.href).pathname).toBe(
+      '/assets/chart.webp',
+    )
+    expect(modalImg.getAttribute('alt')).toBe('Slotted alt')
+  })
+
+  it('enhanceLazyMedia skips images inside [data-akari-media="managed"] containers', () => {
+    const root = document.createElement('div')
+    root.innerHTML = `
+      <section class="chat-transcript" data-akari-media="managed">
+        <img class="avatar" src="/avatar.png" alt="Avatar" />
+      </section>
+      <p><img class="article-img" src="/article.png" alt="Article" /></p>
+    `
+    enhanceLazyMedia(root)
+
+    const avatar = root.querySelector('.avatar') as HTMLImageElement
+    const articleImg = root.querySelector('.article-img') as HTMLImageElement
+    expect(avatar.closest('.akari-lazy-media')).toBeNull()
+    expect(articleImg.closest('.akari-lazy-media')).not.toBeNull()
   })
 })
