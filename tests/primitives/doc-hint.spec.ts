@@ -365,4 +365,24 @@ describe('DocHint', () => {
     expect(html).toContain('data-type="pill"')
     expect(html).toContain('class="doc-hint__expand"')
   })
+
+  it('honors explicit expandDirection and passes above-after/above-before positions through', async () => {
+    const startHtml = await renderDocHint({
+      kind: 'detail',
+      expandDirection: 'start',
+      position: 'above-after',
+      text: 'Body',
+    })
+    expect(startHtml).toContain('doc-hint--align-end')
+    expect(startHtml).toContain('position="above-after"')
+
+    const endHtml = await renderDocHint({
+      kind: 'detail',
+      expandDirection: 'end',
+      position: 'above-before',
+      text: 'Body',
+    })
+    expect(endHtml).not.toContain('doc-hint--align-end')
+    expect(endHtml).toContain('position="above-before"')
+  })
 })

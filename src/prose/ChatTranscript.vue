@@ -775,6 +775,8 @@ function terminalPrompt(role: string): string {
                 :title="hint.title"
                 :text="hint.text"
                 :kind="hint.kind"
+                :position="resolvedType === 'im' ? 'above-after' : 'above'"
+                :expand-direction="resolvedType === 'im' ? 'start' : 'auto'"
               />
             </div>
 
@@ -849,6 +851,8 @@ function terminalPrompt(role: string): string {
                 :title="hint.title"
                 :text="hint.text"
                 :kind="hint.kind"
+                :position="resolvedType === 'im' ? 'above-before' : 'above'"
+                :expand-direction="resolvedType === 'im' ? 'end' : 'auto'"
               />
             </div>
 

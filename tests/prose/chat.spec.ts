@@ -408,6 +408,32 @@ describe('ChatTranscript', () => {
     expect(hinted).toContain('Reply hint')
   })
 
+  it('aligns DocHint position and expandDirection by bubble alignment in im mode only', async () => {
+    const messages = [
+      { role: 'user', text: 'hi', hint: 'User hint' },
+      { role: 'assistant', text: 'hey', hint: 'Reply hint' },
+    ]
+
+    const imHtml = await renderChat({ type: 'im', messages })
+    const imEndSlice = imHtml.slice(
+      imHtml.indexOf('chat-transcript__hints--end'),
+      imHtml.indexOf('chat-transcript__row--assistant'),
+    )
+    const imStartSlice = imHtml.slice(imHtml.indexOf('chat-transcript__hints--start'))
+    expect(imEndSlice).toContain('doc-hint--align-end')
+    expect(imEndSlice).toContain('position="above-after"')
+    expect(imStartSlice).not.toContain('doc-hint--align-end')
+    expect(imStartSlice).toContain('position="above-before"')
+
+    for (const type of ['minimal', 'terminal'] as const) {
+      const html = await renderChat({ type, messages })
+      expect(html).not.toContain('doc-hint--align-end')
+      expect(html).not.toContain('position="above-after"')
+      expect(html).not.toContain('position="above-before"')
+      expect(html.match(/position="above"/g)?.length).toBe(2)
+    }
+  })
+
   it('resolves variant via 4-tier priority and supports 6 locales + overrides', async () => {
     const fromPreset = await renderChat(
       { log: ['assistant: hi'] },

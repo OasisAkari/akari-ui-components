@@ -1,5 +1,6 @@
 export {
   default as DocHint,
+  type DocHintExpandDirection,
   type DocHintKind,
   type DocHintPosition,
   type DocHintProps,

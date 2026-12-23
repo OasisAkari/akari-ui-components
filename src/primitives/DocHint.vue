@@ -2,7 +2,16 @@
 import type { App } from 'vue'
 
 export type DocHintKind = 'detail' | 'tip' | 'rule' | 'limit'
-export type DocHintPosition = 'above' | 'below' | 'above-after' | 'below-after'
+export type DocHintPosition =
+  | 'above'
+  | 'below'
+  | 'before'
+  | 'after'
+  | 'above-before'
+  | 'above-after'
+  | 'below-before'
+  | 'below-after'
+export type DocHintExpandDirection = 'auto' | 'start' | 'end'
 export type DocHintType = 'pill' | 'icon' | 'underline'
 
 export type DocHintProps = {
@@ -11,6 +20,7 @@ export type DocHintProps = {
   text?: string
   kind?: DocHintKind
   position?: DocHintPosition
+  expandDirection?: DocHintExpandDirection
   type?: DocHintType
 }
 
@@ -80,6 +90,7 @@ const props = withDefaults(defineProps<DocHintProps>(), {
   text: '',
   kind: 'detail',
   position: 'above',
+  expandDirection: 'auto',
 })
 
 const instance = getCurrentInstance()
@@ -121,7 +132,12 @@ const paragraphs = computed(() => {
 const mounted = ref(false)
 const isMobile = ref(false)
 const rootEl = ref<HTMLElement | null>(null)
-const alignEnd = ref(false)
+const autoAlignEnd = ref(false)
+const alignEnd = computed(() => {
+  if (props.expandDirection === 'start') return true
+  if (props.expandDirection === 'end') return false
+  return autoAlignEnd.value
+})
 const triggerEl = ref<HTMLButtonElement | null>(null)
 const tooltipEl = ref<RichTooltipElement | null>(null)
 const isOpen = ref(false)
@@ -294,8 +310,11 @@ function matchesBoundary(ancestor: Element): boolean {
 }
 
 function updateExpandDirection(): void {
+  if (props.expandDirection !== 'auto') {
+    return
+  }
   if (typeof window === 'undefined' || isMobile.value || resolvedType.value !== 'pill') {
-    alignEnd.value = false
+    autoAlignEnd.value = false
     return
   }
   if (isOpen.value) {
@@ -334,7 +353,7 @@ function updateExpandDirection(): void {
   const isRtl = window.getComputedStyle(root).direction === 'rtl'
   const availableForward = isRtl ? rootRect.right - boundLeft : boundRight - rootRect.left
   const availableBackward = isRtl ? boundRight - rootRect.left : rootRect.right - boundLeft
-  alignEnd.value = availableForward < expandedWidth && availableBackward > availableForward
+  autoAlignEnd.value = availableForward < expandedWidth && availableBackward > availableForward
 }
 
 function onRootPointerEnterCapture(event: Event): void {
