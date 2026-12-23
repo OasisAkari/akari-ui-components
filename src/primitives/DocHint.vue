@@ -67,6 +67,7 @@ interface RichTooltipElement extends HTMLElement {
 const OPEN_DELAY_MS = 60
 const HIDE_DELAY_MS = 200
 const VIEWPORT_MARGIN_PX = 12
+const TOOLTIP_VERTICAL_GAP_PX = 8
 const MOBILE_MEDIA_QUERY = '(max-width: 640px)'
 const SWIPE_DISMISS_PX = 50
 
@@ -463,28 +464,64 @@ function clampTooltipToViewport(): void {
   if (!rect.width) {
     return
   }
+  const triggerRect = triggerEl.value?.getBoundingClientRect()
+  const isRtl = rootEl.value ? window.getComputedStyle(rootEl.value).direction === 'rtl' : false
   const viewportWidth = window.innerWidth
   const maxRight = viewportWidth - VIEWPORT_MARGIN_PX
-  let shiftX = 0
-  if (viewportWidth - rect.width < VIEWPORT_MARGIN_PX * 3) {
-    shiftX = Math.round((viewportWidth - rect.width) / 2) - rect.left
-  } else if (rect.left < VIEWPORT_MARGIN_PX) {
-    shiftX = VIEWPORT_MARGIN_PX - rect.left
-  } else if (rect.right > maxRight) {
-    shiftX = maxRight - rect.right
+
+  let desiredLeft = rect.left
+  if (triggerRect && triggerRect.width) {
+    if (props.position === 'above-after' || props.position === 'below-after') {
+      desiredLeft = isRtl ? triggerRect.left : triggerRect.right - rect.width
+    } else if (props.position === 'above-before' || props.position === 'below-before') {
+      desiredLeft = isRtl ? triggerRect.right - rect.width : triggerRect.left
+    }
   }
-  if (Math.abs(shiftX) < 0.5) {
+  if (viewportWidth - rect.width < VIEWPORT_MARGIN_PX * 3) {
+    desiredLeft = Math.round((viewportWidth - rect.width) / 2)
+  } else {
+    desiredLeft = Math.min(Math.max(desiredLeft, VIEWPORT_MARGIN_PX), maxRight - rect.width)
+  }
+  const shiftX = desiredLeft - rect.left
+
+  let shiftY = 0
+  if (triggerRect && triggerRect.height && rect.height) {
+    if (rect.bottom <= triggerRect.top + 2) {
+      const desiredTop = Math.max(
+        VIEWPORT_MARGIN_PX,
+        triggerRect.top - TOOLTIP_VERTICAL_GAP_PX - rect.height,
+      )
+      shiftY = desiredTop - rect.top
+    } else if (rect.top >= triggerRect.bottom - 2) {
+      const maxBottomTop = Math.max(
+        VIEWPORT_MARGIN_PX,
+        window.innerHeight - VIEWPORT_MARGIN_PX - rect.height,
+      )
+      const desiredTop = Math.min(maxBottomTop, triggerRect.bottom + TOOLTIP_VERTICAL_GAP_PX)
+      shiftY = desiredTop - rect.top
+    }
+  }
+
+  if (Math.abs(shiftX) < 0.5 && Math.abs(shiftY) < 0.5) {
     return
   }
   clampingPosition = true
   try {
-    const currentLeft = Number.parseFloat(base.style.left)
-    if (Number.isFinite(currentLeft)) {
-      base.style.left = `${currentLeft + shiftX}px`
-    } else {
-      const currentRight = Number.parseFloat(base.style.right)
-      if (Number.isFinite(currentRight)) {
-        base.style.right = `${currentRight - shiftX}px`
+    if (Math.abs(shiftX) >= 0.5) {
+      const currentLeft = Number.parseFloat(base.style.left)
+      if (Number.isFinite(currentLeft)) {
+        base.style.left = `${currentLeft + shiftX}px`
+      } else {
+        const currentRight = Number.parseFloat(base.style.right)
+        if (Number.isFinite(currentRight)) {
+          base.style.right = `${currentRight - shiftX}px`
+        }
+      }
+    }
+    if (Math.abs(shiftY) >= 0.5) {
+      const currentTop = Number.parseFloat(base.style.top)
+      if (Number.isFinite(currentTop)) {
+        base.style.top = `${currentTop + shiftY}px`
       }
     }
   } finally {

@@ -1113,6 +1113,11 @@ function terminalPrompt(role: string): string {
   justify-content: center;
 }
 
+.chat-transcript--type-im .chat-transcript__hints--start,
+.chat-transcript--type-im .chat-transcript__hints--end {
+  margin-block-end: 10px;
+}
+
 .chat-transcript__row {
   display: flex;
   gap: 10px;
