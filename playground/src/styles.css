@@ -65,6 +65,7 @@ body {
 .wb-shell {
   min-height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   background: var(--wb-bg);
   color: var(--wb-on-surface);
@@ -77,6 +78,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 16px;
   background: color-mix(in srgb, var(--wb-surface-high) 92%, transparent);
   backdrop-filter: blur(12px);
@@ -90,6 +93,7 @@ body {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+  min-width: 0;
   min-height: 40px;
 }
 
@@ -97,8 +101,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex: none;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 .wb-topbar__actions {
@@ -114,11 +119,34 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
   font-size: 0.95rem;
   letter-spacing: -0.01em;
-  margin-inline-end: 6px;
+  margin-inline-end: 0;
   white-space: nowrap;
+}
+
+.wb-brand m3e-icon {
+  flex: none;
+}
+
+.wb-brand span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .wb-topbar {
+    padding: 10px 12px;
+  }
+
+  .wb-topbar__bar {
+    gap: 8px;
+  }
 }
 
 .wb-topbar__controls {
