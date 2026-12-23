@@ -256,6 +256,16 @@ provideReferenceData({
 - `ReviewTool`: customize the CSS Custom Highlight API name via `highlightName` (default `'akari-ui-review'`). Highlights are cleared automatically on disable, rename, and unmount.
 - `FluidWall`: debug logging and `window.__akariFluidSeeds` are off unless `debug` is `true`; customize teleport target via `teleportTo` and persistence keys via `seedStorageKey` / `popoutStorageKey` (`storageKey` on `FluidWallPlayground`).
 
+## Interactive Workbench
+
+A standalone Vite workbench lives under `playground/` for previewing every component, M3E seed color, light/dark scheme, locale/RTL direction, global style preset, GPU override, and plugin panel live (excluded from the published npm package).
+
+```bash
+npm run dev
+npm run build:playground
+npm run preview:playground
+```
+
 ## Development
 
 ```bash
