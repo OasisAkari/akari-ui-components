@@ -7,8 +7,8 @@ Reusable, zero-coupling, framework-agnostic Vue 3 UI components, composables, an
 - **Node.js** `>= 20.0.0`
 - **Required peer**: `vue` (`^3.5.0`)
 - **Optional peers** (install only what your subpaths use):
-  - `@m3e/web` (`^2.10.3`) & `@m3e/icons` (`^1.0.21`) — Material 3 Expressive controls & outlined icons used by UI components.
-  - `markdown-it` (`^14.3.3`) — Lazy-loaded only by `ChatTranscript` when a bubble sets `markdown: true` and no custom `renderMarkdown` prop is passed.
+  - `@m3e/web` (`^2.10.3`) & `@m3e/icons` (`^1.0.21 || ^2.0.0`) — Material 3 Expressive controls & outlined icons used by UI components.
+  - `markdown-it` (`^14.3.3 || ^15.0.0`) — Lazy-loaded only by `ChatTranscript` when a bubble sets `markdown: true` and no custom `renderMarkdown` prop is passed.
   - `three` (`>= 0.170.0`) — Lazy-loaded only by `fluid` vine 3D chunks.
 
 Wrap your app root in `<m3e-theme>` (or define matching `--md-sys-*` CSS variables) so M3E components and tokens resolve consistently.

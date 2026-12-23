@@ -31,6 +31,7 @@ export interface ChatTranscriptProps {
 }
 
 interface ChatMarkdownEnv {
+  [key: string | symbol]: unknown
   resolveUrl: (href: string) => string
   viewImage: (alt: string) => string
   viewImageNoAlt: string
@@ -63,10 +64,12 @@ function resolveSafeHref(raw: string, resolveUrl: (href: string) => string): str
  * Raw HTML is disabled, URLs are validated with `isSafeUrl`, and external links
  * gain safe `target`/`rel` attributes. Per-render context arrives via `env`.
  */
-let cachedMarkdownRenderer: MarkdownIt | null = null
-let markdownRendererPromise: Promise<MarkdownIt> | null = null
+type MarkdownItInstance = InstanceType<typeof MarkdownIt>
 
-function configureChatMarkdownRenderer(MarkdownItCtor: typeof MarkdownIt): MarkdownIt {
+let cachedMarkdownRenderer: MarkdownItInstance | null = null
+let markdownRendererPromise: Promise<MarkdownItInstance> | null = null
+
+function configureChatMarkdownRenderer(MarkdownItCtor: typeof MarkdownIt): MarkdownItInstance {
   const md = new MarkdownItCtor({
     html: false,
     linkify: true,
@@ -104,7 +107,7 @@ function configureChatMarkdownRenderer(MarkdownItCtor: typeof MarkdownIt): Markd
   md.renderer.rules.link_open = (tokens, index, options, env, self) => {
     const token = tokens[index]!
     const mdEnv = env as Partial<ChatMarkdownEnv> | undefined
-    const rawHref = token.attrGet('href') ?? ''
+    const rawHref = String(token.attrGet('href') ?? '')
     const resolveUrl = mdEnv?.resolveUrl ?? ((href: string) => href)
     const safeHref = resolveSafeHref(rawHref, resolveUrl)
     if (!safeHref) {
@@ -125,7 +128,7 @@ function configureChatMarkdownRenderer(MarkdownItCtor: typeof MarkdownIt): Markd
     const token = tokens[index]!
     const mdEnv = env as Partial<ChatMarkdownEnv> | undefined
     const resolveUrl = mdEnv?.resolveUrl ?? ((href: string) => href)
-    const rawSrc = token.attrGet('src') ?? ''
+    const rawSrc = String(token.attrGet('src') ?? '')
     const alt = token.content
     const safeSrc = resolveSafeHref(rawSrc, resolveUrl)
     if (!safeSrc) {
@@ -151,7 +154,7 @@ function configureChatMarkdownRenderer(MarkdownItCtor: typeof MarkdownIt): Markd
   return md
 }
 
-function loadChatMarkdownRenderer(): Promise<MarkdownIt> {
+function loadChatMarkdownRenderer(): Promise<MarkdownItInstance> {
   if (cachedMarkdownRenderer) {
     return Promise.resolve(cachedMarkdownRenderer)
   }
