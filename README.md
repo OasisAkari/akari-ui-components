@@ -282,7 +282,7 @@ npm version patch   # or minor / major / prerelease
 git push origin main --follow-tags
 ```
 
-The `v*` tag triggers `publish.yml`, which verifies the tag matches `package.json#version`, runs `typecheck`, clean `build`, `test`, and `npm pack --dry-run`, and publishes to `latest` (or `next` for prerelease versions).
+Both `vX.Y.Z` (e.g. from `npm version`) and bare `X.Y.Z` semver tags trigger `publish.yml`, which verifies the tag matches `package.json#version`, runs `typecheck`, clean `build`, `test`, and `npm pack --dry-run`, and publishes to `latest` (or `next` for prerelease versions).
 
 ## Development
 
