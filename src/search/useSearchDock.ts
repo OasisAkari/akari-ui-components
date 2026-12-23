@@ -135,18 +135,23 @@ export function provideSearchDock(
   let surfaceToken = 0
   let roomLost = false
   let fadeTimer = 0
-  let homeBox = { width: 0, height: 0 }
+  let homeBox = { width: 0, height: 0, marginEnd: 0 }
 
   function homeElement(): HTMLElement | null {
     return search.getTrigger('home')
   }
 
-  function measureHomeBox(): void {
+  function measureHomeBox(force = false): void {
     const element = homeElement()
-    if (!element) return
+    if (!element || element.hasAttribute('data-dock-slot-away')) return
+    if (!force && homeBox.width > 0 && (active.value || leaving.value)) return
     const rect = element.getBoundingClientRect()
     if (rect.width > 0 && rect.height > 0) {
-      homeBox = { width: rect.width, height: rect.height }
+      const style = getComputedStyle(element)
+      const isRtl = style.direction === 'rtl'
+      const marginEnd =
+        Number.parseFloat(isRtl ? style.marginLeft : style.marginRight) || 0
+      homeBox = { width: rect.width, height: rect.height, marginEnd }
     }
   }
 
@@ -157,12 +162,31 @@ export function provideSearchDock(
     const width = homeBox.width || rect.width
     const height = homeBox.height || rect.height
     if (width <= 0 || height <= 0) return null
-    const container = homeContainerSelector
-      ? element.closest<HTMLElement>(homeContainerSelector)
-      : null
-    const left = container
-      ? container.getBoundingClientRect().left - (width - rect.width)
-      : rect.left
+
+    const style = getComputedStyle(element)
+    const isRtl = style.direction === 'rtl'
+    const slotAlign = options.homeSlotAlign ?? 'end'
+    const currentMarginEnd =
+      Number.parseFloat(isRtl ? style.marginLeft : style.marginRight) || 0
+    const marginDelta = currentMarginEnd - homeBox.marginEnd
+
+    let left: number
+    if (slotAlign === 'end') {
+      left = isRtl
+        ? rect.left - marginDelta
+        : rect.right + marginDelta - width
+    } else if (homeContainerSelector) {
+      const container = element.closest<HTMLElement>(homeContainerSelector)
+      if (container) {
+        const box = container.getBoundingClientRect()
+        left = isRtl ? box.right - width : box.left
+      } else {
+        left = isRtl ? rect.right - width : rect.left
+      }
+    } else {
+      left = isRtl ? rect.right - width : rect.left
+    }
+
     return { left, top: rect.top, width, height }
   }
 
@@ -173,7 +197,9 @@ export function provideSearchDock(
   function setHomeSlot(open: boolean, instant = false): void {
     const element = homeElement()
     if (!element) return
-    if (!open) measureHomeBox()
+    if (!open && !leaving.value && !element.hasAttribute('data-dock-slot-away')) {
+      measureHomeBox()
+    }
     if (instant) element.setAttribute('data-dock-slot-instant', '')
     element.toggleAttribute('data-dock-slot-away', !open)
     if (instant && typeof requestAnimationFrame === 'function') {
@@ -373,7 +399,8 @@ export function provideSearchDock(
     unwatchAnchorRoom()
 
     if (dock?.hasAttribute(SEARCH_DOCK_ANCHORED_ATTR)) {
-      const rect = rectOf(dock)
+      const anchorAlive = currentElement?.isConnected === true
+      const rect = anchorAlive ? (rectOf(dock) ?? currentRect) : currentRect
       dock.removeAttribute(SEARCH_DOCK_ANCHORED_ATTR)
       if (rect) writeRect(dock, rect)
     }
@@ -557,6 +584,9 @@ export function provideSearchDock(
 
     try {
       const wasActive = active.value
+      if (!wasActive) {
+        measureHomeBox()
+      }
       active.value = true
       leaving.value = false
       roomLost = false

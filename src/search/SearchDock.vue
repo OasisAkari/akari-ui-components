@@ -46,7 +46,7 @@ export interface SearchDockProps {
  * The element itself is only a reserved box. The fixed copy of the app
  * bar's trigger is moved over it by `useSearchDock`.
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useUiVariant } from '../core'
 import {
@@ -138,7 +138,7 @@ watch(
   { flush: 'post' },
 )
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   unregister?.()
   unregister = null
 })

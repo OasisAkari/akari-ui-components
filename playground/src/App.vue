@@ -430,6 +430,7 @@ provideSearchDock(searchApi, {
   routePath: () => `/workbench/${activeSection.value}`,
   pageSelector: '#workbench-content',
   obstacleSelectors: ['.wb-topbar'],
+  homeSlotAlign: 'end',
 })
 
 async function selectSection(id: SectionId): Promise<void> {
@@ -555,18 +556,36 @@ onBeforeUnmount(() => {
   >
     <div class="wb-shell">
       <header class="wb-topbar">
-        <m3e-icon-button
-          class="wb-mobile-toggle"
-          variant="standard"
-          aria-label="Toggle navigation"
-          @click="sidebarOpen = !sidebarOpen"
-        >
-          <m3e-icon name="menu" />
-        </m3e-icon-button>
+        <div class="wb-topbar__bar">
+          <div class="wb-topbar__brand-group">
+            <m3e-icon-button
+              class="wb-mobile-toggle"
+              variant="standard"
+              aria-label="Toggle navigation"
+              @click="sidebarOpen = !sidebarOpen"
+            >
+              <m3e-icon name="menu" />
+            </m3e-icon-button>
 
-        <div class="wb-brand">
-          <m3e-icon name="palette" />
-          <span>akari-ui Workbench</span>
+            <div class="wb-brand">
+              <m3e-icon name="palette" />
+              <span>akari-ui Workbench</span>
+            </div>
+          </div>
+
+          <div class="wb-topbar__actions">
+            <SearchTrigger />
+
+            <m3e-button
+              :variant="drawerOpen ? 'filled' : 'tonal'"
+              size="small"
+              shape="rounded"
+              @click="drawerOpen = !drawerOpen"
+            >
+              <m3e-icon slot="icon" name="settings" />
+              Panels ({{ hostSettingsPanels.length }})
+            </m3e-button>
+          </div>
         </div>
 
         <div class="wb-topbar__controls">
@@ -655,18 +674,6 @@ onBeforeUnmount(() => {
             compact
           />
         </div>
-
-        <SearchTrigger />
-
-        <m3e-button
-          :variant="drawerOpen ? 'filled' : 'tonal'"
-          size="small"
-          shape="rounded"
-          @click="drawerOpen = !drawerOpen"
-        >
-          <m3e-icon slot="icon" name="settings" />
-          Panels ({{ hostSettingsPanels.length }})
-        </m3e-button>
       </header>
 
       <div class="wb-body">

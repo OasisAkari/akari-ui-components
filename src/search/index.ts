@@ -42,6 +42,7 @@ export type {
   AkariSearchTriggerRole,
   AkariSearchDockVariant,
   AkariSearchDockAlign,
+  AkariSearchDockHomeAlign,
   AkariSearchDockAnchorOptions,
   ResolvedAkariSearchDockAnchorOptions,
   SearchExecuteContext,

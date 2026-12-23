@@ -20,6 +20,8 @@ export type AkariSearchDockVariant = 'bar' | 'pill' | 'icon' | 'hero'
 /** Where a docked trigger's contents sit along its inline axis. */
 export type AkariSearchDockAlign = 'start' | 'center' | 'end'
 
+export type AkariSearchDockHomeAlign = 'start' | 'end'
+
 export interface AkariSearchDockAnchorOptions {
   placeholder?: string
   variant?: AkariSearchDockVariant
@@ -119,6 +121,7 @@ export interface SearchDockProviderOptions {
   pageSelector?: string
   obstacleSelectors?: readonly string[]
   homeContainerSelector?: string
+  homeSlotAlign?: AkariSearchDockHomeAlign
   motionHostSelector?: string
 }
 

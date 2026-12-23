@@ -31,6 +31,7 @@
   --wb-on-secondary-container: var(--md-sys-color-on-secondary-container, #1d192b);
   --wb-error-container: var(--md-sys-color-error-container, #f9dedc);
   --wb-on-error-container: var(--md-sys-color-on-error-container, #410e0b);
+  --akari-ui-z-search-dock: 45;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) {
@@ -74,13 +75,39 @@ body {
   top: 0;
   z-index: 40;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 16px;
   background: color-mix(in srgb, var(--wb-surface-high) 92%, transparent);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--wb-outline-variant);
+}
+
+.wb-topbar__bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+}
+
+.wb-topbar__brand-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+}
+
+.wb-topbar__actions {
+  --_gap: 8px;
+  display: inline-flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .wb-brand {
@@ -99,7 +126,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex: 1 1 auto;
+  width: 100%;
 }
 
 .wb-chip-group {

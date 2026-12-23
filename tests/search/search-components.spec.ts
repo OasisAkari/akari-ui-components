@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
-import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, nextTick, provide, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { provideUiContext, provideUiVariants, type AkariVariantMap } from '../../src/core'
 import {
+  AKARI_SEARCH_DOCK_KEY,
+  SEARCH_DOCK_ANCHORED_ATTR,
+  SEARCH_DOCK_ANCHOR_NAME,
   SearchDialog,
   SearchDock,
   SearchDockField,
@@ -13,10 +16,12 @@ import {
   createSearchPlugin,
   provideSearch,
   provideSearchDock,
+  resetSearchDockAnchorSupport,
   useOptionalSearch,
   useOptionalSearchDock,
   type AkariSearchApi,
   type AkariSearchDockApi,
+  type AkariSearchDockHomeAlign,
   type AkariSearchResult,
   type SearchExecuteFn,
 } from '../../src/search'
@@ -42,8 +47,11 @@ afterEach(() => {
   while (cleanups.length) {
     cleanups.pop()?.()
   }
+  resetSearchDockAnchorSupport()
   document.documentElement.style.overflow = ''
+  delete document.documentElement.dataset.akariGpuTier
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -324,6 +332,311 @@ describe('SearchDock 4-tier variants & anchor priority', () => {
 
     const ssrDialog = await renderToString(createSSRApp(SearchDialog))
     expect(ssrDialog).not.toContain('akari-search-dialog')
+  })
+})
+
+describe('SearchDock home slot & detachAnchor regressions', () => {
+  function makeRect(left: number, top: number, width: number, height: number): DOMRect {
+    return {
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    } as DOMRect
+  }
+
+  function setupViewport(): void {
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      value: 1280,
+      configurable: true,
+    })
+    Object.defineProperty(window, 'innerHeight', {
+      value: 800,
+      configurable: true,
+    })
+  }
+
+  function stubAnchorSupport(): void {
+    resetSearchDockAnchorSupport()
+    vi.stubGlobal('CSS', {
+      supports: (prop: string, val: string) =>
+        (prop === 'anchor-name' && val === SEARCH_DOCK_ANCHOR_NAME) ||
+        prop === 'left' ||
+        prop === 'width',
+    })
+  }
+
+  async function flushFrames(ms = 120): Promise<void> {
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(ms)
+    await Promise.resolve()
+    await nextTick()
+  }
+
+  it('detaches CSS-anchored SearchDockLayer at live parked rect on v-if hide, and falls back to cached currentRect when externally disconnected', async () => {
+    vi.useFakeTimers()
+    setupViewport()
+    stubAnchorSupport()
+    document.documentElement.dataset.akariGpuTier = 'bad'
+
+    const showDock = ref(true)
+    let anchorConnectedOnUnregister: boolean | null = null
+    let dockApi!: AkariSearchDockApi
+    let dockRect = makeRect(200, 100, 280, 40)
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 100, 280, 40)
+      }
+      if (this.classList.contains('akari-search-dock')) {
+        return dockRect
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          const search = provideSearch({ search: async () => [] })
+          const rawDock = provideSearchDock(search)
+          dockApi = {
+            ...rawDock,
+            registerAnchor(el, opts) {
+              const origUnregister = rawDock.registerAnchor(el, opts)
+              return () => {
+                anchorConnectedOnUnregister = el.isConnected
+                origUnregister()
+              }
+            },
+          }
+          provide(AKARI_SEARCH_DOCK_KEY, dockApi)
+          return () =>
+            h('div', [
+              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              h(SearchDockLayer),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+
+    await flushFrames()
+    const layerField = container.querySelector<HTMLElement>('.akari-search-dock')
+    expect(layerField).not.toBeNull()
+    expect(layerField!.hasAttribute(SEARCH_DOCK_ANCHORED_ATTR)).toBe(true)
+
+    // Scroll shifted the live CSS-anchored dock copy down to y=180.
+    dockRect = makeRect(200, 180, 280, 40)
+    // Toggle v-if off: onBeforeUnmount must unregister while anchor is still connected.
+    showDock.value = false
+    await nextTick()
+    expect(anchorConnectedOnUnregister).toBe(true)
+    expect(layerField!.hasAttribute(SEARCH_DOCK_ANCHORED_ATTR)).toBe(false)
+    expect(layerField!.style.top).toBe('180px')
+
+    // Case 2: Externally disconnected anchor before detach falls back to cached currentRect (y=100).
+    const externalAnchor = document.createElement('div')
+    externalAnchor.className = 'akari-search-dock-anchor'
+    document.body.appendChild(externalAnchor)
+    const unregisterExternal = dockApi.registerAnchor(externalAnchor, { variant: 'bar' })
+    dockRect = makeRect(200, 100, 280, 40)
+    await flushFrames()
+    expect(layerField!.hasAttribute(SEARCH_DOCK_ANCHORED_ATTR)).toBe(true)
+
+    // Simulate external DOM removal and a bogus live dock rect (y=260).
+    dockRect = makeRect(200, 260, 280, 40)
+    externalAnchor.remove()
+    unregisterExternal()
+    await nextTick()
+    expect(layerField!.hasAttribute(SEARCH_DOCK_ANCHORED_ATTR)).toBe(false)
+    expect(layerField!.style.top).toBe('100px')
+  })
+
+  it.each<{
+    label: string
+    dir: 'ltr' | 'rtl'
+    homeSlotAlign: AkariSearchDockHomeAlign
+    restingRect: DOMRect
+    collapsedRect: DOMRect
+    restingMargin: string
+    collapsedMargin: string
+    expectedLeft: number
+  }>([
+    {
+      label: "homeSlotAlign 'end' in LTR keeps exact right-anchored left",
+      dir: 'ltr',
+      homeSlotAlign: 'end',
+      restingRect: makeRect(900, 12, 200, 40),
+      collapsedRect: makeRect(1108, 12, 0, 40),
+      restingMargin: '0px',
+      collapsedMargin: '-8px',
+      expectedLeft: 900,
+    },
+    {
+      label: "homeSlotAlign 'end' in RTL keeps exact left-anchored left",
+      dir: 'rtl',
+      homeSlotAlign: 'end',
+      restingRect: makeRect(900, 12, 200, 40),
+      collapsedRect: makeRect(892, 12, 0, 40),
+      restingMargin: '0px',
+      collapsedMargin: '-8px',
+      expectedLeft: 900,
+    },
+    {
+      label: "homeSlotAlign 'start' in LTR anchors the leading left edge",
+      dir: 'ltr',
+      homeSlotAlign: 'start',
+      restingRect: makeRect(900, 12, 200, 40),
+      collapsedRect: makeRect(900, 12, 0, 40),
+      restingMargin: '0px',
+      collapsedMargin: '0px',
+      expectedLeft: 900,
+    },
+    {
+      label: "homeSlotAlign 'start' in RTL anchors the leading right edge",
+      dir: 'rtl',
+      homeSlotAlign: 'start',
+      restingRect: makeRect(900, 12, 200, 40),
+      collapsedRect: makeRect(1100, 12, 0, 40),
+      restingMargin: '0px',
+      collapsedMargin: '0px',
+      expectedLeft: 900,
+    },
+  ])('$label', async ({ dir, homeSlotAlign, restingRect, collapsedRect, restingMargin, collapsedMargin, expectedLeft }) => {
+    vi.useFakeTimers()
+    setupViewport()
+    resetSearchDockAnchorSupport()
+    vi.stubGlobal('CSS', undefined)
+
+    const showDock = ref(true)
+    let homeRect = restingRect
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('akari-search-trigger')) {
+        return homeRect
+      }
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          const search = provideSearch({ search: async () => [] })
+          provideSearchDock(search, { homeSlotAlign })
+          return () =>
+            h('div', { dir }, [
+              h(SearchTrigger, { role: 'home' }),
+              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              h(SearchDockLayer),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+
+    const homeBtn = container.querySelector<HTMLElement>('.akari-search-trigger')!
+    homeBtn.style.direction = dir
+    if (dir === 'rtl') {
+      homeBtn.style.marginLeft = restingMargin
+    } else {
+      homeBtn.style.marginRight = restingMargin
+    }
+
+    // Activate dock so resting homeBox is captured.
+    await flushFrames(800)
+
+    // Collapse home slot to width 0 with negative margin-inline-end.
+    homeRect = collapsedRect
+    if (dir === 'rtl') {
+      homeBtn.style.marginLeft = collapsedMargin
+    } else {
+      homeBtn.style.marginRight = collapsedMargin
+    }
+
+    // Deactivate dock and let the return flight land on homeTargetRect().
+    showDock.value = false
+    await flushFrames(1200)
+
+    const layerField = container.querySelector<HTMLElement>('.akari-search-dock')!
+    expect(Number.parseFloat(layerField.style.left)).toBeCloseTo(expectedLeft, 1)
+    expect(Number.parseFloat(layerField.style.width)).toBeCloseTo(200, 1)
+  })
+
+  it('does not overwrite homeBox.width with a partial width during mid-flight retarget', async () => {
+    vi.useFakeTimers()
+    setupViewport()
+    resetSearchDockAnchorSupport()
+    vi.stubGlobal('CSS', undefined)
+
+    const showDock = ref(true)
+    let homeRect = makeRect(900, 12, 200, 40)
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('akari-search-trigger')) {
+        return homeRect
+      }
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          const search = provideSearch({ search: async () => [] })
+          provideSearchDock(search, { homeSlotAlign: 'end' })
+          return () =>
+            h('div', { dir: 'ltr' }, [
+              h(SearchTrigger, { role: 'home' }),
+              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              h(SearchDockLayer),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+
+    const homeBtn = container.querySelector<HTMLElement>('.akari-search-trigger')!
+    homeBtn.style.direction = 'ltr'
+    homeBtn.style.marginRight = '0px'
+
+    // Activate dock and capture resting homeBox { width: 200, height: 40, marginEnd: 0 }.
+    await flushFrames(800)
+
+    // Hide dock to enter leaving state; home button is half-expanded mid-flight (width 80).
+    showDock.value = false
+    await flushFrames(40)
+    homeRect = makeRect(1020, 12, 80, 40)
+    homeBtn.style.marginRight = '-4px'
+
+    // Immediately re-show dock while leaving -> must NOT overwrite homeBox.width with 80!
+    showDock.value = true
+    await flushFrames(600)
+
+    // Now hide dock with home collapsed -> must return to original width 200 at left 900.
+    homeRect = makeRect(1108, 12, 0, 40)
+    homeBtn.style.marginRight = '-8px'
+    showDock.value = false
+    await flushFrames(1200)
+
+    const layerField = container.querySelector<HTMLElement>('.akari-search-dock')!
+    expect(Number.parseFloat(layerField.style.width)).toBeCloseTo(200, 1)
+    expect(Number.parseFloat(layerField.style.left)).toBeCloseTo(900, 1)
   })
 })
 
