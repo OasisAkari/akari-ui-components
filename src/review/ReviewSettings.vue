@@ -162,7 +162,7 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   background: var(--_on-primary);
 }
 
-:dir(rtl) .akari-review-settings__switch[aria-checked='true'] .akari-review-settings__track i {
+:is([dir='rtl'], :dir(rtl)) .akari-review-settings__switch[aria-checked='true'] .akari-review-settings__track i {
   transform: translateX(-14px);
 }
 

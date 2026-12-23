@@ -27,8 +27,8 @@ export interface CommandSpecProps {
 import '@m3e/web/icon'
 import '@m3e/icons/outlined/terminal'
 
-import { computed, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
-import { useComponentI18n, useUiVariant } from '../core'
+import { computed, getCurrentInstance, inject, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
+import { AKARI_UI_VARIANTS_KEY, useComponentI18n, useUiContext, useUiVariant } from '../core'
 import AliasBar from './AliasBar.vue'
 import {
   optionFlagTokens,
@@ -58,16 +58,34 @@ const variant = useUiVariant(
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
+const uiContext = useUiContext()
+const presetVariants = getCurrentInstance() ? inject(AKARI_UI_VARIANTS_KEY, null) : null
 const refData = useReferenceData()
 
 const resolvedType = computed<CommandSpecType>(() => variant.value.type)
 
+const ALLOWED_SYNTAX: readonly CommandSpecSyntax[] = ['cli', 'prefix', 'pattern']
+
+function isValidSyntax(value: unknown): value is CommandSpecSyntax {
+  return typeof value === 'string' && ALLOWED_SYNTAX.includes(value as CommandSpecSyntax)
+}
+
 const effectiveSyntax = computed<CommandSpecSyntax>(() => {
-  if (props.syntax) {
+  if (isValidSyntax(props.syntax)) {
     return props.syntax
   }
-  const hasPrefix = Boolean(props.prefix || refData.value.commandPrefix)
-  return hasPrefix ? 'prefix' : 'cli'
+  if (props.prefix) {
+    return 'prefix'
+  }
+  const pageSyntax = uiContext.value.pageVariants.CommandSpec?.syntax
+  if (isValidSyntax(pageSyntax)) {
+    return pageSyntax
+  }
+  const presetSyntax = presetVariants?.value.CommandSpec?.syntax
+  if (isValidSyntax(presetSyntax)) {
+    return presetSyntax
+  }
+  return refData.value.commandPrefix ? 'prefix' : 'cli'
 })
 
 const usages = computed<string[]>(() => (Array.isArray(props.usage) ? props.usage : [props.usage]))

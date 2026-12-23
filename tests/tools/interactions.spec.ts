@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import {
@@ -161,8 +163,62 @@ describe('ReviewTool CSS.highlights lifecycle (happy-dom)', () => {
     expect(highlights.has('custom-review-hl')).toBe(false)
     expect(highlights.has('renamed-review-hl')).toBe(true)
 
-    app.unmount()
+    const injectedStyle = document.head.querySelector('style[data-akari-review-highlight]')
+    expect(injectedStyle).not.toBeNull()
+    expect(injectedStyle?.getAttribute('data-akari-review-highlight')).toBe('renamed-review-hl')
+    expect(injectedStyle?.textContent).toContain('::highlight(renamed-review-hl)')
+
+    highlightName.value = 'akari-ui-review'
+    await nextTick()
+    await nextTick()
+    expect(document.head.querySelector('style[data-akari-review-highlight]')).toBeNull()
     expect(highlights.has('renamed-review-hl')).toBe(false)
+    expect(highlights.has('akari-ui-review')).toBe(true)
+
+    highlightName.value = 'custom-again'
+    await nextTick()
+    expect(document.head.querySelector('style[data-akari-review-highlight]')?.textContent).toContain(
+      '::highlight(custom-again)',
+    )
+
+    app.unmount()
+    expect(highlights.has('custom-again')).toBe(false)
+    expect(document.head.querySelector('style[data-akari-review-highlight]')).toBeNull()
+  })
+
+  it('sanitizes invalid highlightName back to default without injecting style', async () => {
+    const highlights = installFakeHighlights()
+    const main = document.createElement('main')
+    main.innerHTML = '<p>Sanitize highlight target phrase here.</p>'
+    document.body.appendChild(main)
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    let reviewApi!: ReturnType<typeof provideReview>
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiContext({ lang: 'en', pagePath: '/sanitize', contentSelector: 'main' })
+          reviewApi = provideReview()
+          return () => h(ReviewTool, { highlightName: 'bad) { color: red; }' })
+        },
+      }),
+    )
+    app.mount(container)
+    reviewApi.enabled.value = true
+    reviewApi.addAnnotation('Sanitize highlight target', 'Note')
+    await nextTick()
+    await nextTick()
+
+    expect(highlights.has('akari-ui-review')).toBe(true)
+    expect(document.head.querySelector('style[data-akari-review-highlight]')).toBeNull()
+    app.unmount()
+  })
+
+  it('uses explicit [dir="rtl"] fallback alongside :dir(rtl) in ReviewSettings.vue', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/review/ReviewSettings.vue'), 'utf8')
+    expect(source).toContain(":is([dir='rtl'], :dir(rtl))")
   })
 
   it('falls back to floating when given an invalid ReviewTool type', () => {

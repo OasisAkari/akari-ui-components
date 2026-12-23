@@ -226,4 +226,46 @@ describe('LinkCard', () => {
     expect(html).toContain('data-type="compact"')
     expect(html).toContain('link-card__img--fit-pixelated')
   })
+
+  it('resolves imageFit through preset and page variants and ignores invalid values', async () => {
+    const fromDefaultCompact = await renderLinkCard({
+      title: 'Compact Default',
+      image: '/icon.png',
+    })
+    expect(fromDefaultCompact).not.toContain('link-card__img--fit-')
+
+    const fromPreset = await renderLinkCard(
+      { title: 'Preset Pixel', image: '/sprite.png' },
+      { variants: { LinkCard: { imageFit: 'pixelated' } } },
+    )
+    expect(fromPreset).toContain('link-card__img--fit-pixelated')
+
+    const fromPage = await renderLinkCard(
+      { title: 'Page Cover', image: '/photo.png' },
+      {
+        variants: { LinkCard: { imageFit: 'pixelated' } },
+        context: { pageVariants: { LinkCard: { imageFit: 'cover' } } },
+      },
+    )
+    expect(fromPage).toContain('link-card__img--fit-cover')
+    expect(fromPage).not.toContain('link-card__img--fit-pixelated')
+
+    const fromProp = await renderLinkCard(
+      { title: 'Prop Contain', image: '/icon.png', imageFit: 'contain' },
+      {
+        variants: { LinkCard: { imageFit: 'pixelated' } },
+        context: { pageVariants: { LinkCard: { imageFit: 'cover' } } },
+      },
+    )
+    expect(fromProp).toContain('link-card__img--fit-contain')
+
+    const invalidIgnored = await renderLinkCard(
+      { title: 'Invalid Fit', image: '/icon.png', imageFit: 'stretch' as never },
+      {
+        variants: { LinkCard: { imageFit: 'bogus' as never } },
+        context: { pageVariants: { LinkCard: { imageFit: 'nope' as never } } },
+      },
+    )
+    expect(invalidIgnored).not.toContain('link-card__img--fit-')
+  })
 })

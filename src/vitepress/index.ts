@@ -41,6 +41,7 @@ export interface VitePressUiPluginOptions {
   resolveMediaMeta?: (src: string) => AkariMediaMeta | null
   contentSelector?: string
   teleportTarget?: string
+  hostReady?: HostReadyOptions
   router?: unknown
 }
 
@@ -182,6 +183,7 @@ export function createVitePressUiPlugin(
         resolveMediaMeta: options.resolveMediaMeta,
         contentSelector: options.contentSelector ?? '.vp-doc',
         teleportTarget: options.teleportTarget ?? 'body',
+        hostReady: options.hostReady,
       })
 
       if (options.components) {

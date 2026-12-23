@@ -268,20 +268,29 @@ describe('ChatTranscript', () => {
     expect(html).toContain('src="/bob.png"')
   })
 
-  it('sanitizes HTML and unsafe URLs inside markdown and plain bubbles without eager markdown-it', async () => {
-    // In SSR without custom renderMarkdown, markdown-it is NOT loaded eagerly and HTML is safely escaped.
+  it('renders sanitized Markdown during SSR via onServerPrefetch and supports custom renderMarkdown', async () => {
     const ssrHtml = await renderChat(
       {
         messages: [
           {
             role: 'assistant',
             markdown: true,
-            text: '<script>alert(1)</script>\n[Evil](javascript:alert(2))\n![Bad](javascript:alert(3))',
+            text:
+              '**Bold** <script>alert(1)</script>\n' +
+              '[Evil](javascript:alert(2))\n' +
+              '[Guide](/guide)\n' +
+              '[Docs](https://example.com)\n' +
+              '![Bad](javascript:alert(3))',
           },
         ],
       },
       { context: { resolveUrl: (href) => `/base${href}` } },
     )
+    expect(ssrHtml).toContain('<strong>Bold</strong>')
+    expect(ssrHtml).toContain('href="/base/guide"')
+    expect(ssrHtml).toContain('href="https://example.com"')
+    expect(ssrHtml).toContain('target="_blank"')
+    expect(ssrHtml).toContain('rel="noreferrer noopener"')
     expect(ssrHtml).not.toContain('<script>alert(1)</script>')
     expect(ssrHtml).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(ssrHtml).not.toContain('href="javascript:')

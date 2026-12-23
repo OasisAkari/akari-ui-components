@@ -14,6 +14,7 @@ export {
 
 export {
   default as ChatTranscript,
+  preloadChatMarkdown,
   type ChatTranscriptProps,
   type ChatTranscriptType,
 } from './ChatTranscript.vue'

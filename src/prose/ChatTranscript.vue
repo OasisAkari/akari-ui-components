@@ -169,6 +169,14 @@ function loadChatMarkdownRenderer(): Promise<MarkdownIt> {
   }
   return markdownRendererPromise
 }
+
+/**
+ * Preload and compile the lazy `markdown-it` renderer ahead of client hydration
+ * so SSR-rendered Markdown bubbles hydrate without mismatch warnings.
+ */
+export async function preloadChatMarkdown(): Promise<void> {
+  await loadChatMarkdownRenderer()
+}
 </script>
 
 <script setup lang="ts">
@@ -180,7 +188,7 @@ import '@m3e/icons/outlined/zoom_in'
 import '@m3e/icons/outlined/terminal'
 import '@m3e/icons/outlined/chevron_right'
 
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref, watch } from 'vue'
 import { useComponentI18n, useUiContext, useUiVariant } from '../core'
 import DocHint from '../primitives/DocHint.vue'
 import ImagePreview from '../primitives/ImagePreview.vue'
@@ -388,6 +396,17 @@ function segments(text: string) {
 }
 
 const markdownVersion = ref(cachedMarkdownRenderer ? 1 : 0)
+
+onServerPrefetch(async () => {
+  if (!props.renderMarkdown && timeline.value.some((bubble) => bubble.markdown === true)) {
+    try {
+      await loadChatMarkdownRenderer()
+      markdownVersion.value += 1
+    } catch {
+      // Gracefully fall back to escaped plain text if markdown-it is absent.
+    }
+  }
+})
 
 watch(
   () => !props.renderMarkdown && timeline.value.some((bubble) => bubble.markdown === true),

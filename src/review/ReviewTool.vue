@@ -40,9 +40,15 @@ const activeSelector = computed(
 const activeQuickPhrases = computed<string[]>(() =>
   props.quickPhrases !== undefined ? props.quickPhrases : review.quickPhrases.value,
 )
-const activeHighlightName = computed(
-  () => props.highlightName?.trim() || DEFAULT_HIGHLIGHT_NAME,
-)
+const HIGHLIGHT_NAME_PATTERN = /^[a-zA-Z0-9_-]+$/
+
+const activeHighlightName = computed(() => {
+  const candidate = props.highlightName?.trim()
+  if (candidate && HIGHLIGHT_NAME_PATTERN.test(candidate)) {
+    return candidate
+  }
+  return DEFAULT_HIGHLIGHT_NAME
+})
 const isCompact = computed(() => resolvedVariant.value.type === 'compact')
 
 const editorOpen = ref(false)
@@ -59,6 +65,38 @@ let anchorRange: Range | null = null
 let activeRange: Range | null = null
 let annotationRanges: { item: ReviewAnnotation; range: Range }[] = []
 let viewportFrame = 0
+let customHighlightStyleEl: HTMLStyleElement | null = null
+
+function removeCustomHighlightStyle(): void {
+  if (customHighlightStyleEl) {
+    customHighlightStyleEl.remove()
+    customHighlightStyleEl = null
+  }
+}
+
+function syncCustomHighlightStyle(name: string): void {
+  if (typeof document === 'undefined') return
+  if (name === DEFAULT_HIGHLIGHT_NAME || !HIGHLIGHT_NAME_PATTERN.test(name)) {
+    removeCustomHighlightStyle()
+    return
+  }
+  if (!customHighlightStyleEl) {
+    customHighlightStyleEl = document.createElement('style')
+    customHighlightStyleEl.setAttribute('data-akari-review-highlight', name)
+    document.head.appendChild(customHighlightStyleEl)
+  } else {
+    customHighlightStyleEl.setAttribute('data-akari-review-highlight', name)
+  }
+  customHighlightStyleEl.textContent = `::highlight(${name}) {
+  background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 26%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--md-sys-color-primary, #6750a4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  -webkit-text-decoration-skip-ink: none;
+  text-decoration-skip-ink: none;
+}`
+}
 
 function clearHighlight(name = activeHighlightName.value): void {
   if (typeof window === 'undefined') return
@@ -473,8 +511,9 @@ watch(
 
 watch(
   activeHighlightName,
-  (_next, prev) => {
+  (next, prev) => {
     if (prev) clearHighlight(prev)
+    syncCustomHighlightStyle(next)
     void nextTick(paintHighlights)
   },
 )
@@ -493,6 +532,7 @@ watch(
 )
 
 onMounted(() => {
+  syncCustomHighlightStyle(activeHighlightName.value)
   window.addEventListener('mouseup', captureSelection)
   window.addEventListener('click', onContentClick)
   window.addEventListener('keydown', onKeydown)
@@ -510,6 +550,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', onViewportChange)
   annotationRanges = []
   clearHighlight()
+  removeCustomHighlightStyle()
 })
 </script>
 

@@ -232,7 +232,7 @@ describe('DocHint', () => {
     expect(html).toContain(
       '<a class="doc-hint__link" href="/docs/core/api/config#repair"><code class="doc-hint__code">Config.repair()</code></a>',
     )
-    expect(html).toContain('<a class="doc-hint__link" href="guide.html#sec">Guide</a>')
+    expect(html).toContain('<a class="doc-hint__link" href="guide#sec">Guide</a>')
     expect(html).toContain(
       '<a class="doc-hint__link" href="https://example.com" target="_blank" rel="noreferrer noopener">Docs</a>',
     )
@@ -245,10 +245,11 @@ describe('DocHint', () => {
 
   it('normalizes relative .md links and keeps unmatched brackets as text', async () => {
     const html = await renderDocHint(
-      { text: 'See [Home](/guide/index.md#top) and [optional] param.' },
+      { text: 'See [Home](/guide/index.md#top), [Index](index.md#intro), and [optional] param.' },
       { context: { resolveUrl: (href) => (href.startsWith('/') ? `/docs${href}` : href) } },
     )
-    expect(html).toContain('href="/docs/guide/index.html#top"')
+    expect(html).toContain('href="/docs/guide/#top"')
+    expect(html).toContain('href="./#intro"')
     expect(html).toContain('[optional] param.')
   })
 

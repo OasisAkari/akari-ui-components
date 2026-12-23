@@ -1,9 +1,15 @@
 // @vitest-environment happy-dom
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { provideUiContext } from '../../src/core'
-import { CalloutBox, ChatTranscript, type ChatTranscriptProps } from '../../src/prose'
+import {
+  CalloutBox,
+  ChatTranscript,
+  preloadChatMarkdown,
+  type ChatTranscriptProps,
+} from '../../src/prose'
 
 const cleanups: Array<() => void> = []
 
@@ -200,5 +206,52 @@ describe('prose DOM interactions (happy-dom)', () => {
     expect(html).toContain('chat-transcript__image--natural')
     expect(html).toContain('data-akari-media="managed"')
     expect(html).toContain('src="/base/img/shot.png"')
+  })
+
+  it('hydrates SSR-rendered markdown bubbles with zero mismatch warnings when preloaded', async () => {
+    const props: ChatTranscriptProps = {
+      messages: [{ role: 'assistant', markdown: true, text: '**Bold** [Guide](/guide)' }],
+    }
+
+    const ssrApp = createSSRApp(
+      defineComponent({
+        render: () => h(ChatTranscript, props),
+      }),
+    )
+    ssrApp.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    const ssrHtml = await renderToString(ssrApp)
+    expect(ssrHtml).toContain('<strong>Bold</strong>')
+    expect(ssrHtml).toContain('href="/guide"')
+
+    const host = document.createElement('div')
+    host.innerHTML = ssrHtml
+    document.body.appendChild(host)
+
+    await preloadChatMarkdown()
+
+    const warnings: string[] = []
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args) => {
+      warnings.push(args.map(String).join(' '))
+    })
+
+    const clientApp = createSSRApp(
+      defineComponent({
+        render: () => h(ChatTranscript, props),
+      }),
+    )
+    clientApp.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    clientApp.config.warnHandler = (msg) => {
+      warnings.push(msg)
+    }
+    clientApp.mount(host)
+    cleanups.push(() => {
+      warnSpy.mockRestore()
+      clientApp.unmount()
+    })
+
+    await nextTick()
+    expect(warnings.filter((w) => /hydrat|mismatch/i.test(w))).toEqual([])
+    expect(host.querySelector('.chat-transcript__markdown strong')?.textContent).toBe('Bold')
+    expect(host.querySelector('.chat-transcript__markdown a')?.getAttribute('href')).toBe('/guide')
   })
 })

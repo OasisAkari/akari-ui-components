@@ -322,10 +322,59 @@ describe('CommandSpec', () => {
       CommandSpec,
       { usage: 'ping' },
       {
-        variants: asVariants({ CommandSpec: { type: 'bogus' } }),
+        variants: asVariants({ CommandSpec: { type: 'bogus', syntax: 'invalid' } }),
+        referenceData: { commandPrefix: '!' },
       },
     )
     expect(invalidFallback).toContain('data-type="card"')
+    expect(invalidFallback).toContain('data-syntax="prefix"')
+    expect(invalidFallback).toContain('>!ping<')
+
+    const presetPattern = await renderWithProviders(
+      CommandSpec,
+      { usage: 'ping' },
+      {
+        variants: { CommandSpec: { type: 'card', syntax: 'pattern' } },
+        referenceData: { commandPrefix: '!' },
+      },
+    )
+    expect(presetPattern).toContain('data-syntax="pattern"')
+    expect(presetPattern).toContain('>ping<')
+    expect(presetPattern).not.toContain('!ping')
+
+    const pageOverridesPreset = await renderWithProviders(
+      CommandSpec,
+      { usage: 'ping' },
+      {
+        variants: { CommandSpec: { type: 'card', syntax: 'pattern' } },
+        context: { pageVariants: { CommandSpec: { syntax: 'prefix' } } },
+        referenceData: { commandPrefix: '!' },
+      },
+    )
+    expect(pageOverridesPreset).toContain('data-syntax="prefix"')
+    expect(pageOverridesPreset).toContain('>!ping<')
+
+    const explicitPrefixBeatsPreset = await renderWithProviders(
+      CommandSpec,
+      { usage: 'status', prefix: '~' },
+      {
+        variants: { CommandSpec: { type: 'card', syntax: 'pattern' } },
+        context: { pageVariants: { CommandSpec: { syntax: 'pattern' } } },
+      },
+    )
+    expect(explicitPrefixBeatsPreset).toContain('data-syntax="prefix"')
+    expect(explicitPrefixBeatsPreset).toContain('>~status<')
+
+    const explicitSyntaxBeatsPrefix = await renderWithProviders(
+      CommandSpec,
+      { usage: '^ok$', syntax: 'pattern', prefix: '~' },
+      {
+        variants: { CommandSpec: { syntax: 'prefix' } },
+      },
+    )
+    expect(explicitSyntaxBeatsPrefix).toContain('data-syntax="pattern"')
+    expect(explicitSyntaxBeatsPrefix).toContain('>^ok$<')
+    expect(explicitSyntaxBeatsPrefix).not.toContain('~^ok$')
   })
 
   it('supports all 6 locales and message overrides', async () => {

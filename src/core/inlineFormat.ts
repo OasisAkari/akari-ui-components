@@ -83,7 +83,20 @@ function normalizeRelativeMdHref(href: string): string {
   if (isExternalUrl(href) || href.startsWith('#') || href.startsWith('?')) {
     return href
   }
-  return href.replace(/\.md(?=$|[?#])/i, '.html')
+  const suffixIdx = href.search(/[?#]/)
+  const path = suffixIdx === -1 ? href : href.slice(0, suffixIdx)
+  const suffix = suffixIdx === -1 ? '' : href.slice(suffixIdx)
+
+  let normalizedPath = path
+  if (/\/index\.md$/i.test(path)) {
+    normalizedPath = path.replace(/index\.md$/i, '')
+  } else if (/^index\.md$/i.test(path)) {
+    normalizedPath = './'
+  } else if (/\.md$/i.test(path)) {
+    normalizedPath = path.slice(0, -3)
+  }
+
+  return `${normalizedPath}${suffix}`
 }
 
 function pushInlineNode(out: InlineNode[], node: InlineNode): void {

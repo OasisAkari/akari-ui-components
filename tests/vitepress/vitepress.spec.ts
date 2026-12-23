@@ -60,6 +60,7 @@ describe('vitepress bridge and plugin', () => {
       resolveMediaMeta: (src) => (src === '/pic.png' ? { width: 100, height: 50 } : null),
       contentSelector: '.custom-doc',
       teleportTarget: '#custom-teleport',
+      hostReady: { timeoutMs: 400, event: 'custom-host-ready' },
       plugins: [
         {
           name: 'full-plugin',
@@ -115,6 +116,7 @@ describe('vitepress bridge and plugin', () => {
     // Bridge inherits defaults from AKARI_HOST_BRIDGE_DEFAULTS_KEY
     expect(capturedCtx.value.contentSelector).toBe('.custom-doc')
     expect(capturedCtx.value.teleportTarget).toBe('#custom-teleport')
+    expect(capturedCtx.value.hostReady).toEqual({ timeoutMs: 400, event: 'custom-host-ready' })
     expect(capturedCtx.value.resolveMediaMeta('/pic.png')).toEqual({ width: 100, height: 50 })
     expect(capturedCtx.value.pageVariants).toEqual({ CalloutBox: { type: 'accent-bar' } })
     expect(capturedCtx.value.resolveUrl('/intro')).toBe('/docs/intro')

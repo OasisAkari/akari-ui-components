@@ -12,6 +12,7 @@ export {
   chatButtonBubbles,
   chatSegments,
   getChatParticipant,
+  preloadChatMarkdown,
   resolveChatParticipants,
   type CalloutBoxProps,
   type CalloutKind,

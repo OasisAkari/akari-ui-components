@@ -205,7 +205,7 @@ describe('inlineFormat', () => {
 
   it('parses links safely, respects code spans, and normalizes relative .md hrefs', () => {
     const nodes = parseInlineNodes(
-      'See [Guide `./intro`](./guide.md#sec), [Ext](https://example.com), [Bad](javascript:alert(1)), `[skip](https://no.test)`',
+      'See [Guide `./intro`](./guide.md#sec), [Index](/guide/index.md#top), [Root](index.md?tab=1), [Ext](https://example.com), [Bad](javascript:alert(1)), `[skip](https://no.test)`',
       {
         allowRelativeMdNormalize: true,
         resolveUrl: (href) => `/docs${href.replace(/^\./, '')}`,
@@ -216,9 +216,25 @@ describe('inlineFormat', () => {
       { text: 'See ' },
       {
         link: {
-          href: '/docs/guide.html#sec',
+          href: '/docs/guide#sec',
           external: false,
           children: [{ text: 'Guide ' }, { code: './intro' }],
+        },
+      },
+      { text: ', ' },
+      {
+        link: {
+          href: '/docs/guide/#top',
+          external: false,
+          children: [{ text: 'Index' }],
+        },
+      },
+      { text: ', ' },
+      {
+        link: {
+          href: '/docs/?tab=1',
+          external: false,
+          children: [{ text: 'Root' }],
         },
       },
       { text: ', ' },

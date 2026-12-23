@@ -28,6 +28,8 @@ import { isExternalUrl, isSafeUrl, useComponentI18n, useUiContext, useUiVariant 
 import { LINK_CARD_LOCALES } from './i18n'
 
 const LINK_CARD_TYPES: readonly LinkCardType[] = ['compact', 'cover', 'post']
+const LINK_CARD_IMAGE_FITS: readonly LinkCardImageFit[] = ['contain', 'cover', 'pixelated']
+type LinkCardImageFitOption = 'auto' | LinkCardImageFit
 
 const props = withDefaults(defineProps<LinkCardProps>(), {
   description: '',
@@ -42,8 +44,23 @@ const props = withDefaults(defineProps<LinkCardProps>(), {
 
 const slots = useSlots()
 const uiContext = useUiContext()
-const variant = useUiVariant('LinkCard', props, { type: 'compact' }, { type: LINK_CARD_TYPES })
+const variant = useUiVariant(
+  'LinkCard',
+  {
+    get type() {
+      return props.type
+    },
+    get imageFit(): LinkCardImageFitOption | undefined {
+      return props.imageFit
+    },
+  },
+  { type: 'compact', imageFit: 'auto' as LinkCardImageFitOption },
+  { type: LINK_CARD_TYPES, imageFit: LINK_CARD_IMAGE_FITS },
+)
 const resolvedType = computed<LinkCardType>(() => variant.value.type)
+const resolvedImageFit = computed<LinkCardImageFit | undefined>(() =>
+  variant.value.imageFit === 'auto' ? undefined : variant.value.imageFit,
+)
 const { t } = useComponentI18n('linkCard', LINK_CARD_LOCALES)
 
 const hasSafeUrl = computed(() => Boolean(props.url && isSafeUrl(props.url)))
@@ -118,7 +135,7 @@ const rootTag = computed(() => {
     >
       <img
         :src="resolvedImage"
-        :class="props.imageFit ? `link-card__img--fit-${props.imageFit}` : undefined"
+        :class="resolvedImageFit ? `link-card__img--fit-${resolvedImageFit}` : undefined"
         alt=""
         loading="lazy"
       />
@@ -159,7 +176,7 @@ const rootTag = computed(() => {
         >
           <img
             :src="resolvedImage"
-            :class="props.imageFit ? `link-card__img--fit-${props.imageFit}` : undefined"
+            :class="resolvedImageFit ? `link-card__img--fit-${resolvedImageFit}` : undefined"
             alt=""
             loading="lazy"
           />
@@ -180,7 +197,7 @@ const rootTag = computed(() => {
         >
           <img
             class="link-card__image"
-            :class="props.imageFit ? `link-card__img--fit-${props.imageFit}` : undefined"
+            :class="resolvedImageFit ? `link-card__img--fit-${resolvedImageFit}` : undefined"
             :src="resolvedImage"
             alt=""
             loading="lazy"
