@@ -80,6 +80,14 @@
       "types": "./dist/search/index.d.ts",
       "import": "./dist/search/index.js"
     },
+    "./reading": {
+      "types": "./dist/reading/index.d.ts",
+      "import": "./dist/reading/index.js"
+    },
+    "./settings": {
+      "types": "./dist/settings/index.d.ts",
+      "import": "./dist/settings/index.js"
+    },
     "./style.css": "./dist/style.css",
     "./motion/style.css": "./dist/motion/style.css",
     "./primitives/style.css": "./dist/primitives/style.css",
@@ -88,6 +96,8 @@
     "./fluid/style.css": "./dist/fluid/style.css",
     "./review/style.css": "./dist/review/style.css",
     "./search/style.css": "./dist/search/style.css",
+    "./reading/style.css": "./dist/reading/style.css",
+    "./settings/style.css": "./dist/settings/style.css",
     "./dist/*": "./dist/*"
   },
   "scripts": {

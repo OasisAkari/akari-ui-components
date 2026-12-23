@@ -56,7 +56,17 @@ describe('dist contract & build hygiene', () => {
   })
 
   it('emits deterministic non-empty CSS files with no colliding assets/index*.css', () => {
-    const cssSubpaths = ['motion', 'primitives', 'prose', 'reference', 'fluid', 'review', 'search']
+    const cssSubpaths = [
+      'motion',
+      'primitives',
+      'prose',
+      'reference',
+      'fluid',
+      'review',
+      'search',
+      'reading',
+      'settings',
+    ]
     expect(existsSync(resolve(DIST, 'style.css'))).toBe(true)
     expect(readFileSync(resolve(DIST, 'style.css'), 'utf8').trim().length).toBeGreaterThan(0)
 
@@ -75,19 +85,26 @@ describe('dist contract & build hygiene', () => {
     expect(readFileSync(resolve(DIST, 'search/style.css'), 'utf8')).toContain(
       '@import "../motion/style.css"',
     )
+    const readingCss = readFileSync(resolve(DIST, 'reading/style.css'), 'utf8')
+    expect(readingCss).toContain('@import "../motion/style.css"')
+    expect(readingCss).toContain('@import "../primitives/style.css"')
 
     for (const bad of ['index.css', 'index2.css', 'index3.css', 'index4.css']) {
       expect(existsSync(resolve(DIST, 'assets', bad)), `unexpected dist/assets/${bad}`).toBe(false)
     }
   })
 
-  it('contains no raw .css imports in emitted JS and no miscompiled bare dark selectors in CSS', () => {
+  it('contains no raw .css imports in emitted JS/DTS and no miscompiled bare dark selectors in CSS', () => {
     const bareDarkRe = /(?:^|[}\s]):is\(\[scheme=['"]?dark['"]?\],\s*\[data-theme=['"]?dark['"]?\](?:,\s*\.dark)?\)\s*\{/
 
     for (const file of walkFiles(DIST)) {
       if (file.endsWith('.js')) {
         const code = readFileSync(file, 'utf8')
         expect(code, `raw CSS import in ${file}`).not.toMatch(/^\s*import\s+["'][^"']+\.css["']/m)
+      }
+      if (file.endsWith('.d.ts')) {
+        const dts = readFileSync(file, 'utf8')
+        expect(dts, `raw CSS import in ${file}`).not.toMatch(/^\s*import\s+["'][^"']+\.css["']/m)
       }
       if (file.endsWith('.css')) {
         const css = readFileSync(file, 'utf8')
@@ -118,6 +135,13 @@ describe('dist contract & build hygiene', () => {
       'motion/reveal.js',
       'search/highlight.js',
       'search/dock.js',
+      'primitives/loading.js',
+      'primitives/patterns.js',
+      'reading/toc.js',
+      'reading/hero.js',
+      'settings/constants.js',
+      'settings/settings.js',
+      'settings/scheme.js',
     ]) {
       const pureAbs = resolve(DIST, pureRel)
       expect(existsSync(pureAbs), `dist/${pureRel}`).toBe(true)

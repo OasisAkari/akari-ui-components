@@ -13,6 +13,8 @@ const CSS_SUBPACKAGES = [
   'fluid',
   'review',
   'search',
+  'reading',
+  'settings',
 ] as const
 
 type CssSubpackage = (typeof CSS_SUBPACKAGES)[number]
@@ -21,6 +23,7 @@ const CSS_DEPENDENCIES: Partial<Record<CssSubpackage, readonly CssSubpackage[]>>
   prose: ['primitives'],
   reference: ['primitives'],
   search: ['motion'],
+  reading: ['motion', 'primitives'],
 }
 
 function detectSubpackage(id: string | null | undefined): CssSubpackage | null {
@@ -163,6 +166,8 @@ export default defineConfig({
         'fluid/index': resolve(rootDir, 'src/fluid/index.ts'),
         'review/index': resolve(rootDir, 'src/review/index.ts'),
         'search/index': resolve(rootDir, 'src/search/index.ts'),
+        'reading/index': resolve(rootDir, 'src/reading/index.ts'),
+        'settings/index': resolve(rootDir, 'src/settings/index.ts'),
       },
       formats: ['es'],
     },

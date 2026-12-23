@@ -1,0 +1,311 @@
+// @vitest-environment happy-dom
+import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { provideUiContext, provideUiVariants } from '../../src/core'
+import {
+  LoadingBar,
+  PAGE_SHARE,
+  PATTERN_NAMES,
+  PATTERN_TILES,
+  SocialIcon,
+  WavyDivider,
+  enhanceLazyMedia,
+  isPatternName,
+  randomPattern,
+  resourceProgress,
+  trickle,
+  useLazyMedia,
+} from '../../src/primitives'
+
+beforeAll(() => {
+  if (typeof HTMLElement !== 'undefined' && !('attachInternals' in HTMLElement.prototype)) {
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+      configurable: true,
+      value() {
+        return {
+          states: new Set<string>(),
+          setFormValue() {},
+          setValidity() {},
+        }
+      },
+    })
+  }
+})
+
+const cleanups: Array<() => void> = []
+
+afterEach(() => {
+  while (cleanups.length) cleanups.pop()?.()
+  vi.restoreAllMocks()
+})
+
+describe('WavyDivider', () => {
+  it('supports wavy/hairline types, custom color, and 4-tier variant precedence', async () => {
+    const renderDivider = (
+      props: { type?: 'wavy' | 'hairline'; color?: string },
+      preset?: 'wavy' | 'hairline',
+      page?: 'wavy' | 'hairline',
+    ) =>
+      renderToString(
+        createSSRApp(
+          defineComponent({
+            setup() {
+              if (preset) provideUiVariants({ WavyDivider: { type: preset } })
+              if (page) provideUiContext({ pageVariants: { WavyDivider: { type: page } } })
+              return () => h(WavyDivider, props)
+            },
+          }),
+        ),
+      )
+
+    const defaultHtml = await renderDivider({})
+    expect(defaultHtml).toContain('role="separator"')
+    expect(defaultHtml).toContain('data-type="wavy"')
+    expect(defaultHtml).toContain('akari-wavy-divider--wavy')
+
+    // Child must read provider from parent component, so test preset/page via wrapper.
+    const fromPreset = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ WavyDivider: { type: 'hairline' } })
+            return () => h(defineComponent({ render: () => h(WavyDivider, { color: '#ff0055' }) }))
+          },
+        }),
+      ),
+    )
+    expect(fromPreset).toContain('data-type="hairline"')
+    expect(fromPreset).toContain('akari-wavy-divider--hairline')
+    expect(fromPreset).toContain('--akari-wavy-divider-color:#ff0055')
+
+    const explicitOverridesPreset = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ WavyDivider: { type: 'hairline' } })
+            return () =>
+              h(defineComponent({ render: () => h(WavyDivider, { type: 'wavy' }) }))
+          },
+        }),
+      ),
+    )
+    expect(explicitOverridesPreset).toContain('data-type="wavy"')
+  })
+})
+
+describe('loading state helpers', () => {
+  it('computes asymptotic trickle and bounded resourceProgress', () => {
+    expect(PAGE_SHARE).toBe(0.7)
+    expect(trickle(0)).toBeCloseTo(0.07)
+    expect(trickle(0.5)).toBeCloseTo(0.52)
+    expect(trickle(0.7)).toBe(0.7)
+    expect(trickle(0.9)).toBe(0.9)
+    expect(trickle(0.2, 0.5)).toBeCloseTo(0.23)
+
+    expect(resourceProgress(0, 0)).toBe(1)
+    expect(resourceProgress(0, 4)).toBeCloseTo(0.7)
+    expect(resourceProgress(2, 4)).toBeCloseTo(0.85)
+    expect(resourceProgress(4, 4)).toBeCloseTo(1)
+    expect(resourceProgress(8, 4)).toBeCloseTo(1)
+    expect(resourceProgress(1, 2, 0.4)).toBeCloseTo(0.7)
+  })
+})
+
+describe('LoadingBar', () => {
+  it('renders SSR attributes, localized labels for all 6 locales, and exposes element', async () => {
+    const cases: Array<[string, string]> = [
+      ['en', 'Loading page'],
+      ['zh-CN', '正在加载页面'],
+      ['ja', 'ページを読み込み中'],
+      ['ko', '페이지 로드 중'],
+      ['fr', 'Chargement de la page'],
+      ['ar', 'جارٍ تحميل الصفحة'],
+    ]
+
+    for (const [lang, expected] of cases) {
+      const html = await renderToString(
+        createSSRApp(
+          defineComponent({
+            setup() {
+              provideUiContext({ lang })
+              return () =>
+                h(
+                  defineComponent({
+                    render: () =>
+                      h(LoadingBar, {
+                        progress: 0.42,
+                        visible: true,
+                        booting: true,
+                        zIndex: 55,
+                      }),
+                  }),
+                )
+            },
+          }),
+        ),
+      )
+      expect(html).toContain('role="progressbar"')
+      expect(html).toContain(`aria-label="${expected}"`)
+      expect(html).toContain('aria-valuenow="42"')
+      expect(html).toContain('data-visible')
+      expect(html).toContain('data-booting')
+      expect(html).toContain('scaleX(0.42)')
+      expect(html).toContain('z-index:55')
+    }
+
+    const barRef = ref<{ element: HTMLElement | null } | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () => h(LoadingBar, { ref: barRef, label: 'Custom load', visible: false }),
+      }),
+    )
+    app.mount(host)
+    expect(barRef.value?.element?.getAttribute('aria-label')).toBe('Custom load')
+    expect(barRef.value?.element?.getAttribute('aria-hidden')).toBe('true')
+    app.unmount()
+    host.remove()
+  })
+})
+
+describe('SocialIcon', () => {
+  it('renders inline SVGs for github/npm and falls back to m3e-icon', async () => {
+    const github = await renderToString(createSSRApp(defineComponent({ render: () => h(SocialIcon, { icon: 'github' }) })))
+    expect(github).toContain('<svg')
+    expect(github).toContain('viewBox="0 0 512 512"')
+
+    const npm = await renderToString(createSSRApp(defineComponent({ render: () => h(SocialIcon, { icon: 'npm' }) })))
+    expect(npm).toContain('<svg')
+    expect(npm).toContain('viewBox="0 0 576 512"')
+
+    const fallback = await renderToString(createSSRApp(defineComponent({ render: () => h(SocialIcon, { icon: 'mail' }) })))
+    expect(fallback).toContain('<m3e-icon')
+    expect(fallback).toContain('name="mail"')
+  })
+})
+
+describe('patterns', () => {
+  it('validates names, provides tile metadata, and picks patterns deterministically', () => {
+    expect(PATTERN_NAMES).toEqual(['dots', 'grid', 'plus', 'diagonal', 'waves'])
+    for (const name of PATTERN_NAMES) {
+      expect(isPatternName(name)).toBe(true)
+      expect(PATTERN_TILES[name].tile).toContain('data:image/svg+xml')
+      expect(PATTERN_TILES[name].size.length).toBeGreaterThan(0)
+    }
+    expect(isPatternName('none')).toBe(false)
+    expect(isPatternName('unknown')).toBe(false)
+    expect(isPatternName(123)).toBe(false)
+
+    expect(randomPattern(() => 0)).toBe('dots')
+    expect(randomPattern(() => 0.999)).toBe('waves')
+    expect(randomPattern(() => 0.4)).toBe('plus')
+  })
+})
+
+describe('enhanceLazyMedia & useLazyMedia', () => {
+  it('applies metadata dimensions/color, wraps <picture>, skips excluded containers, and settles on load/error', () => {
+    const root = document.createElement('div')
+    root.innerHTML = `
+      <img class="plain" src="/photo.png" />
+      <img class="with-width" src="/photo.png" width="200" />
+      <img class="with-height" src="/photo.png" height="100" />
+      <img class="data-url" src="data:image/png;base64,abc" />
+      <picture><source srcset="/photo.avif" type="image/avif" /><img class="pic-img" src="/photo.png" /></picture>
+      <button><img class="in-btn" src="/icon.png" /></button>
+      <div data-akari-media="managed"><img class="managed" src="/hero.png" /></div>
+    `
+    const metaMap: Record<string, { width: number; height: number; color: string }> = {
+      '/photo.png': { width: 800, height: 400, color: '#112233' },
+    }
+    const plain = root.querySelector<HTMLImageElement>('.plain')!
+    Object.defineProperty(plain, 'complete', { value: false, configurable: true })
+
+    enhanceLazyMedia(root, {
+      resolveMediaMeta: (src) => metaMap[src] ?? null,
+    })
+
+    const plainFrame = plain.parentElement!
+    expect(plainFrame.className).toBe('akari-lazy-media')
+    expect(plainFrame.dataset.state).toBe('loading')
+    expect(plainFrame.style.getPropertyValue('--akari-media-color')).toBe('#112233')
+    expect(plain.getAttribute('loading')).toBe('lazy')
+    expect(plain.getAttribute('decoding')).toBe('async')
+    expect(plain.width).toBe(800)
+    expect(plain.height).toBe(400)
+    expect(plainFrame.querySelector('.akari-lazy-media__overlay m3e-loading-indicator')).not.toBeNull()
+
+    plain.dispatchEvent(new Event('load'))
+    expect(plainFrame.dataset.state).toBe('loaded')
+
+    const withWidth = root.querySelector<HTMLImageElement>('.with-width')!
+    expect(withWidth.height).toBe(100)
+
+    const withHeight = root.querySelector<HTMLImageElement>('.with-height')!
+    expect(withHeight.width).toBe(200)
+
+    const pic = root.querySelector('picture')!
+    expect(pic.parentElement!.className).toBe('akari-lazy-media')
+
+    const dataImg = root.querySelector<HTMLImageElement>('.data-url')!
+    expect(dataImg.parentElement!.className).toBe('akari-lazy-media')
+    expect(dataImg.parentElement!.style.getPropertyValue('--akari-media-color')).toBe('')
+
+    expect(root.querySelector('.in-btn')!.closest('.akari-lazy-media')).toBeNull()
+    expect(root.querySelector('.managed')!.closest('.akari-lazy-media')).toBeNull()
+
+    // Idempotent on second call
+    const frameCount = root.querySelectorAll('.akari-lazy-media').length
+    enhanceLazyMedia(root, { resolveMediaMeta: (src) => metaMap[src] ?? null })
+    expect(root.querySelectorAll('.akari-lazy-media').length).toBe(frameCount)
+  })
+
+  it('uses uiContext.resolveMediaMeta and observes dynamically appended images', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const containerRef = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+
+    const Consumer = defineComponent({
+      setup() {
+        useLazyMedia(containerRef)
+        return () => h('div', { ref: containerRef })
+      },
+    })
+
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiContext({
+            resolveMediaMeta: (src) => (src === '/dyn.png' ? { width: 300, height: 150, color: '#abcdef' } : null),
+          })
+          return () => h(Consumer)
+        },
+      }),
+    )
+    app.mount(host)
+
+    const img = document.createElement('img')
+    img.src = '/dyn.png'
+    containerRef.value!.appendChild(img)
+
+    await Promise.resolve()
+    await nextTick()
+    while (rafCallbacks.length) rafCallbacks.shift()!(16)
+
+    const frame = img.closest('.akari-lazy-media') as HTMLElement | null
+    expect(frame).not.toBeNull()
+    expect(frame!.style.getPropertyValue('--akari-media-color')).toBe('#abcdef')
+    expect(img.width).toBe(300)
+    expect(img.height).toBe(150)
+
+    app.unmount()
+    host.remove()
+  })
+})

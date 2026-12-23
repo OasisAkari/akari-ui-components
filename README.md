@@ -24,15 +24,17 @@ The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitiv
 | Subpath | Contents |
 | --- | --- |
 | `akari-ui-components` (`.`) | Lightweight bundle: `core` + `primitives` + `prose` |
-| `akari-ui-components/core` | Injection symbols (`AKARI_GPU_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, etc.), UI context, `createUiPlugin`, `createNavigationGuardRegistry`, 4-tier variant resolution, locale-scoped i18n, shared `inlineFormat` helpers, host lifecycle (`whenHostReady`, `nextLayoutFrame`, `acquireScrollLock`), reactive GPU state (`provideGpuTier`/`useGpuTier`), host registry (`createHostRegistry`/`provideHostRegistry`/`useHost*`) |
+| `akari-ui-components/core` | Injection symbols (`AKARI_GPU_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, etc.), UI context, `createUiPlugin`, `createNavigationGuardRegistry`, 4-tier variant resolution, locale-scoped i18n, shared `inlineFormat` helpers, host lifecycle (`whenHostReady`, `nextLayoutFrame`, `acquireScrollLock`), reactive GPU state (`provideGpuTier`/`useGpuTier`), host registry (`createHostRegistry`/`provideHostRegistry`/`useHost*`), `useMediaQuery`, `useScrolledUnder`, `useTabScroll` |
 | `akari-ui-components/gpu` | Framework-agnostic GPU detection & tier service (zero Vue imports, single-canvas WebGL2-first probe with `loseContext()`): `detectGpuTier`, `probeGpuEnvironment`, `configureGpuDetector`, `getGpuTier`, `hasUsableGpu`, `resetGpuTierCache` |
-| `akari-ui-components/motion` | `MorphDialog`, `createMorphDialog`, `useContainerTransform`, `useCompositedDrawer`, `tween`/`springAt`/`springSettle`/`readFlightMotion`, `computeRevealMorph`/`prefersReducedMotion`, `--akari-ui-elevation-level1..5` |
-| `akari-ui-components/primitives` | `DocHint`, `ImagePreview`, geometry helpers, 6-locale bundles |
+| `akari-ui-components/motion` | `MorphDialog`, `createMorphDialog`, `useContainerTransform`, `useCompositedDrawer`, `useTabIndicator`, `usePointerLight`, `tween`/`springAt`/`springSettle`/`readFlightMotion`, `computeRevealMorph`/`prefersReducedMotion`, `--akari-ui-elevation-level1..5` |
+| `akari-ui-components/primitives` | `DocHint`, `ImagePreview`, `WavyDivider`, `LoadingBar`, `SocialIcon`, `useLazyMedia`, pattern & loading helpers, geometry helpers, 6-locale bundles |
 | `akari-ui-components/prose` | `CalloutBox`, `LinkCard`, `ChatTranscript` (plus `DocHint`/`ImagePreview` re-exports), chat parser, 6-locale bundles |
+| `akari-ui-components/reading` | `TocRail`, `TocSheet`, `PagePager`, `PageHero`, `toc` & `hero` pure helpers, 6-locale bundles |
 | `akari-ui-components/reference` | `AliasBar`, `FactLine`, `InlineTagList`, `EntityMeta`, `CommandSpec`, `CliOptionsTable`, `ConfigSchemaTable`, `CapabilityMatrix`, `ApiCatalog`, `DependencyList`, `AKARI_REFERENCE_DATA_KEY`, `provideReferenceData`/`useReferenceData`, command parser |
 | `akari-ui-components/fluid` | `FluidWall`, `FluidWallPlayground`, `VineSeedControl`, `createFluidPlugin`, lazy `three`-backed vine simulation |
 | `akari-ui-components/review` | `ReviewTool`, `ReviewSettings`, `createReviewPlugin`, `provideReview`/`useReview` |
 | `akari-ui-components/search` | `SearchTrigger`, `SearchDock`, `SearchDockField`, `SearchDockLayer`, `SearchDialog`, `provideSearch`/`useSearch`, `provideSearchDock`/`useSearchDock`, `createSearchPlugin`, `splitHighlight`, dock helpers, 6-locale bundles |
+| `akari-ui-components/settings` | `ThemeSettingsPanel`, `ThemeSettingsSection`, pure settings/scheme helpers, `schemeScript`, 6-locale bundles |
 | `akari-ui-components/dist/*` | Direct access to built JS, DTS, and CSS assets |
 
 ## CSS Setup
@@ -43,14 +45,16 @@ Built `.js` files contain **no** raw `.css` imports so Node ESM and bundlers sta
 // All styles:
 import 'akari-ui-components/style.css'
 
-// Or per-subpath (prose/style.css & reference/style.css import primitives; search/style.css imports motion):
+// Or per-subpath (prose/reference import primitives; search imports motion; reading imports motion & primitives):
 import 'akari-ui-components/motion/style.css'
 import 'akari-ui-components/primitives/style.css'
 import 'akari-ui-components/prose/style.css'
+import 'akari-ui-components/reading/style.css'
 import 'akari-ui-components/reference/style.css'
 import 'akari-ui-components/fluid/style.css'
 import 'akari-ui-components/review/style.css'
 import 'akari-ui-components/search/style.css'
+import 'akari-ui-components/settings/style.css'
 ```
 
 Dark-mode styles match `:is([scheme="dark"], [data-theme="dark"], .dark)`. Z-index layers are customizable via `--akari-ui-z-popover`, `--akari-ui-z-sheet`, and `--akari-ui-z-modal`.
@@ -93,6 +97,10 @@ Invalid values outside `allowed` are skipped cleanly.
 | --- | --- | --- | --- | --- |
 | `primitives` | `DocHint` | `'pill' \| 'badge' \| 'icon' \| 'underline'` | `'pill'` | Uses `uiContext.contentSelector` |
 | `primitives` | `ImagePreview` | `'tinted' \| 'neutral'` | `'tinted'` | `teleportTo` prop or `uiContext.teleportTarget` |
+| `primitives` | `WavyDivider` | `'wavy' \| 'hairline'` | `'wavy'` | `color` prop or `--akari-wavy-divider-color` |
+| `reading` | `TocRail` | `'indicator' \| 'minimal'` | `'indicator'` | |
+| `reading` | `PagePager` | `'cards' \| 'minimal'` | `'cards'` | |
+| `reading` | `PageHero` | `'split' \| 'banner' \| 'minimal'` | `'split'` | `data-scheme` / root dark selector safe |
 | `prose` | `CalloutBox` | `'tonal' \| 'outlined' \| 'accent-bar'` | `'tonal'` | Collapsible toggle |
 | `prose` | `LinkCard` | `'compact' \| 'cover' \| 'post'` | `'compact'` | `imageFit?: 'contain' \| 'cover' \| 'pixelated'` |
 | `prose` | `ChatTranscript` | `'im' \| 'minimal' \| 'terminal'` | `'im'` | Lazy `markdown-it`, `#avatar` slot, per-card `type` |

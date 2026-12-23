@@ -1,0 +1,587 @@
+<script lang="ts">
+import type { AkariMediaMeta } from '../core'
+import type { AkariHeroPatternName, ResolvedHero } from './hero'
+
+export type PageHeroType = 'split' | 'banner' | 'minimal'
+
+export interface PageHeroProps {
+  hero: ResolvedHero
+  title: string
+  scheme?: 'light' | 'dark'
+  pattern?: AkariHeroPatternName | null
+  type?: PageHeroType
+  resolveImageUrl?: (src: string) => string
+  resolveMediaMeta?: (src: string) => AkariMediaMeta | null
+}
+</script>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import '@m3e/web/loading-indicator'
+import { useHeroBackdrops, useUiContext, useUiVariant } from '../core'
+import { heroImageHref } from './hero'
+
+const PAGE_HERO_TYPES: readonly PageHeroType[] = ['split', 'banner', 'minimal']
+
+const props = withDefaults(defineProps<PageHeroProps>(), {
+  scheme: undefined,
+  pattern: undefined,
+  resolveImageUrl: undefined,
+  resolveMediaMeta: undefined,
+})
+
+const uiContext = useUiContext()
+const heroBackdrops = useHeroBackdrops()
+
+const resolvedVariant = useUiVariant(
+  'PageHero',
+  {
+    get type() {
+      return props.type
+    },
+  },
+  { type: 'split' },
+  { type: PAGE_HERO_TYPES },
+)
+
+const resolveUrl = computed(
+  () => props.resolveImageUrl ?? uiContext.value.resolveUrl,
+)
+const resolveMeta = computed(
+  () => props.resolveMediaMeta ?? uiContext.value.resolveMediaMeta,
+)
+
+const src = computed(() => heroImageHref(props.hero.src, resolveUrl.value))
+const darkSrc = computed(() =>
+  props.hero.darkSrc ? heroImageHref(props.hero.darkSrc, resolveUrl.value) : '',
+)
+
+const mounted = ref(false)
+const lightImage = ref<HTMLImageElement | null>(null)
+const darkImage = ref<HTMLImageElement | null>(null)
+const lightLoaded = ref(false)
+const darkLoaded = ref(false)
+const hasDark = computed(() => !!darkSrc.value)
+const loaded = computed(() =>
+  props.scheme === 'dark' && hasDark.value
+    ? darkLoaded.value
+    : lightLoaded.value,
+)
+
+const overlayStyle = computed(() => {
+  const shown =
+    props.scheme === 'dark' && props.hero.darkSrc
+      ? props.hero.darkSrc
+      : props.hero.src
+  if (!shown) return undefined
+  const meta = resolveMeta.value(shown)
+  return meta?.color ? { '--akari-media-color': meta.color } : undefined
+})
+
+const effectivePattern = computed<AkariHeroPatternName | null>(() => {
+  if (props.pattern === null) return null
+  if (props.pattern !== undefined) return props.pattern
+  if (props.hero.pattern === 'none' || props.hero.pattern === 'auto') {
+    return null
+  }
+  return props.hero.pattern
+})
+
+const backdropComponent = computed(() => {
+  if (props.hero.backdrop === false) return null
+  if (props.hero.backdrop) {
+    return heroBackdrops.get(props.hero.backdrop) ?? null
+  }
+  return heroBackdrops.get('default') ?? null
+})
+
+function markLightLoaded(): void {
+  lightLoaded.value = true
+}
+
+function markDarkLoaded(): void {
+  darkLoaded.value = true
+}
+
+function checkComplete(): void {
+  if (lightImage.value?.complete) lightLoaded.value = true
+  if (darkImage.value?.complete) darkLoaded.value = true
+}
+
+onMounted(() => {
+  mounted.value = true
+  checkComplete()
+})
+
+watch([src, darkSrc], async () => {
+  lightLoaded.value = false
+  darkLoaded.value = false
+  await nextTick()
+  checkComplete()
+})
+</script>
+
+<template>
+  <header
+    class="akari-page-hero"
+    :data-type="resolvedVariant.type"
+    :data-scheme="scheme"
+    :data-akari-pattern="effectivePattern ?? undefined"
+  >
+    <div class="akari-page-hero__text" data-akari-lit>
+      <slot
+        name="backdrop"
+        :hero="hero"
+        :pattern="effectivePattern"
+        :scheme="scheme"
+      >
+        <component
+          :is="backdropComponent"
+          v-if="backdropComponent"
+          class="akari-page-hero__backdrop"
+          :hero="hero"
+          :pattern="effectivePattern"
+          :scheme="scheme"
+          aria-hidden="true"
+        />
+        <template v-else-if="effectivePattern">
+          <span
+            class="akari-page-hero__pattern"
+            data-akari-pattern-layer
+            aria-hidden="true"
+          ></span>
+          <span class="akari-page-hero__light" aria-hidden="true">
+            <span class="akari-page-hero__glow"></span>
+            <span
+              class="akari-page-hero__focus"
+              data-akari-pattern-layer
+            ></span>
+          </span>
+        </template>
+      </slot>
+
+      <slot name="eyebrow" :hero="hero">
+        <time
+          v-if="hero.date?.datetime"
+          class="akari-page-hero__date"
+          :datetime="hero.date.datetime"
+        >{{ hero.date.text }}</time>
+        <p v-else-if="hero.date" class="akari-page-hero__date">
+          {{ hero.date.text }}
+        </p>
+      </slot>
+
+      <slot name="title" :title="title">
+        <h1 class="akari-page-hero__title" data-akari-page-title>{{ title }}</h1>
+      </slot>
+
+      <slot name="tagline" :tagline="hero.tagline">
+        <p v-if="hero.tagline" class="akari-page-hero__tagline">
+          {{ hero.tagline }}
+        </p>
+      </slot>
+
+      <div v-if="$slots.actions" class="akari-page-hero__actions">
+        <slot name="actions" :hero="hero" />
+      </div>
+    </div>
+
+    <div
+      class="akari-page-hero__media"
+      data-akari-lit
+      data-akari-media="managed"
+      :data-fit="hero.fit"
+      :data-state="loaded ? 'loaded' : 'loading'"
+      :style="hero.background ? { '--_background': hero.background } : undefined"
+    >
+      <template v-if="!backdropComponent && effectivePattern">
+        <span
+          class="akari-page-hero__pattern"
+          data-akari-pattern-layer
+          aria-hidden="true"
+        ></span>
+        <span class="akari-page-hero__light" aria-hidden="true">
+          <span class="akari-page-hero__glow"></span>
+          <span
+            class="akari-page-hero__focus"
+            data-akari-pattern-layer
+          ></span>
+        </span>
+      </template>
+
+      <slot name="media" :hero="hero" :src="src" :dark-src="darkSrc" :loaded="loaded">
+        <template v-if="darkSrc">
+          <img
+            ref="lightImage"
+            class="akari-page-hero__image akari-page-hero__image--light"
+            :src="src"
+            :alt="hero.alt"
+            loading="lazy"
+            decoding="async"
+            fetchpriority="high"
+            @load="markLightLoaded"
+            @error="markLightLoaded"
+          />
+          <img
+            ref="darkImage"
+            class="akari-page-hero__image akari-page-hero__image--dark"
+            :src="darkSrc"
+            :alt="hero.alt"
+            loading="lazy"
+            decoding="async"
+            fetchpriority="high"
+            @load="markDarkLoaded"
+            @error="markDarkLoaded"
+          />
+        </template>
+        <img
+          v-else
+          ref="lightImage"
+          class="akari-page-hero__image"
+          :src="src"
+          :alt="hero.alt"
+          loading="lazy"
+          decoding="async"
+          fetchpriority="high"
+          @load="markLightLoaded"
+          @error="markLightLoaded"
+        />
+
+        <Transition name="akari-media-fade">
+          <span
+            v-if="mounted && !loaded"
+            class="akari-page-hero__loading"
+            :style="overlayStyle"
+            aria-hidden="true"
+          >
+            <m3e-loading-indicator></m3e-loading-indicator>
+          </span>
+        </Transition>
+      </slot>
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.akari-page-hero {
+  --_inset: var(--akari-ui-hero-inset, 8px);
+  --_radius: var(
+    --akari-ui-surface-radius,
+    var(--md-sys-shape-corner-extra-large, 28px)
+  );
+  --_padding: var(--akari-ui-surface-padding, 24px);
+  container-type: inline-size;
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--_inset);
+  margin-block: calc(var(--_inset) + var(--_padding) - var(--_radius)) 48px;
+  margin-inline: calc(var(--_inset) - var(--_padding));
+}
+
+.akari-page-hero[data-type='banner'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.akari-page-hero[data-type='banner'] .akari-page-hero__media {
+  min-height: clamp(220px, 34cqi, 380px);
+}
+
+.akari-page-hero[data-type='minimal'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  margin-block: 0 32px;
+  margin-inline: 0;
+}
+
+.akari-page-hero[data-type='minimal'] .akari-page-hero__text {
+  min-height: 0;
+  padding: 0;
+  background-color: transparent;
+}
+
+.akari-page-hero[data-type='minimal'] .akari-page-hero__media {
+  width: clamp(96px, 16cqi, 160px);
+  aspect-ratio: 1;
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+}
+
+.akari-page-hero__text,
+.akari-page-hero__media {
+  --akari-light-x: 50%;
+  --akari-light-y: 50%;
+  --_ink: var(--md-sys-color-on-surface, #1d1b20);
+  position: relative;
+  min-width: 0;
+  border-radius: calc(var(--_radius) - var(--_inset));
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.akari-page-hero__text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: clamp(240px, 32cqi, 400px);
+  padding: clamp(24px, 4.5cqi, 56px);
+  background-color: var(
+    --akari-ui-hero-text-color,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-page-hero__backdrop,
+.akari-page-hero__pattern,
+.akari-page-hero__light,
+.akari-page-hero__glow,
+.akari-page-hero__focus {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.akari-page-hero__pattern,
+.akari-page-hero__focus {
+  background-color: var(--_ink);
+  -webkit-mask-image: var(--akari-pattern-tile), var(--_reach);
+  mask-image: var(--akari-pattern-tile), var(--_reach);
+  -webkit-mask-size: var(--akari-pattern-size), 100% 100%;
+  mask-size: var(--akari-pattern-size), 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+.akari-page-hero__pattern {
+  --_reach: radial-gradient(circle at 100% 0%, #000, transparent 75%);
+  opacity: 0.07;
+  animation: akari-hero-pattern-in var(--md-sys-motion-duration-long-2, 500ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+@keyframes akari-hero-pattern-in {
+  from {
+    opacity: 0;
+  }
+}
+
+:dir(rtl) .akari-page-hero__pattern,
+[dir='rtl'] .akari-page-hero__pattern {
+  --_reach: radial-gradient(circle at 0% 0%, #000, transparent 75%);
+}
+
+.akari-page-hero__media .akari-page-hero__pattern {
+  --_reach: radial-gradient(circle at 0% 100%, #000, transparent 75%);
+}
+
+:dir(rtl) .akari-page-hero__media .akari-page-hero__pattern,
+[dir='rtl'] .akari-page-hero__media .akari-page-hero__pattern {
+  --_reach: radial-gradient(circle at 100% 100%, #000, transparent 75%);
+}
+
+.akari-page-hero__light,
+.akari-page-hero__glow,
+.akari-page-hero__focus {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+}
+
+.akari-page-hero__light {
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-duration-medium-2, 300ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.akari-page-hero__glow {
+  background: radial-gradient(
+    circle 360px at var(--akari-light-x) var(--akari-light-y),
+    color-mix(
+        in srgb,
+        var(--md-sys-color-primary, #6750a4) var(--akari-pattern-glow, 18%),
+        transparent
+      )
+      0%,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-primary, #6750a4)
+          calc(var(--akari-pattern-glow, 18%) * 0.75),
+        transparent
+      )
+      25%,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-primary, #6750a4)
+          calc(var(--akari-pattern-glow, 18%) * 0.35),
+        transparent
+      )
+      55%,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-primary, #6750a4)
+          calc(var(--akari-pattern-glow, 18%) * 0.12),
+        transparent
+      )
+      80%,
+    transparent 100%
+  );
+}
+
+.akari-page-hero__focus {
+  --_reach: radial-gradient(
+    circle 220px at var(--akari-light-x) var(--akari-light-y),
+    #000 0%,
+    rgb(0 0 0 / 0.7) 25%,
+    rgb(0 0 0 / 0.35) 55%,
+    rgb(0 0 0 / 0.1) 80%,
+    transparent 100%
+  );
+  opacity: var(--akari-pattern-spot, 0.28);
+}
+
+:root[data-akari-hover]
+  :is(.akari-page-hero__text, .akari-page-hero__media):hover
+  .akari-page-hero__light {
+  opacity: 1;
+}
+
+.akari-page-hero__date {
+  margin: 0 0 24px;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-size: var(--md-sys-typescale-title-medium-font-size, 1rem);
+  font-weight: var(--md-sys-typescale-title-medium-font-weight, 500);
+  line-height: var(--md-sys-typescale-title-medium-line-height, 1.5rem);
+  letter-spacing: var(--md-sys-typescale-title-medium-tracking, 0.009375rem);
+}
+
+.akari-page-hero__title {
+  margin: 0;
+  font-size: clamp(2rem, 4.6cqi, 3.5625rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.015625em;
+  overflow-wrap: anywhere;
+}
+
+.akari-page-hero__tagline {
+  margin: 16px 0 0;
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-size: var(--md-sys-typescale-body-large-font-size, 1rem);
+  line-height: var(--md-sys-typescale-body-large-line-height, 1.5rem);
+  letter-spacing: var(--md-sys-typescale-body-large-tracking, 0.03125rem);
+}
+
+.akari-page-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: 24px;
+}
+
+.akari-page-hero__media {
+  background-color: var(
+    --_background,
+    var(
+      --akari-ui-hero-media-color,
+      var(--md-sys-color-primary-container, #eaddff)
+    )
+  );
+}
+
+.akari-page-hero__image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.akari-page-hero__media[data-fit='contain'] .akari-page-hero__image {
+  padding: clamp(16px, 3cqi, 40px);
+  object-fit: contain;
+}
+
+.akari-page-hero__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background-color: var(
+    --akari-media-color,
+    var(--md-sys-color-surface-container-highest, #e6e0e9)
+  );
+  color: var(--md-sys-color-primary, #6750a4);
+  pointer-events: none;
+}
+
+.akari-page-hero__loading m3e-loading-indicator {
+  --m3e-loading-indicator-container-size: 48px;
+}
+
+.akari-page-hero[data-scheme='dark'] .akari-page-hero__image--light {
+  display: none;
+}
+
+.akari-page-hero[data-scheme='light'] .akari-page-hero__image--dark {
+  display: none;
+}
+
+@media (max-width: 839.98px) {
+  .akari-page-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+    margin-block-end: 32px;
+  }
+
+  .akari-page-hero[data-type='minimal'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+
+  .akari-page-hero__title {
+    font-size: clamp(2rem, 7cqi, 2.8125rem);
+  }
+
+  .akari-page-hero__media {
+    aspect-ratio: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-page-hero__pattern {
+    animation: none;
+  }
+
+  .akari-page-hero__light {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-page-hero__pattern,
+  .akari-page-hero__light {
+    display: none;
+  }
+}
+</style>
+
+<style>
+:root:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero:not([data-scheme])
+  .akari-page-hero__image--light {
+  display: none;
+}
+
+:root:not([scheme='dark']):not([data-theme='dark']):not(.dark)
+  .akari-page-hero:not([data-scheme])
+  .akari-page-hero__image--dark {
+  display: none;
+}
+</style>

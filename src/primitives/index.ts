@@ -1,3 +1,6 @@
+import './lazy-media.css'
+import './patterns.css'
+
 export {
   default as DocHint,
   type DocHintExpandDirection,
@@ -12,9 +15,31 @@ export {
   type ImagePreviewType,
 } from './ImagePreview.vue'
 export {
+  default as WavyDivider,
+  type WavyDividerProps,
+  type WavyDividerType,
+} from './WavyDivider.vue'
+export {
+  default as LoadingBar,
+  type LoadingBarProps,
+} from './LoadingBar.vue'
+export {
+  default as SocialIcon,
+  type SocialIconProps,
+} from './SocialIcon.vue'
+export {
+  enhanceLazyMedia,
+  useLazyMedia,
+  type EnhanceLazyMediaOptions,
+} from './useLazyMedia'
+export {
   DOC_HINT_LOCALES,
   IMAGE_PREVIEW_LOCALES,
+  LOADING_BAR_LOCALES,
   type DocHintMessages,
   type ImagePreviewMessages,
+  type LoadingBarMessages,
 } from './i18n'
 export * from './imagePreview'
+export * from './loading'
+export * from './patterns'

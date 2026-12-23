@@ -99,3 +99,7 @@ export {
   type GpuTier,
   type GpuTierServiceOptions,
 } from './gpu'
+
+export { useMediaQuery } from './useMediaQuery'
+export { useScrolledUnder } from './useScrolledUnder'
+export { useTabScroll, type UseTabScrollOptions } from './useTabScroll'

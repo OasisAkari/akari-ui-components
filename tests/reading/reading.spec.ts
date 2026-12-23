@@ -1,0 +1,495 @@
+// @vitest-environment happy-dom
+import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { provideHeroBackdrops, provideUiContext, provideUiVariants } from '../../src/core'
+import {
+  HERO_PATTERNS,
+  PageHero,
+  PagePager,
+  READING_LOCALES,
+  ReadingFabs,
+  TocRail,
+  findActiveHeading,
+  focusHeading,
+  formatHeroDate,
+  heroImageHref,
+  onScrollSettled,
+  randomHeroPattern,
+  readTocHeadings,
+  resolveHero,
+  resolveTocDepth,
+} from '../../src/reading'
+
+beforeAll(() => {
+  if (typeof HTMLElement !== 'undefined' && !('attachInternals' in HTMLElement.prototype)) {
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+      configurable: true,
+      value() {
+        return {
+          states: new Set<string>(),
+          setFormValue() {},
+          setValidity() {},
+        }
+      },
+    })
+  }
+})
+
+const cleanups: Array<() => void> = []
+
+afterEach(() => {
+  while (cleanups.length) cleanups.pop()?.()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+function mockMatchMedia(matches: boolean) {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>()
+  const mql = {
+    matches,
+    media: '',
+    onchange: null,
+    addEventListener: (_: string, cb: (event: MediaQueryListEvent) => void) => listeners.add(cb),
+    removeEventListener: (_: string, cb: (event: MediaQueryListEvent) => void) => listeners.delete(cb),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false),
+  }
+  vi.spyOn(window, 'matchMedia').mockReturnValue(mql as unknown as MediaQueryList)
+  return {
+    set(next: boolean) {
+      mql.matches = next
+      for (const cb of listeners) cb({ matches: next } as MediaQueryListEvent)
+    },
+  }
+}
+
+describe('reading/toc utilities', () => {
+  it('reads h2..hN headings with ids, ignores m3e-toc-ignore, and strips zero-width spaces', () => {
+    const root = document.createElement('main')
+    root.innerHTML = `
+      <h1 id="title">Title</h1>
+      <h2 id="intro">Intro\u200b </h2>
+      <h2 id="skip" m3e-toc-ignore>Skip me</h2>
+      <h3>No id</h3>
+      <h3 id="sub">Sub</h3>
+      <h4 id="deep">Deep</h4>
+    `
+    const res = readTocHeadings(root, 3)
+    expect(res.headings).toEqual([
+      { id: 'intro', text: 'Intro', level: 2 },
+      { id: 'sub', text: 'Sub', level: 3 },
+    ])
+    expect(res.elements).toHaveLength(2)
+    expect(readTocHeadings(null, 3).headings).toEqual([])
+    expect(readTocHeadings(root, 1).headings).toEqual([])
+  })
+
+  it('resolves outline depth and finds active heading including bottom-of-page fallback', () => {
+    expect(resolveTocDepth({ outline: 'deep' }, 3)).toBe(6)
+    expect(resolveTocDepth({ outline: [2, 4] }, 3)).toBe(4)
+    expect(resolveTocDepth({ outline: [2, 99] }, 3)).toBe(6)
+    expect(resolveTocDepth({ outline: [2, 0] }, 3)).toBe(1)
+    expect(resolveTocDepth({}, 3)).toBe(3)
+
+    const h1 = document.createElement('h2')
+    const h2 = document.createElement('h2')
+    const h3 = document.createElement('h2')
+    h1.getBoundingClientRect = () => ({ top: -100 }) as DOMRect
+    h2.getBoundingClientRect = () => ({ top: 100 }) as DOMRect
+    h3.getBoundingClientRect = () => ({ top: 400 }) as DOMRect
+
+    expect(findActiveHeading([h1, h2, h3], 150)).toBe(1)
+
+    // Simulate scrolled to bottom -> picks lowest heading visible in viewport
+    Object.defineProperty(window, 'scrollY', { value: 500, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 600, configurable: true })
+    Object.defineProperty(document.documentElement, 'scrollHeight', { value: 1100, configurable: true })
+    expect(findActiveHeading([h1, h2, h3], 150)).toBe(2)
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+
+  it('focusHeading temporarily adds tabindex=-1 and removes it on blur', () => {
+    const h2 = document.createElement('h2')
+    document.body.appendChild(h2)
+    cleanups.push(() => h2.remove())
+    const focusSpy = vi.spyOn(h2, 'focus')
+    focusHeading(h2)
+    expect(h2.getAttribute('tabindex')).toBe('-1')
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+    h2.dispatchEvent(new Event('blur'))
+    expect(h2.hasAttribute('tabindex')).toBe(false)
+  })
+
+  it('onScrollSettled fires on scrollend or after idle timeout and cancels cleanly', () => {
+    vi.useFakeTimers()
+    const spy = vi.fn()
+    const cancel = onScrollSettled(spy)
+    window.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(150)
+    expect(spy).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(100)
+    expect(spy).toHaveBeenCalledTimes(1)
+    cancel()
+
+    const spy2 = vi.fn()
+    onScrollSettled(spy2)
+    window.dispatchEvent(new Event('scrollend'))
+    expect(spy2).toHaveBeenCalledTimes(1)
+
+    const spy3 = vi.fn()
+    const cancel3 = onScrollSettled(spy3)
+    cancel3()
+    vi.advanceTimersByTime(500)
+    expect(spy3).not.toHaveBeenCalled()
+  })
+})
+
+describe('reading/hero utilities', () => {
+  it('resolves hero configs, patterns, colors, dates, and URLs', () => {
+    expect(HERO_PATTERNS).toEqual(['dots', 'grid', 'plus', 'diagonal', 'waves'])
+    expect(randomHeroPattern(() => 0)).toBe('dots')
+    expect(randomHeroPattern(() => 0.99)).toBe('waves')
+
+    expect(resolveHero({}, 'en')).toBeNull()
+    expect(resolveHero({ hero: { alt: 'Missing src' } }, 'en')).toBeNull()
+
+    const simple = resolveHero({ hero: '/cover.png', description: 'Fallback desc' }, 'en')!
+    expect(simple.src).toBe('/cover.png')
+    expect(simple.tagline).toBe('Fallback desc')
+    expect(simple.fit).toBe('cover')
+    expect(simple.color).toBe('auto')
+    expect(simple.pattern).toBe('auto')
+
+    const full = resolveHero(
+      {
+        hero: {
+          image: { light: '/light.png', dark: '/dark.png', alt: 'Banner' },
+          date: '2026-10-28',
+          tagline: 'Custom tagline',
+          background: '#111111',
+          fit: 'contain',
+          color: '#AABBCC',
+          pattern: 'grid',
+          backdrop: false,
+        },
+      },
+      'en-US',
+    )!
+    expect(full.src).toBe('/light.png')
+    expect(full.darkSrc).toBe('/dark.png')
+    expect(full.alt).toBe('Banner')
+    expect(full.date?.datetime).toBe('2026-10-28')
+    expect(full.date?.text).toContain('2026')
+    expect(full.fit).toBe('contain')
+    expect(full.color).toBe('#aabbcc')
+    expect(full.pattern).toBe('grid')
+    expect(full.backdrop).toBe(false)
+
+    expect(formatHeroDate('Release Note', 'en')).toEqual({ text: 'Release Note' })
+    expect(formatHeroDate(new Date('2026-01-05T00:00:00Z'), 'en')?.datetime).toBe('2026-01-05')
+    expect(formatHeroDate('invalid', 'en')).toEqual({ text: 'invalid' })
+    expect(formatHeroDate(new Date('invalid'), 'en')).toBeUndefined()
+
+    const resolveUrl = (p: string) => `/docs${p}`
+    expect(heroImageHref('/img.png', resolveUrl)).toBe('/docs/img.png')
+    expect(heroImageHref('https://cdn.example.com/a.png', resolveUrl)).toBe(
+      'https://cdn.example.com/a.png',
+    )
+    expect(heroImageHref('//cdn.example.com/a.png', resolveUrl)).toBe('//cdn.example.com/a.png')
+  })
+})
+
+describe('PageHero', () => {
+  const hero = resolveHero(
+    {
+      hero: {
+        image: { light: '/l.png', dark: '/d.png', alt: 'Hero art' },
+        date: '2026-05-01',
+        tagline: 'Subheading',
+        pattern: 'dots',
+      },
+    },
+    'en-US',
+  )!
+
+  it('renders split/banner/minimal, light/dark scheme, slots, and backdrop registry', async () => {
+    const html = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiContext({ resolveUrl: (p) => `/base${p}` })
+            provideUiVariants({ PageHero: { type: 'banner' } })
+            return () =>
+              h(
+                defineComponent({
+                  render: () =>
+                    h(
+                      PageHero,
+                      { hero, title: 'Welcome', scheme: 'dark' },
+                      {
+                        actions: () => h('a', { href: '/start' }, 'Start'),
+                      },
+                    ),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(html).toContain('data-type="banner"')
+    expect(html).toContain('data-scheme="dark"')
+    expect(html).toContain('data-akari-pattern="dots"')
+    expect(html).toContain('data-akari-lit')
+    expect(html).toContain('data-akari-pattern-layer')
+    expect(html).toContain('src="/base/l.png"')
+    expect(html).toContain('src="/base/d.png"')
+    expect(html).toContain('Welcome')
+    expect(html).toContain('Subheading')
+    expect(html).toContain('Start')
+
+    const CustomBackdrop = defineComponent({
+      render: () => h('div', { class: 'custom-backdrop' }, 'BG'),
+    })
+    const withBackdrop = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ default: CustomBackdrop })
+            return () =>
+              h(
+                defineComponent({
+                  render: () =>
+                    h(PageHero, { hero, title: 'With BG', type: 'minimal', pattern: null }),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(withBackdrop).toContain('data-type="minimal"')
+    expect(withBackdrop).toContain('custom-backdrop')
+    expect(withBackdrop).not.toContain('data-akari-pattern=')
+  })
+})
+
+describe('PagePager', () => {
+  it('supports SSR, minimal variant, safe URL filtering, custom labels, and 6-locale fallback', async () => {
+    expect(Object.keys(READING_LOCALES)).toEqual(['en', 'zh', 'ja', 'ko', 'fr', 'ar'])
+
+    const html = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiContext({ lang: 'zh', resolveUrl: (p) => `/docs${p}` })
+            provideUiVariants({ PagePager: { type: 'minimal' } })
+            return () =>
+              h(
+                defineComponent({
+                  render: () =>
+                    h(PagePager, {
+                      prev: { text: 'Intro', link: '/intro' },
+                      next: { text: 'Unsafe', link: 'javascript:alert(1)' },
+                    }),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(html).toContain('data-type="minimal"')
+    expect(html).toContain('aria-label="文档翻页"')
+    expect(html).toContain('上一页')
+    expect(html).toContain('href="/docs/intro"')
+    expect(html).not.toContain('javascript:')
+    expect(html).not.toContain('Unsafe')
+  })
+
+  it('delegates plain left clicks to navigate and ignores modified or external clicks', async () => {
+    const navigateSpy = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(PagePager, {
+            prev: { text: 'Prev', link: '/prev' },
+            next: { text: 'Ext', link: 'https://example.com' },
+            navigate: navigateSpy,
+          }),
+      }),
+    )
+    app.mount(host)
+
+    const prevCard = host.querySelector('.akari-page-pager__card--prev')!
+    const nextCard = host.querySelector('.akari-page-pager__card--next')!
+
+    // Modified click ignored
+    const modEv = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, button: 0 })
+    prevCard.dispatchEvent(modEv)
+    expect(navigateSpy).not.toHaveBeenCalled()
+    expect(modEv.defaultPrevented).toBe(false)
+
+    // Plain left click delegated
+    const plainEv = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    prevCard.dispatchEvent(plainEv)
+    expect(navigateSpy).toHaveBeenCalledWith('/prev', plainEv)
+    expect(plainEv.defaultPrevented).toBe(true)
+
+    // External click ignored
+    navigateSpy.mockClear()
+    const extEv = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    nextCard.dispatchEvent(extEv)
+    expect(navigateSpy).not.toHaveBeenCalled()
+
+    app.unmount()
+    host.remove()
+  })
+})
+
+describe('TocRail', () => {
+  it('renders SSR headings, supports indicator/minimal variants, and scans DOM headings on refresh', async () => {
+    const ssr = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ TocRail: { type: 'minimal' } })
+            return () =>
+              h(
+                defineComponent({
+                  render: () =>
+                    h(TocRail, {
+                      overline: 'Outline',
+                      headings: [
+                        { id: 'a', text: 'Alpha', level: 2 },
+                        { id: 'b', text: 'Beta', level: 3 },
+                      ],
+                    }),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(ssr).toContain('data-type="minimal"')
+    expect(ssr).toContain('Outline')
+    expect(ssr).toContain('Alpha')
+    expect(ssr).toContain('Beta')
+    expect(ssr).not.toContain('akari-toc__indicator')
+
+    // Live DOM scan + exposed refresh/activeId
+    const article = document.createElement('article')
+    article.id = 'toc-scan-target'
+    article.innerHTML = `<h2 id="s1">First</h2><h3 id="s2">Second</h3>`
+    article.querySelector<HTMLElement>('#s1')!.getBoundingClientRect = () => ({ top: 50 }) as DOMRect
+    article.querySelector<HTMLElement>('#s2')!.getBoundingClientRect = () => ({ top: 400 }) as DOMRect
+    document.body.appendChild(article)
+    cleanups.push(() => article.remove())
+
+    const railRef = ref<{ refresh: () => Promise<void>; headings: Array<{ id: string }>; activeId: string } | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TocRail, {
+            ref: railRef,
+            contentSelector: '#toc-scan-target',
+            maxDepth: 3,
+          }),
+      }),
+    )
+    app.mount(host)
+    await railRef.value!.refresh()
+    await nextTick()
+
+    expect(railRef.value!.headings.map((x) => x.id)).toEqual(['s1', 's2'])
+    expect(railRef.value!.activeId).toBe('s1')
+    expect(host.querySelector('.akari-toc__indicator')).not.toBeNull()
+
+    app.unmount()
+    host.remove()
+  })
+})
+
+describe('ReadingFabs', () => {
+  it('renders in SSR, toggles compact TOC sheet, closes on Escape, and scrolls back to top', async () => {
+    const ssr = await renderToString(
+      createSSRApp(
+        defineComponent({
+          render: () => h(ReadingFabs, { showBackToTop: true, showToc: true }),
+        }),
+      ),
+    )
+    expect(ssr).toContain('akari-fabs')
+    expect(ssr).toContain('Back to top')
+
+    const media = mockMatchMedia(true)
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
+      if (query.includes('prefers-reduced-motion')) {
+        return {
+          matches: true,
+          media: query,
+          onchange: null,
+          addEventListener() {},
+          removeEventListener() {},
+          addListener() {},
+          removeListener() {},
+          dispatchEvent: () => false,
+        } as unknown as MediaQueryList
+      }
+      return {
+        matches: true,
+        media: query,
+        onchange: null,
+        addEventListener() {},
+        removeEventListener() {},
+        addListener() {},
+        removeListener() {},
+        dispatchEvent: () => false,
+      } as unknown as MediaQueryList
+    })
+    void media
+
+    const fabRef = ref<{ refresh: () => void } | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(ReadingFabs, {
+            ref: fabRef,
+            headings: [{ id: 'sec-1', text: 'Section 1', level: 2 }],
+            threshold: 0,
+          }),
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+
+    const tocBtn = host.querySelector<HTMLButtonElement>('.akari-toc-sheet__bar')!
+    expect(tocBtn).not.toBeNull()
+    expect(tocBtn.getAttribute('aria-expanded')).toBe('false')
+
+    tocBtn.click()
+    await nextTick()
+    expect(tocBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(host.querySelector('.akari-fabs')!.hasAttribute('data-toc-open')).toBe(true)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(tocBtn.getAttribute('aria-expanded')).toBe('false')
+
+    Object.defineProperty(window, 'scrollY', { value: 400, configurable: true })
+    const topBtn = host.querySelector<HTMLButtonElement>('.akari-fab')!
+    topBtn.click()
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+
+    expect(() => fabRef.value!.refresh()).not.toThrow()
+    app.unmount()
+    host.remove()
+  })
+})

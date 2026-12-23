@@ -36,6 +36,10 @@ export interface AkariComponentVariants {
     align?: 'start' | 'center' | 'end'
     [key: string]: unknown
   }
+  WavyDivider?: { type?: 'wavy' | 'hairline'; [key: string]: unknown }
+  TocRail?: { type?: 'indicator' | 'minimal'; [key: string]: unknown }
+  PagePager?: { type?: 'cards' | 'minimal'; [key: string]: unknown }
+  PageHero?: { type?: 'split' | 'banner' | 'minimal'; [key: string]: unknown }
   [componentName: string]: Record<string, unknown> | undefined
 }
 

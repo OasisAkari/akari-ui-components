@@ -24,8 +24,9 @@ import PrimitivesProseSection from './sections/PrimitivesProseSection.vue'
 import ReferenceSection from './sections/ReferenceSection.vue'
 import ReviewSection from './sections/ReviewSection.vue'
 import SearchSection from './sections/SearchSection.vue'
+import ReadingSettingsSection from './sections/ReadingSettingsSection.vue'
 
-type SectionId = 'overview' | 'primitives' | 'reference' | 'fluid' | 'review' | 'search'
+type SectionId = 'overview' | 'primitives' | 'reference' | 'fluid' | 'review' | 'search' | 'reading-settings'
 type PresetId = 'default' | 'clean-docs' | 'expressive' | 'editorial-blog'
 type GpuOverride = 'auto' | 'GOOD' | 'BAD'
 type DirectionMode = 'auto' | 'ltr' | 'rtl'
@@ -53,6 +54,10 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     FluidWall: { type: 'ambient' },
     ReviewTool: { type: 'compact' },
     SearchDock: { variant: 'bar', align: 'start' },
+    WavyDivider: { type: 'hairline' },
+    TocRail: { type: 'minimal' },
+    PagePager: { type: 'minimal' },
+    PageHero: { type: 'minimal' },
   },
   expressive: {
     DocHint: { type: 'pill' },
@@ -73,6 +78,10 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     FluidWall: { type: 'interactive' },
     ReviewTool: { type: 'floating' },
     SearchDock: { variant: 'hero', align: 'center' },
+    WavyDivider: { type: 'wavy' },
+    TocRail: { type: 'indicator' },
+    PagePager: { type: 'cards' },
+    PageHero: { type: 'split' },
   },
   'editorial-blog': {
     DocHint: { type: 'underline' },
@@ -93,6 +102,10 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     FluidWall: { type: 'static' },
     ReviewTool: { type: 'compact' },
     SearchDock: { variant: 'pill', align: 'end' },
+    WavyDivider: { type: 'wavy' },
+    TocRail: { type: 'minimal' },
+    PagePager: { type: 'cards' },
+    PageHero: { type: 'banner' },
   },
 }
 
@@ -103,6 +116,7 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: string }> = 
   { id: 'fluid', label: 'Fluid Wall', icon: 'bolt' },
   { id: 'review', label: 'Review Plugin', icon: 'rate_review' },
   { id: 'search', label: 'Search & Motion', icon: 'search' },
+  { id: 'reading-settings', label: 'Reading & Settings', icon: 'auto_stories' },
 ]
 
 interface WorkbenchSearchItem {
@@ -258,6 +272,33 @@ const WORKBENCH_SEARCH_CATALOG: ReadonlyArray<WorkbenchSearchItem> = [
     excerpt: 'Enhances m3e-drawer-container shadowRoot stylesheets for smooth compositor-thread drawer slides.',
     section: 'search',
     keywords: ['drawer', 'composited', 'shadow', 'motion', 'sheet'],
+  },
+  {
+    id: 'page-hero',
+    title: 'PageHero & Patterns',
+    pageTitle: 'Reading & Settings',
+    heading: 'Hero & pointer light',
+    excerpt: 'Split, banner, and minimal page hero cards with reactive SVG patterns and mouse/pen pointer glow.',
+    section: 'reading-settings',
+    keywords: ['hero', 'banner', 'split', 'pattern', 'pointer', 'light'],
+  },
+  {
+    id: 'toc-pager-fabs',
+    title: 'TocRail, PagePager & ReadingFabs',
+    pageTitle: 'Reading & Settings',
+    heading: 'Reading chrome',
+    excerpt: 'Scroll-tracking table of contents rail, previous/next pager cards, and compact reading FABs.',
+    section: 'reading-settings',
+    keywords: ['toc', 'pager', 'fabs', 'reading', 'divider', 'loading'],
+  },
+  {
+    id: 'theme-settings-panel',
+    title: 'ThemeSettingsPanel',
+    pageTitle: 'Reading & Settings',
+    heading: 'Live theme settings',
+    excerpt: 'Controlled M3E settings panel for color, variant, contrast, motion, direction, and text size.',
+    section: 'reading-settings',
+    keywords: ['settings', 'theme', 'scheme', 'contrast', 'direction', 'textSize'],
   },
 ]
 
@@ -719,6 +760,19 @@ onBeforeUnmount(() => {
             :search-simulate-error="searchSimulateError"
             @update:search-latency-ms="searchLatencyMs = $event"
             @update:search-simulate-error="searchSimulateError = $event"
+          />
+          <ReadingSettingsSection
+            v-else-if="activeSection === 'reading-settings'"
+            :scheme="scheme"
+            :seed-color="seedColor"
+            :contrast="contrast"
+            :motion-scheme="motionScheme"
+            :direction="direction"
+            @update:scheme="scheme = $event"
+            @update:seed-color="seedColor = $event"
+            @update:contrast="contrast = $event"
+            @update:motion-scheme="motionScheme = $event"
+            @update:direction="direction = $event"
           />
         </main>
       </div>

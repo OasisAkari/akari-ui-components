@@ -22,6 +22,19 @@ export interface ImagePreviewMessages extends Record<string, string> {
   close: string
 }
 
+export interface LoadingBarMessages extends Record<string, string> {
+  label: string
+}
+
+export const LOADING_BAR_LOCALES: AkariLocaleBundle<LoadingBarMessages> = {
+  en: { label: 'Loading page' },
+  zh: { label: '正在加载页面' },
+  ja: { label: 'ページを読み込み中' },
+  ko: { label: '페이지 로드 중' },
+  fr: { label: 'Chargement de la page' },
+  ar: { label: 'جارٍ تحميل الصفحة' },
+}
+
 export const DOC_HINT_LOCALES: AkariLocaleBundle<DocHintMessages> = {
   en: {
     detail: 'Detail',
