@@ -941,9 +941,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   block-size: 20px;
-  inline-size: max-content;
-  min-inline-size: 20px;
-  max-inline-size: calc(100vw - 24px);
+  inline-size: 20px;
   box-sizing: border-box;
   margin: 0;
   padding: 3px;
@@ -952,6 +950,7 @@ onBeforeUnmount(() => {
   background: var(--doc-hint-bg);
   color: var(--doc-hint-fg);
   box-shadow: none;
+  filter: none;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -963,7 +962,7 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
-    box-shadow var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    filter var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
@@ -979,9 +978,9 @@ onBeforeUnmount(() => {
 .doc-hint__trigger:hover,
 .doc-hint--open .doc-hint__trigger {
   background: color-mix(in srgb, var(--doc-hint-fg) 8%, var(--doc-hint-bg));
-  box-shadow:
-    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 14%, transparent),
-    0 1px 2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
+  filter:
+    drop-shadow(0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 14%, transparent))
+    drop-shadow(0 1px 2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__trigger:hover,
@@ -1027,6 +1026,7 @@ onBeforeUnmount(() => {
   letter-spacing: inherit;
   white-space: normal;
   box-shadow: none;
+  filter: none;
   text-decoration: underline dotted var(--doc-hint-accent);
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
@@ -1045,6 +1045,7 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--doc-hint-accent) 12%, transparent);
   color: var(--doc-hint-accent);
   box-shadow: none;
+  filter: none;
 }
 
 .doc-hint--type-underline .doc-hint__underline-text {
@@ -1052,19 +1053,53 @@ onBeforeUnmount(() => {
 }
 
 .doc-hint__icon {
+  position: relative;
+  z-index: 2;
   --m3e-icon-size: 14px;
   flex: none;
   color: var(--doc-hint-fg);
 }
 
 .doc-hint__expand {
-  display: inline-grid;
-  grid-template-columns: 0fr;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  block-size: 20px;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding-block: 3px;
+  padding-inline: 20px 4px;
+  border-radius: var(--md-sys-shape-corner-full, 999px);
+  background: var(--doc-hint-bg);
+  color: var(--doc-hint-fg);
+  contain: layout style;
+  pointer-events: none;
   opacity: 0;
+  clip-path: inset(0 calc(100% - 20px) 0 0 round 999px);
   transition:
-    grid-template-columns var(--md-sys-motion-duration-short-4, 200ms)
+    clip-path var(--md-sys-motion-duration-short-4, 200ms)
       var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
-    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+}
+
+.doc-hint--align-end .doc-hint__expand {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  padding-inline: 4px 20px;
+  clip-path: inset(0 0 0 calc(100% - 20px) round 999px);
+}
+
+:is([dir='rtl'], :dir(rtl)) .doc-hint__expand {
+  clip-path: inset(0 0 0 calc(100% - 20px) round 999px);
+}
+
+:is([dir='rtl'], :dir(rtl)) .doc-hint--align-end .doc-hint__expand {
+  clip-path: inset(0 calc(100% - 20px) 0 0 round 999px);
 }
 
 .doc-hint__expand-inner {
@@ -1074,6 +1109,17 @@ onBeforeUnmount(() => {
   min-inline-size: 0;
   overflow: hidden;
   white-space: nowrap;
+  transform: translateX(-4px);
+  transition: transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.doc-hint--align-end .doc-hint__expand-inner,
+:is([dir='rtl'], :dir(rtl)) .doc-hint__expand-inner {
+  transform: translateX(4px);
+}
+
+:is([dir='rtl'], :dir(rtl)) .doc-hint--align-end .doc-hint__expand-inner {
+  transform: translateX(-4px);
 }
 
 .doc-hint__label {
@@ -1094,12 +1140,27 @@ onBeforeUnmount(() => {
 
 .doc-hint__trigger:hover .doc-hint__expand,
 .doc-hint__trigger:focus-visible .doc-hint__expand,
-.doc-hint--open .doc-hint__expand {
-  grid-template-columns: 1fr;
+.doc-hint--open .doc-hint__trigger .doc-hint__expand {
+  clip-path: inset(0 0 0 0 round 999px);
   opacity: 1;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--doc-hint-fg) 8%, var(--doc-hint-bg));
   transition:
-    grid-template-columns var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
-    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+    clip-path var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__trigger:hover .doc-hint__expand,
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__trigger:focus-visible .doc-hint__expand,
+:is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint--open .doc-hint__trigger .doc-hint__expand {
+  background: color-mix(in srgb, var(--doc-hint-fg) 10%, var(--doc-hint-bg));
+}
+
+.doc-hint__trigger:hover .doc-hint__expand-inner,
+.doc-hint__trigger:focus-visible .doc-hint__expand-inner,
+.doc-hint--open .doc-hint__trigger .doc-hint__expand-inner {
+  transform: translateX(0);
 }
 
 .doc-hint--open .doc-hint__cue {
@@ -1385,6 +1446,7 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .doc-hint__trigger,
   .doc-hint__expand,
+  .doc-hint__expand-inner,
   .doc-hint__cue,
   .doc-hint__link,
   .doc-hint__body :deep(a),
@@ -1394,6 +1456,10 @@ onBeforeUnmount(() => {
   .doc-hint-sheet-enter-active .doc-hint-sheet,
   .doc-hint-sheet-leave-active .doc-hint-sheet {
     transition: none;
+  }
+
+  .doc-hint__expand-inner {
+    transform: none;
   }
 }
 </style>

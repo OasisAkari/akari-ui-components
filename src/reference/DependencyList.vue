@@ -172,24 +172,32 @@ function toggleOpen(): void {
 }
 
 .akari-dependency-list__card {
+  position: relative;
   border: none;
   border-radius: var(--akari-ui-deps-radius, var(--md-sys-shape-corner-extra-large, 24px));
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
-  box-shadow: none;
-  overflow: hidden;
-  transition:
-    border-radius var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00)),
-    box-shadow var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
+  overflow: visible;
 }
 
-.akari-dependency-list__card.is-open {
-  border-radius: 20px;
+.akari-dependency-list__card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
   box-shadow:
     0 2px 10px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent),
     0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 5%, transparent);
+  transition: opacity
+    var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__card.is-open {
+.akari-dependency-list__card.is-open::after {
+  opacity: 1;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__card::after {
   box-shadow:
     0 4px 14px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 34%, transparent),
     0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
@@ -204,6 +212,7 @@ function toggleOpen(): void {
   margin: 0;
   padding: 12px 14px;
   border: none;
+  border-radius: inherit;
   background: transparent;
   color: var(--md-sys-color-on-surface, #1d1b20);
   font: inherit;
@@ -215,6 +224,11 @@ function toggleOpen(): void {
   -webkit-tap-highlight-color: transparent;
   transition: background-color
     var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+}
+
+.akari-dependency-list__card.is-open .akari-dependency-list__trigger {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .akari-dependency-list__trigger:hover {
@@ -314,6 +328,9 @@ function toggleOpen(): void {
 .akari-dependency-list__collapse {
   display: grid;
   grid-template-rows: 0fr;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+  overflow: hidden;
   transition: grid-template-rows var(--md-sys-motion-duration-medium-2, 300ms)
     var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
 }
@@ -360,6 +377,7 @@ function toggleOpen(): void {
   margin: 0;
   padding: 14px 16px 16px;
   list-style: none;
+  contain: layout style;
 }
 
 .akari-dependency-list__tile {
@@ -464,7 +482,7 @@ function toggleOpen(): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .akari-dependency-list__card,
+  .akari-dependency-list__card::after,
   .akari-dependency-list__trigger,
   .akari-dependency-list__collapse,
   .akari-dependency-list__collapse-inner,

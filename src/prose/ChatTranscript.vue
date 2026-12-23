@@ -624,8 +624,13 @@ const shellHeight = ref(0)
 const shellReady = ref(false)
 let shellObserver: ResizeObserver | undefined
 
-function measureShell(): void {
-  shellHeight.value = shellInner.value?.offsetHeight ?? 0
+function measureShell(entries?: ResizeObserverEntry[]): void {
+  shellHeight.value = Math.round(
+    entries?.[0]?.borderBoxSize?.[0]?.blockSize ??
+      entries?.[0]?.contentRect.height ??
+      shellInner.value?.offsetHeight ??
+      0,
+  )
 }
 
 onMounted(() => {
@@ -970,6 +975,7 @@ function terminalPrompt(role: string): string {
 
 .chat-transcript-shell__inner {
   display: flow-root;
+  contain: layout style;
 }
 
 .chat-transcript {

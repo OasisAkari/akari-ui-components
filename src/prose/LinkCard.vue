@@ -222,6 +222,7 @@ const rootTag = computed(() => {
   --link-card-bg: var(--md-sys-color-surface-container-lowest, #fff);
   --link-card-fg: var(--md-sys-color-on-surface, #1d1b20);
   --link-card-muted: var(--md-sys-color-on-surface-variant, #49454f);
+  position: relative;
   display: block;
   margin: 16px 0;
   padding: 14px;
@@ -230,11 +231,10 @@ const rootTag = computed(() => {
   background: var(--link-card-bg);
   color: var(--link-card-fg);
   text-decoration: none;
-  overflow: hidden;
+  overflow: visible;
   transition:
     border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
-    box-shadow var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
@@ -242,20 +242,37 @@ const rootTag = computed(() => {
   --link-card-bg: var(--md-sys-color-surface-container-low, #1d1b20);
 }
 
+a.link-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 4px 14px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent),
+    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+  transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) a.link-card::after {
+  box-shadow:
+    0 4px 16px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 40%, transparent),
+    0 2px 6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
+}
+
 a.link-card:hover {
   border-color: var(--md-sys-color-primary, #6750a4);
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
-  box-shadow:
-    0 2px 10px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 12%, transparent),
-    0 1px 4px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
   transform: translateY(-2px);
+}
+
+a.link-card:hover::after {
+  opacity: 1;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:hover {
   background: var(--md-sys-color-surface-container, #211f26);
-  box-shadow:
-    0 4px 16px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 40%, transparent),
-    0 2px 6px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
 }
 
 a.link-card:active {
@@ -350,6 +367,8 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
 .link-card__media--cover {
   inline-size: 100%;
   aspect-ratio: 16 / 9;
+  border-start-start-radius: calc(var(--link-card-radius) - 1px);
+  border-start-end-radius: calc(var(--link-card-radius) - 1px);
   border-block-end: 1px solid var(--link-card-border);
 }
 
@@ -493,6 +512,7 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
 
 @media (prefers-reduced-motion: reduce) {
   .link-card,
+  a.link-card::after,
   .link-card__media img,
   .link-card__footer :deep(m3e-icon) {
     transition: none;

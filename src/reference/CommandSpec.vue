@@ -27,7 +27,7 @@ export interface CommandSpecProps {
 import '@m3e/web/icon'
 import '@m3e/icons/outlined/terminal'
 
-import { computed, getCurrentInstance, inject, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
+import { computed, getCurrentInstance, inject, ref, useSlots } from 'vue'
 import { AKARI_UI_VARIANTS_KEY, useComponentI18n, useUiContext, useUiVariant } from '../core'
 import AliasBar from './AliasBar.vue'
 import {
@@ -204,34 +204,6 @@ function segmentClass(segment: UsageSegment): Record<string, boolean> {
 
 const slots = useSlots()
 const hasSlot = computed(() => Boolean(slots.default))
-
-const slotInner = ref<HTMLElement | null>(null)
-const slotHeight = ref(0)
-const slotReady = ref(false)
-let slotObserver: ResizeObserver | undefined
-
-function measureSlot() {
-  slotHeight.value = slotInner.value?.offsetHeight ?? 0
-}
-
-onMounted(() => {
-  if (!hasSlot.value) return
-  measureSlot()
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => {
-      slotReady.value = true
-    })
-  } else {
-    slotReady.value = true
-  }
-  if (!slotInner.value || typeof ResizeObserver === 'undefined') return
-  slotObserver = new ResizeObserver(measureSlot)
-  slotObserver.observe(slotInner.value)
-})
-
-onBeforeUnmount(() => {
-  slotObserver?.disconnect()
-})
 </script>
 
 <template>
@@ -340,15 +312,8 @@ onBeforeUnmount(() => {
       </li>
     </ul>
 
-    <div
-      v-if="hasSlot"
-      class="akari-command-spec__slot"
-      :class="{ 'akari-command-spec__slot--ready': slotReady }"
-      :style="slotReady ? { height: `${slotHeight}px` } : undefined"
-    >
-      <div ref="slotInner" class="akari-command-spec__slot-inner">
-        <slot />
-      </div>
+    <div v-if="hasSlot" class="akari-command-spec__slot">
+      <slot />
     </div>
   </section>
 </template>
@@ -604,12 +569,7 @@ onBeforeUnmount(() => {
 }
 
 .akari-command-spec__slot {
-  overflow: hidden;
-}
-
-.akari-command-spec__slot--ready {
-  transition: height
-    var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
+  min-inline-size: 0;
 }
 
 @media (max-width: 640px) {
@@ -620,8 +580,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .akari-command-spec__param,
-  .akari-command-spec__tip,
-  .akari-command-spec__slot--ready {
+  .akari-command-spec__tip {
     transition: none;
   }
 }

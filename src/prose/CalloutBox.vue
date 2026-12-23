@@ -147,9 +147,7 @@ function toggle(): void {
   color: var(--md-sys-color-on-surface, #1d1b20);
   transition:
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
-    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
-    box-shadow var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
-    border-radius var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 .callout-box--collapsible {
@@ -324,6 +322,7 @@ function toggle(): void {
 
 .callout-box--collapsible .callout-box__body {
   padding: 0 18px 16px;
+  contain: layout style;
   opacity: 1;
   transform: translateY(0);
   transition:
