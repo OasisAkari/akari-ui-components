@@ -1208,6 +1208,10 @@ onBeforeUnmount(() => {
   transition: transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
+.doc-hint--align-end .doc-hint__expand-inner {
+  flex-direction: row-reverse;
+}
+
 .doc-hint--align-end .doc-hint__expand-inner,
 :is([dir='rtl'], :dir(rtl)) .doc-hint__expand-inner {
   transform: translateX(4px);
@@ -1222,6 +1226,11 @@ onBeforeUnmount(() => {
   line-height: 1.25;
 }
 
+.doc-hint--align-end .doc-hint__label {
+  padding-inline-start: 0;
+  padding-inline-end: 4px;
+}
+
 .doc-hint__cue {
   --m3e-icon-size: 13px;
   flex: none;
@@ -1231,6 +1240,11 @@ onBeforeUnmount(() => {
   transition:
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
     opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
+}
+
+.doc-hint--align-end .doc-hint__cue {
+  padding-inline-start: 3px;
+  padding-inline-end: 0;
 }
 
 .doc-hint__trigger:hover .doc-hint__expand,
