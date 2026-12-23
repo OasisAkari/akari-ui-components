@@ -164,6 +164,8 @@ let openTimer: ReturnType<typeof setTimeout> | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
 let boundBase: Element | null = null
 let positionObserver: MutationObserver | null = null
+let observedBase: HTMLElement | null = null
+let positionActive = false
 let clampingPosition = false
 let clampRafId: number | null = null
 let documentListenersBound = false
@@ -240,7 +242,13 @@ function showTooltip(): void {
     return
   }
   claimActiveCloser()
-  void tooltip.show()
+  positionActive = true
+  startPositionTracking()
+  void Promise.resolve(tooltip.show()).then(() => {
+    if (positionActive && !isMobile.value) {
+      clampTooltipToViewport()
+    }
+  })
 }
 
 function hideTooltip(restoreFocus = false): void {
@@ -284,6 +292,7 @@ function closeHint(restoreFocus = false): void {
   }
   hideTooltip(restoreFocus)
   isOpen.value = false
+  positionActive = false
   unbindDocumentListeners()
   stopPositionTracking()
 }
@@ -461,44 +470,52 @@ function clampTooltipToViewport(): void {
     return
   }
   const rect = base.getBoundingClientRect()
-  if (!rect.width) {
+  const width = base.offsetWidth || rect.width
+  const height = base.offsetHeight || rect.height
+  if (!width || !height) {
     return
   }
-  const triggerRect = triggerEl.value?.getBoundingClientRect()
+  const currentLeftEdge = (rect.left + rect.right) / 2 - width / 2
+  const currentTopEdge = (rect.top + rect.bottom) / 2 - height / 2
+  const currentBottomEdge = currentTopEdge + height
+
+  const anchorEl =
+    resolvedType.value === 'underline' ? triggerEl.value : (rootEl.value ?? triggerEl.value)
+  const triggerRect = anchorEl?.getBoundingClientRect()
   const isRtl = rootEl.value ? window.getComputedStyle(rootEl.value).direction === 'rtl' : false
   const viewportWidth = window.innerWidth
   const maxRight = viewportWidth - VIEWPORT_MARGIN_PX
 
-  let desiredLeft = rect.left
+  let desiredLeft = currentLeftEdge
   if (triggerRect && triggerRect.width) {
     if (props.position === 'above-after' || props.position === 'below-after') {
-      desiredLeft = isRtl ? triggerRect.left : triggerRect.right - rect.width
+      desiredLeft = isRtl ? triggerRect.left : triggerRect.right - width
     } else if (props.position === 'above-before' || props.position === 'below-before') {
-      desiredLeft = isRtl ? triggerRect.right - rect.width : triggerRect.left
+      desiredLeft = isRtl ? triggerRect.right - width : triggerRect.left
     }
   }
-  if (viewportWidth - rect.width < VIEWPORT_MARGIN_PX * 3) {
-    desiredLeft = Math.round((viewportWidth - rect.width) / 2)
+  if (viewportWidth - width < VIEWPORT_MARGIN_PX * 3) {
+    desiredLeft = Math.round((viewportWidth - width) / 2)
   } else {
-    desiredLeft = Math.min(Math.max(desiredLeft, VIEWPORT_MARGIN_PX), maxRight - rect.width)
+    desiredLeft = Math.min(Math.max(desiredLeft, VIEWPORT_MARGIN_PX), maxRight - width)
   }
-  const shiftX = desiredLeft - rect.left
+  const shiftX = desiredLeft - currentLeftEdge
 
   let shiftY = 0
-  if (triggerRect && triggerRect.height && rect.height) {
-    if (rect.bottom <= triggerRect.top + 2) {
+  if (triggerRect && triggerRect.height) {
+    if (currentBottomEdge <= triggerRect.top + 2) {
       const desiredTop = Math.max(
         VIEWPORT_MARGIN_PX,
-        triggerRect.top - TOOLTIP_VERTICAL_GAP_PX - rect.height,
+        triggerRect.top - TOOLTIP_VERTICAL_GAP_PX - height,
       )
-      shiftY = desiredTop - rect.top
-    } else if (rect.top >= triggerRect.bottom - 2) {
+      shiftY = desiredTop - currentTopEdge
+    } else if (currentTopEdge >= triggerRect.bottom - 2) {
       const maxBottomTop = Math.max(
         VIEWPORT_MARGIN_PX,
-        window.innerHeight - VIEWPORT_MARGIN_PX - rect.height,
+        window.innerHeight - VIEWPORT_MARGIN_PX - height,
       )
       const desiredTop = Math.min(maxBottomTop, triggerRect.bottom + TOOLTIP_VERTICAL_GAP_PX)
-      shiftY = desiredTop - rect.top
+      shiftY = desiredTop - currentTopEdge
     }
   }
 
@@ -539,7 +556,7 @@ function scheduleClamp(): void {
   }
   clampRafId = requestAnimationFrame(() => {
     clampRafId = null
-    if (isOpen.value && !isMobile.value) {
+    if (positionActive && !isMobile.value) {
       clampTooltipToViewport()
     }
   })
@@ -554,29 +571,35 @@ function stopPositionTracking(): void {
     positionObserver.disconnect()
     positionObserver = null
   }
+  observedBase = null
   if (typeof window !== 'undefined') {
     window.removeEventListener('resize', scheduleClamp)
   }
 }
 
 function startPositionTracking(): void {
-  stopPositionTracking()
   if (isMobile.value) {
+    stopPositionTracking()
     return
   }
   const base = tooltipEl.value?.shadowRoot?.querySelector<HTMLElement>('.base')
   if (!base) {
     return
   }
+  if (positionObserver && observedBase === base) {
+    clampTooltipToViewport()
+    return
+  }
+  stopPositionTracking()
   clampTooltipToViewport()
-  scheduleClamp()
   if (typeof MutationObserver !== 'undefined') {
     positionObserver = new MutationObserver(() => {
-      if (isOpen.value && !clampingPosition) {
+      if (positionActive && !clampingPosition) {
         clampTooltipToViewport()
       }
     })
     positionObserver.observe(base, { attributes: true, attributeFilter: ['style'] })
+    observedBase = base
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', scheduleClamp, { passive: true })
@@ -679,6 +702,18 @@ function onExpandTransitionEnd(): void {
   }
 }
 
+function onTooltipBeforeToggle(event: Event): void {
+  const state = (event as ToggleEvent).newState
+  if (state === 'open') {
+    if (!isMobile.value) {
+      positionActive = true
+      startPositionTracking()
+    }
+  } else if (state === 'closed') {
+    positionActive = false
+  }
+}
+
 function onTooltipToggle(event: Event): void {
   const state = (event as ToggleEvent).newState
   if (state === 'open') {
@@ -687,12 +722,14 @@ function onTooltipToggle(event: Event): void {
       return
     }
     isOpen.value = true
+    positionActive = true
     claimActiveCloser()
     attachBaseHoverListeners()
     bindDocumentListeners()
     startPositionTracking()
   } else if (state === 'closed' && !sheetOpen.value) {
     isOpen.value = false
+    positionActive = false
     pinned.value = false
     openedByHover.value = false
     hoveringTooltip.value = false
@@ -768,6 +805,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  positionActive = false
   clearTimers()
   releaseActiveCloser()
   unbindDocumentListeners()
@@ -830,6 +868,7 @@ onBeforeUnmount(() => {
       :for="triggerId"
       :position="props.position"
       touch-gestures="off"
+      @beforetoggle="onTooltipBeforeToggle"
       @toggle="onTooltipToggle"
     >
       <span v-if="props.title" slot="subhead" class="doc-hint__title">

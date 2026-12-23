@@ -260,6 +260,96 @@ describe('DocHint DOM interactions', () => {
     expect(matchesSpy.mock.calls.some(([sel]) => sel.includes('.editorial-body') && !sel.includes('.vp-doc'))).toBe(true)
     expect(hint.classList.contains('doc-hint--align-end')).toBe(true)
   })
+
+  it('positions tooltip using transform-immune dimensions synchronously on beforetoggle and style mutations before toggle fires', async () => {
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(DocHint, {
+              label: 'Corner hint',
+              position: 'above-after',
+              text: 'Aligned flush',
+            })
+        },
+      }),
+    )
+
+    Object.defineProperty(window, 'innerWidth', { value: 1200, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+
+    const root = container.querySelector('.doc-hint') as HTMLElement
+    const tooltip = container.querySelector('m3e-rich-tooltip') as HTMLElement & {
+      updateComplete?: Promise<unknown>
+    }
+    await tooltip.updateComplete
+    let base = tooltip.shadowRoot?.querySelector<HTMLElement>('.base') ?? null
+    if (!base) {
+      const shadow = tooltip.shadowRoot ?? tooltip.attachShadow({ mode: 'open' })
+      base = document.createElement('div')
+      base.className = 'base'
+      shadow.appendChild(base)
+    }
+    expect(base).toBeTruthy()
+
+    root.getBoundingClientRect = () =>
+      ({
+        left: 300,
+        right: 320,
+        top: 210,
+        bottom: 230,
+        width: 20,
+        height: 20,
+        x: 300,
+        y: 210,
+        toJSON: () => ({}),
+      }) as DOMRect
+
+    // Simulate un-transformed layout size (300x100) while scaled by 0.8 around center (250, 150).
+    let leftPx = 100
+    let topPx = 100
+    Object.defineProperty(base, 'offsetWidth', { value: 300, configurable: true })
+    Object.defineProperty(base, 'offsetHeight', { value: 100, configurable: true })
+    base.style.left = `${leftPx}px`
+    base.style.top = `${topPx}px`
+    base.getBoundingClientRect = () => {
+      const cx = Number.parseFloat(base.style.left) + 150
+      const cy = Number.parseFloat(base.style.top) + 50
+      return {
+        left: cx - 120,
+        right: cx + 120,
+        top: cy - 40,
+        bottom: cy + 40,
+        width: 240,
+        height: 80,
+        x: cx - 120,
+        y: cy - 40,
+        toJSON: () => ({}),
+      } as DOMRect
+    }
+
+    // Fire beforetoggle('open') WITHOUT firing toggle yet.
+    const beforeOpen = new Event('beforetoggle')
+    Object.defineProperty(beforeOpen, 'newState', { value: 'open' })
+    tooltip.dispatchEvent(beforeOpen)
+
+    // Expected flush above-after alignment:
+    // desiredLeft = trigger.right (320) - offsetWidth (300) = 20
+    // desiredTop = trigger.top (210) - gap (8) - offsetHeight (100) = 102
+    expect(Number.parseFloat(base.style.left)).toBeCloseTo(20, 1)
+    expect(Number.parseFloat(base.style.top)).toBeCloseTo(102, 1)
+
+    // Simulate @m3e/web rewriting inline style position BEFORE async toggle fires.
+    leftPx = 140
+    topPx = 90
+    base.style.left = `${leftPx}px`
+    base.style.top = `${topPx}px`
+    await flushAsync()
+
+    // MutationObserver should re-clamp using positionActive (even though toggle hasn't fired yet).
+    expect(Number.parseFloat(base.style.left)).toBeCloseTo(20, 1)
+    expect(Number.parseFloat(base.style.top)).toBeCloseTo(102, 1)
+  })
 })
 
 describe('ImagePreview DOM interactions', () => {
