@@ -574,6 +574,14 @@ describe('SearchDock home slot & detachAnchor regressions', () => {
     expect(Number.parseFloat(layerField.style.width)).toBeCloseTo(200, 1)
   })
 
+  function isHomeProbe(el: HTMLElement): boolean {
+    return (
+      el.classList.contains('akari-search-trigger') &&
+      el.getAttribute('aria-hidden') === 'true' &&
+      el.style.position === 'fixed'
+    )
+  }
+
   it('does not overwrite homeBox.width with a partial width during mid-flight retarget', async () => {
     vi.useFakeTimers()
     setupViewport()
@@ -586,6 +594,9 @@ describe('SearchDock home slot & detachAnchor regressions', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
+      if (isHomeProbe(this)) {
+        return makeRect(0, 0, 0, 0)
+      }
       if (this.classList.contains('akari-search-trigger')) {
         return homeRect
       }
@@ -637,6 +648,273 @@ describe('SearchDock home slot & detachAnchor regressions', () => {
     const layerField = container.querySelector<HTMLElement>('.akari-search-dock')!
     expect(Number.parseFloat(layerField.style.width)).toBeCloseTo(200, 1)
     expect(Number.parseFloat(layerField.style.left)).toBeCloseTo(900, 1)
+  })
+
+  it.each<{
+    label: string
+    initialWidth: number
+    initialLeft: number
+    switchedWidth: number
+    expectedLeft: number
+  }>([
+    {
+      label: 'desktop -> mobile viewport switch while docked returns to mobile 40px box',
+      initialWidth: 260,
+      initialLeft: 840,
+      switchedWidth: 40,
+      expectedLeft: 1060,
+    },
+    {
+      label: 'mobile -> desktop viewport switch while docked returns to desktop 260px box',
+      initialWidth: 40,
+      initialLeft: 1060,
+      switchedWidth: 260,
+      expectedLeft: 840,
+    },
+  ])('$label', async ({ initialWidth, initialLeft, switchedWidth, expectedLeft }) => {
+    vi.useFakeTimers()
+    setupViewport()
+    resetSearchDockAnchorSupport()
+    vi.stubGlobal('CSS', undefined)
+
+    const showDock = ref(true)
+    let probeRect = makeRect(-9999, -9999, initialWidth, 40)
+    let homeRect = makeRect(initialLeft, 12, initialWidth, 40)
+    let homeCollapsed = false
+    let dockApi!: AkariSearchDockApi
+
+    const origGetComputedStyle = window.getComputedStyle.bind(window)
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+      const base = origGetComputedStyle(el, pseudo)
+      if (el instanceof HTMLElement && el.classList.contains('akari-search-trigger')) {
+        const marginRight = !isHomeProbe(el) && homeCollapsed ? '-8px' : '0px'
+        return new Proxy(base, {
+          get(target, prop) {
+            if (prop === 'direction') return 'ltr'
+            if (prop === 'marginRight') return marginRight
+            if (prop === 'marginLeft') return '0px'
+            const val = Reflect.get(target, prop, target)
+            return typeof val === 'function' ? val.bind(target) : val
+          },
+        })
+      }
+      return base
+    })
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (isHomeProbe(this)) {
+        return probeRect
+      }
+      if (this.classList.contains('akari-search-trigger')) {
+        return homeRect
+      }
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      if (this.classList.contains('akari-search-dock')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          const search = provideSearch({ search: async () => [] })
+          dockApi = provideSearchDock(search, { homeSlotAlign: 'end' })
+          return () =>
+            h('div', { dir: 'ltr' }, [
+              h(SearchTrigger, { role: 'home' }),
+              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              h(SearchDockLayer),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+
+    const homeBtn = container.querySelector<HTMLElement>('.akari-search-trigger')!
+    await flushFrames(800)
+    expect(dockApi.active.value).toBe(true)
+    expect(homeBtn.hasAttribute('data-dock-slot-away')).toBe(true)
+
+    // Collapse home button while parked on SearchDock.
+    homeCollapsed = true
+    homeRect = makeRect(1108, 12, 0, 40)
+
+    // Cross viewport breakpoint while docked.
+    probeRect = makeRect(-9999, -9999, switchedWidth, 40)
+    window.dispatchEvent(new Event('resize'))
+    await flushFrames(80)
+
+    // Hide SearchDock -> return flight must target the updated breakpoint width & left.
+    showDock.value = false
+    await flushFrames(1200)
+
+    const layerField = container.querySelector<HTMLElement>('.akari-search-dock')!
+    expect(Number.parseFloat(layerField.style.width)).toBeCloseTo(switchedWidth, 1)
+    expect(Number.parseFloat(layerField.style.left)).toBeCloseTo(expectedLeft, 1)
+  })
+
+  it('handles mid-flight viewport switch and finishes immediately on resize during data-fading', async () => {
+    vi.useFakeTimers()
+    setupViewport()
+    resetSearchDockAnchorSupport()
+    vi.stubGlobal('CSS', undefined)
+
+    const showDock = ref(true)
+    let probeRect = makeRect(-9999, -9999, 260, 40)
+    let homeRect = makeRect(840, 12, 260, 40)
+    let homeCollapsed = false
+    let dockApi!: AkariSearchDockApi
+
+    const origGetComputedStyle = window.getComputedStyle.bind(window)
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+      const base = origGetComputedStyle(el, pseudo)
+      if (el instanceof HTMLElement && el.classList.contains('akari-search-trigger')) {
+        const marginRight = !isHomeProbe(el) && homeCollapsed ? '-8px' : '0px'
+        return new Proxy(base, {
+          get(target, prop) {
+            if (prop === 'direction') return 'ltr'
+            if (prop === 'marginRight') return marginRight
+            if (prop === 'marginLeft') return '0px'
+            const val = Reflect.get(target, prop, target)
+            return typeof val === 'function' ? val.bind(target) : val
+          },
+        })
+      }
+      return base
+    })
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (isHomeProbe(this)) {
+        return probeRect
+      }
+      if (this.classList.contains('akari-search-trigger')) {
+        return homeRect
+      }
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      if (this.classList.contains('akari-search-dock')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          const search = provideSearch({ search: async () => [] })
+          dockApi = provideSearchDock(search, { homeSlotAlign: 'end' })
+          return () =>
+            h('div', { dir: 'ltr' }, [
+              h(SearchTrigger, { role: 'home' }),
+              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              h(SearchDockLayer),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+
+    const layerField = container.querySelector<HTMLElement>('.akari-search-dock')!
+
+    await flushFrames(800)
+    homeCollapsed = true
+    homeRect = makeRect(1108, 12, 0, 40)
+
+    // Start leaving (mid-flight, not fading yet), then switch breakpoint to 40px before landing.
+    showDock.value = false
+    await flushFrames(40)
+    expect(dockApi.leaving.value).toBe(true)
+    expect(layerField.hasAttribute('data-fading')).toBe(false)
+
+    probeRect = makeRect(-9999, -9999, 40, 40)
+    window.dispatchEvent(new Event('resize'))
+    await flushFrames(1200)
+
+    expect(Number.parseFloat(layerField.style.width)).toBeCloseTo(40, 1)
+    expect(Number.parseFloat(layerField.style.left)).toBeCloseTo(1060, 1)
+
+    // Re-park, begin leaving, simulate data-fading state, and verify resize calls finishLeave() immediately.
+    homeCollapsed = false
+    probeRect = makeRect(-9999, -9999, 260, 40)
+    homeRect = makeRect(840, 12, 260, 40)
+    showDock.value = true
+    await flushFrames(800)
+    expect(dockApi.active.value).toBe(true)
+
+    showDock.value = false
+    await flushFrames(40)
+    expect(dockApi.leaving.value).toBe(true)
+    layerField.setAttribute('data-fading', '')
+
+    window.dispatchEvent(new Event('resize'))
+    expect(dockApi.active.value).toBe(false)
+    expect(dockApi.leaving.value).toBe(false)
+    expect(layerField.hasAttribute('data-fading')).toBe(false)
+  })
+
+  it('never leaves inert stuck after synchronous deactivate -> cancelLeave', async () => {
+    vi.useFakeTimers()
+    setupViewport()
+    resetSearchDockAnchorSupport()
+    vi.stubGlobal('CSS', undefined)
+
+    const showDock = ref(true)
+    let dockApi!: AkariSearchDockApi
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (isHomeProbe(this)) {
+        return makeRect(-9999, -9999, 200, 40)
+      }
+      if (this.classList.contains('akari-search-trigger')) {
+        return makeRect(900, 12, 200, 40)
+      }
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          const search = provideSearch({ search: async () => [] })
+          dockApi = provideSearchDock(search, { homeSlotAlign: 'end' })
+          return () =>
+            h('div', { dir: 'ltr' }, [
+              h(SearchTrigger, { role: 'home' }),
+              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              h(SearchDockLayer),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+
+    const layerField = container.querySelector<HTMLElement>('.akari-search-dock')!
+    await flushFrames(800)
+    expect(dockApi.active.value).toBe(true)
+    expect(layerField.hasAttribute('inert')).toBe(false)
+
+    // Hide then immediately show again -> deactivate() followed by cancelLeave().
+    showDock.value = false
+    await flushFrames(40)
+    expect(dockApi.leaving.value).toBe(true)
+
+    showDock.value = true
+    await flushFrames(120)
+    expect(dockApi.active.value).toBe(true)
+    expect(dockApi.leaving.value).toBe(false)
+    expect(layerField.hasAttribute('inert')).toBe(false)
   })
 })
 

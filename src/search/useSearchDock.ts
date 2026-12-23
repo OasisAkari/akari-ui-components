@@ -135,23 +135,89 @@ export function provideSearchDock(
   let surfaceToken = 0
   let roomLost = false
   let fadeTimer = 0
+  let slotInstantFrame = 0
   let homeBox = { width: 0, height: 0, marginEnd: 0 }
 
   function homeElement(): HTMLElement | null {
     return search.getTrigger('home')
   }
 
+  function measureHomeRestingBox(
+    element: HTMLElement,
+  ): { width: number; height: number; marginEnd: number; fromProbe: boolean } | null {
+    if (
+      element.parentElement &&
+      typeof element.cloneNode === 'function' &&
+      typeof document !== 'undefined'
+    ) {
+      const probe = element.cloneNode(true) as HTMLElement
+      probe.removeAttribute('id')
+      probe.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'))
+      for (const node of Array.from(probe.querySelectorAll('*'))) {
+        if (!node.tagName.includes('-') || !probe.contains(node)) continue
+        const stub = document.createElement('span')
+        stub.style.cssText = 'display:inline-block;flex:none;width:20px;height:20px;'
+        node.replaceWith(stub)
+      }
+      probe.removeAttribute('data-dock-slot-away')
+      probe.removeAttribute('data-dock-hidden')
+      probe.setAttribute('data-dock-slot-instant', '')
+      probe.setAttribute('aria-hidden', 'true')
+      Object.assign(probe.style, {
+        position: 'fixed',
+        top: '-9999px',
+        left: '-9999px',
+        visibility: 'hidden',
+        pointerEvents: 'none',
+        transition: 'none',
+      })
+      element.parentElement.appendChild(probe)
+      try {
+        const probeRect = probe.getBoundingClientRect()
+        if (probeRect.width > 0 && probeRect.height > 0) {
+          const style = getComputedStyle(probe)
+          const isRtl = style.direction === 'rtl'
+          const marginEnd =
+            Number.parseFloat(isRtl ? style.marginLeft : style.marginRight) || 0
+          return {
+            width: probeRect.width,
+            height: probeRect.height,
+            marginEnd,
+            fromProbe: true,
+          }
+        }
+      } finally {
+        probe.remove()
+      }
+    }
+
+    if (element.hasAttribute('data-dock-slot-away')) return null
+    const rect = element.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    const style = getComputedStyle(element)
+    const isRtl = style.direction === 'rtl'
+    const marginEnd =
+      Number.parseFloat(isRtl ? style.marginLeft : style.marginRight) || 0
+    return {
+      width: rect.width,
+      height: rect.height,
+      marginEnd,
+      fromProbe: false,
+    }
+  }
+
   function measureHomeBox(force = false): void {
     const element = homeElement()
-    if (!element || element.hasAttribute('data-dock-slot-away')) return
-    if (!force && homeBox.width > 0 && (active.value || leaving.value)) return
-    const rect = element.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) {
-      const style = getComputedStyle(element)
-      const isRtl = style.direction === 'rtl'
-      const marginEnd =
-        Number.parseFloat(isRtl ? style.marginLeft : style.marginRight) || 0
-      homeBox = { width: rect.width, height: rect.height, marginEnd }
+    if (!element) return
+    const measured = measureHomeRestingBox(element)
+    if (!measured) return
+    if (!measured.fromProbe && !force && homeBox.width > 0 && (active.value || leaving.value)) {
+      return
+    }
+    homeBox = {
+      width: measured.width,
+      height: measured.height,
+      marginEnd: measured.marginEnd,
     }
   }
 
@@ -197,15 +263,24 @@ export function provideSearchDock(
   function setHomeSlot(open: boolean, instant = false): void {
     const element = homeElement()
     if (!element) return
+    if (slotInstantFrame) {
+      cancelAnimationFrame(slotInstantFrame)
+      slotInstantFrame = 0
+    }
     if (!open && !leaving.value && !element.hasAttribute('data-dock-slot-away')) {
       measureHomeBox()
     }
-    if (instant) element.setAttribute('data-dock-slot-instant', '')
+    if (instant) {
+      element.setAttribute('data-dock-slot-instant', '')
+    } else {
+      element.removeAttribute('data-dock-slot-instant')
+    }
     element.toggleAttribute('data-dock-slot-away', !open)
     if (instant && typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() =>
-        element.removeAttribute('data-dock-slot-instant'),
-      )
+      slotInstantFrame = requestAnimationFrame(() => {
+        slotInstantFrame = 0
+        element.removeAttribute('data-dock-slot-instant')
+      })
     }
   }
 
@@ -682,6 +757,7 @@ export function provideSearchDock(
     dockElement?.removeAttribute('data-leaving')
     dockElement?.removeAttribute('data-fading')
     dockElement?.removeAttribute('data-morphing')
+    dockElement?.removeAttribute('inert')
   }
 
   function beginLeaveFade(): void {
@@ -733,6 +809,7 @@ export function provideSearchDock(
     }
     detachAnchor()
     setHomeSlot(true)
+    measureHomeBox(false)
     const target = homeTargetRect()
     const fly =
       animate && !leaving.value && !!target && !prefersReducedMotion()
@@ -745,7 +822,6 @@ export function provideSearchDock(
     leaving.value = true
     element.setAttribute('data-leaving', '')
     element.setAttribute('data-morphing', '')
-    element.setAttribute('inert', '')
     variant.value = 'bar'
     align.value = 'start'
     placeholder.value = null
@@ -888,7 +964,11 @@ export function provideSearchDock(
   }
 
   function onResize(): void {
-    if (!active.value && !leaving.value) measureHomeBox()
+    measureHomeBox(false)
+    if (leaving.value && dockElement?.hasAttribute('data-fading')) {
+      finishLeave()
+      return
+    }
     if (!active.value && anchors.size === 0) return
     schedule(false)
   }
@@ -1045,6 +1125,7 @@ export function provideSearchDock(
       if (frame) cancelAnimationFrame(frame)
       if (scheduleTimer) window.clearTimeout(scheduleTimer)
       if (settleFrame) cancelAnimationFrame(settleFrame)
+      if (slotInstantFrame) cancelAnimationFrame(slotInstantFrame)
       stopFlightClock()
       cancelFlight()
       if (leaveTimer) window.clearTimeout(leaveTimer)
