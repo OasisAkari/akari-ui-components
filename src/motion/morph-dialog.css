@@ -1,0 +1,201 @@
+/*
+ * M3E elevation tokens (levels 1–5) and modal container-transform dialog styles.
+ * The three shadow layers keep m3e's geometry; their strength is separated so
+ * dark schemes deepen elevation without overriding every level.
+ */
+:root {
+  --akari-ui-shadow-umbra: 20%;
+  --akari-ui-shadow-penumbra: 14%;
+  --akari-ui-shadow-ambient: 12%;
+
+  --akari-ui-elevation-level1:
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-umbra),
+        transparent
+      )
+      0px 2px 1px -1px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-penumbra),
+        transparent
+      )
+      0px 1px 1px 0px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-ambient),
+        transparent
+      )
+      0px 1px 3px 0px;
+
+  --akari-ui-elevation-level2:
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-umbra),
+        transparent
+      )
+      0px 3px 3px -2px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-penumbra),
+        transparent
+      )
+      0px 3px 4px 0px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-ambient),
+        transparent
+      )
+      0px 1px 8px 0px;
+
+  --akari-ui-elevation-level3:
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-umbra),
+        transparent
+      )
+      0px 3px 5px -1px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-penumbra),
+        transparent
+      )
+      0px 6px 10px 0px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-ambient),
+        transparent
+      )
+      0px 1px 18px 0px;
+
+  --akari-ui-elevation-level4:
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-umbra),
+        transparent
+      )
+      0px 5px 5px -3px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-penumbra),
+        transparent
+      )
+      0px 8px 10px 1px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-ambient),
+        transparent
+      )
+      0px 3px 14px 2px;
+
+  --akari-ui-elevation-level5:
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-umbra),
+        transparent
+      )
+      0px 7px 8px -4px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-penumbra),
+        transparent
+      )
+      0px 12px 17px 2px,
+    color-mix(
+        in srgb,
+        var(--md-sys-color-shadow, #000) var(--akari-ui-shadow-ambient),
+        transparent
+      )
+      0px 5px 22px 4px;
+}
+
+:root:is([scheme='dark'], [data-theme='dark'], .dark),
+m3e-theme[scheme='dark'] {
+  --akari-ui-shadow-umbra: 50%;
+  --akari-ui-shadow-penumbra: 35%;
+  --akari-ui-shadow-ambient: 30%;
+}
+
+/*
+ * Modal dialogs that grow out of their trigger with a container transform:
+ * a full-window native <dialog> holding a scrim, the panel and a layer for
+ * the trigger's copy. The panel is sized by each dialog.
+ */
+.akari-morph-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface);
+}
+
+.akari-morph-dialog:not([open]) {
+  display: none;
+}
+
+.akari-morph-dialog:focus {
+  outline: none;
+}
+
+.akari-morph-dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.akari-morph-dialog::backdrop {
+  background: transparent;
+}
+
+.akari-morph-dialog__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: color-mix(
+    in srgb,
+    var(--md-sys-color-scrim, #000) 42%,
+    transparent
+  );
+  opacity: 0;
+}
+
+.akari-morph-dialog__ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.akari-morph-dialog__panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  box-shadow:
+    0 8px 12px 6px color-mix(
+      in srgb,
+      var(--md-sys-color-shadow, #000) 15%,
+      transparent
+    ),
+    0 1px 3px 0 color-mix(
+      in srgb,
+      var(--md-sys-color-shadow, #000) 30%,
+      transparent
+    );
+}
+
+.akari-morph-dialog__panel:focus {
+  outline: none;
+}

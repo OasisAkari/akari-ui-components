@@ -56,7 +56,7 @@ describe('dist contract & build hygiene', () => {
   })
 
   it('emits deterministic non-empty CSS files with no colliding assets/index*.css', () => {
-    const cssSubpaths = ['primitives', 'prose', 'reference', 'fluid', 'review']
+    const cssSubpaths = ['motion', 'primitives', 'prose', 'reference', 'fluid', 'review', 'search']
     expect(existsSync(resolve(DIST, 'style.css'))).toBe(true)
     expect(readFileSync(resolve(DIST, 'style.css'), 'utf8').trim().length).toBeGreaterThan(0)
 
@@ -71,6 +71,9 @@ describe('dist contract & build hygiene', () => {
     )
     expect(readFileSync(resolve(DIST, 'reference/style.css'), 'utf8')).toContain(
       '@import "../primitives/style.css"',
+    )
+    expect(readFileSync(resolve(DIST, 'search/style.css'), 'utf8')).toContain(
+      '@import "../motion/style.css"',
     )
 
     for (const bad of ['index.css', 'index2.css', 'index3.css', 'index4.css']) {
@@ -109,6 +112,19 @@ describe('dist contract & build hygiene', () => {
 
     const coreIndexJs = resolve(DIST, 'core/index.js')
     expect(readFileSync(coreIndexJs, 'utf8')).not.toContain('gpu/detect')
+
+    for (const pureRel of [
+      'motion/tween.js',
+      'motion/reveal.js',
+      'search/highlight.js',
+      'search/dock.js',
+    ]) {
+      const pureAbs = resolve(DIST, pureRel)
+      expect(existsSync(pureAbs), `dist/${pureRel}`).toBe(true)
+      const pureCode = readFileSync(pureAbs, 'utf8')
+      expect(pureCode, `vue import in ${pureRel}`).not.toMatch(/from\s+["']vue["']/)
+      expect(pureCode, `@m3e/ import in ${pureRel}`).not.toContain('@m3e/')
+    }
 
     const gpuFiles = walkFiles(resolve(DIST, 'gpu'))
     for (const file of gpuFiles) {

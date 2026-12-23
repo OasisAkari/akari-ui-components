@@ -26,11 +26,13 @@ The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitiv
 | `akari-ui-components` (`.`) | Lightweight bundle: `core` + `primitives` + `prose` |
 | `akari-ui-components/core` | Injection symbols (`AKARI_GPU_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, etc.), UI context, `createUiPlugin`, `createNavigationGuardRegistry`, 4-tier variant resolution, locale-scoped i18n, shared `inlineFormat` helpers, host lifecycle (`whenHostReady`, `nextLayoutFrame`, `acquireScrollLock`), reactive GPU state (`provideGpuTier`/`useGpuTier`), host registry (`createHostRegistry`/`provideHostRegistry`/`useHost*`) |
 | `akari-ui-components/gpu` | Framework-agnostic GPU detection & tier service (zero Vue imports, single-canvas WebGL2-first probe with `loseContext()`): `detectGpuTier`, `probeGpuEnvironment`, `configureGpuDetector`, `getGpuTier`, `hasUsableGpu`, `resetGpuTierCache` |
+| `akari-ui-components/motion` | `MorphDialog`, `createMorphDialog`, `useContainerTransform`, `useCompositedDrawer`, `tween`/`springAt`/`springSettle`/`readFlightMotion`, `computeRevealMorph`/`prefersReducedMotion`, `--akari-ui-elevation-level1..5` |
 | `akari-ui-components/primitives` | `DocHint`, `ImagePreview`, geometry helpers, 6-locale bundles |
 | `akari-ui-components/prose` | `CalloutBox`, `LinkCard`, `ChatTranscript` (plus `DocHint`/`ImagePreview` re-exports), chat parser, 6-locale bundles |
 | `akari-ui-components/reference` | `AliasBar`, `FactLine`, `InlineTagList`, `EntityMeta`, `CommandSpec`, `CliOptionsTable`, `ConfigSchemaTable`, `CapabilityMatrix`, `ApiCatalog`, `DependencyList`, `AKARI_REFERENCE_DATA_KEY`, `provideReferenceData`/`useReferenceData`, command parser |
 | `akari-ui-components/fluid` | `FluidWall`, `FluidWallPlayground`, `VineSeedControl`, `createFluidPlugin`, lazy `three`-backed vine simulation |
 | `akari-ui-components/review` | `ReviewTool`, `ReviewSettings`, `createReviewPlugin`, `provideReview`/`useReview` |
+| `akari-ui-components/search` | `SearchTrigger`, `SearchDock`, `SearchDockField`, `SearchDockLayer`, `SearchDialog`, `provideSearch`/`useSearch`, `provideSearchDock`/`useSearchDock`, `createSearchPlugin`, `splitHighlight`, dock helpers, 6-locale bundles |
 | `akari-ui-components/dist/*` | Direct access to built JS, DTS, and CSS assets |
 
 ## CSS Setup
@@ -41,12 +43,14 @@ Built `.js` files contain **no** raw `.css` imports so Node ESM and bundlers sta
 // All styles:
 import 'akari-ui-components/style.css'
 
-// Or per-subpath (prose/style.css and reference/style.css automatically @import "../primitives/style.css"):
+// Or per-subpath (prose/style.css & reference/style.css import primitives; search/style.css imports motion):
+import 'akari-ui-components/motion/style.css'
 import 'akari-ui-components/primitives/style.css'
 import 'akari-ui-components/prose/style.css'
 import 'akari-ui-components/reference/style.css'
 import 'akari-ui-components/fluid/style.css'
 import 'akari-ui-components/review/style.css'
+import 'akari-ui-components/search/style.css'
 ```
 
 Dark-mode styles match `:is([scheme="dark"], [data-theme="dark"], .dark)`. Z-index layers are customizable via `--akari-ui-z-popover`, `--akari-ui-z-sheet`, and `--akari-ui-z-modal`.
@@ -66,6 +70,7 @@ Global `Symbol.for()` injection keys:
 
 - From `akari-ui-components/core`: `AKARI_UI_CONTEXT_KEY`, `AKARI_UI_VARIANTS_KEY`, `AKARI_UI_MESSAGES_KEY`, `AKARI_HERO_BACKDROPS_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, `AKARI_GPU_KEY`
 - From `akari-ui-components/reference`: `AKARI_REFERENCE_DATA_KEY`
+- From `akari-ui-components/search`: `AKARI_SEARCH_KEY`, `AKARI_SEARCH_DOCK_KEY`
 
 DOM layout/media protocol attributes:
 
@@ -103,6 +108,7 @@ Invalid values outside `allowed` are skipped cleanly.
 | `reference` | `DependencyList` | `'auto' \| 'collapsible' \| 'pills'` | `'auto'` | |
 | `fluid` | `FluidWall` | `'interactive' \| 'ambient' \| 'static'` | `'interactive'` | `debug`, `teleportTo`, `seedStorageKey`, `popoutStorageKey` |
 | `review` | `ReviewTool` | `'floating' \| 'compact'` | `'floating'` | `highlightName` (default `'akari-ui-review'`) |
+| `search` | `SearchDock` | `variant`: `'bar' \| 'pill' \| 'icon' \| 'hero'`, `align`: `'start' \| 'center' \| 'end'` | `'bar'`, `'start'` | 4-tier resolved via `useUiVariant('SearchDock', ...)` |
 
 ## Usage
 
@@ -255,6 +261,33 @@ provideReferenceData({
 
 - `ReviewTool`: customize the CSS Custom Highlight API name via `highlightName` (default `'akari-ui-review'`). Highlights are cleared automatically on disable, rename, and unmount.
 - `FluidWall`: debug logging and `window.__akariFluidSeeds` are off unless `debug` is `true`; customize teleport target via `teleportTo` and persistence keys via `seedStorageKey` / `popoutStorageKey` (`storageKey` on `FluidWallPlayground`).
+
+### Motion & Search (`./motion`, `./search`)
+
+```ts
+import { createMorphDialog, useContainerTransform, springAt, useCompositedDrawer } from 'akari-ui-components/motion'
+import { createSearchPlugin, provideSearch, provideSearchDock } from 'akari-ui-components/search'
+import 'akari-ui-components/motion/style.css'
+import 'akari-ui-components/search/style.css'
+
+// In root layout setup():
+const search = provideSearch({
+  search: async (query, { limit, signal, lang }) => {
+    return []
+  },
+  shortcut: 'k',
+  motion: 'expressive',
+})
+
+provideSearchDock(search, {
+  pageSelector: 'main',
+  obstacleSelectors: ['.app-bar'],
+  homeContainerSelector: '.app-bar-actions',
+})
+
+// Or register SearchDock / SearchTrigger and overlays (SearchDockLayer, SearchDialog) via createUiPlugin:
+// plugins: [createSearchPlugin()]
+```
 
 ## Interactive Workbench
 

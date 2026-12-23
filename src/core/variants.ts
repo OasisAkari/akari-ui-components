@@ -31,6 +31,11 @@ export interface AkariComponentVariants {
   InlineTagList?: { type?: 'conjunction' | 'chips'; [key: string]: unknown }
   FluidWall?: { type?: 'interactive' | 'ambient' | 'static'; [key: string]: unknown }
   ReviewTool?: { type?: 'floating' | 'compact'; [key: string]: unknown }
+  SearchDock?: {
+    variant?: 'bar' | 'pill' | 'icon' | 'hero'
+    align?: 'start' | 'center' | 'end'
+    [key: string]: unknown
+  }
   [componentName: string]: Record<string, unknown> | undefined
 }
 

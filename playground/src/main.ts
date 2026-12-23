@@ -32,11 +32,15 @@ import '@m3e/icons/outlined/tune'
 import '@m3e/icons/outlined/info'
 import '@m3e/icons/outlined/check'
 import '@m3e/icons/outlined/visibility'
+import '@m3e/icons/outlined/search'
+import '@m3e/icons/outlined/animation'
 
 import { createApp } from 'vue'
 import { createUiPlugin } from '../../src/core'
 import { createFluidPlugin } from '../../src/fluid'
+import '../../src/motion/morph-dialog.css'
 import { createReviewPlugin } from '../../src/review'
+import { createSearchPlugin } from '../../src/search'
 import App from './App.vue'
 import './styles.css'
 
@@ -53,6 +57,7 @@ app.use(
       createReviewPlugin({
         contentSelector: '#workbench-content',
       }),
+      createSearchPlugin(),
     ],
   }),
 )

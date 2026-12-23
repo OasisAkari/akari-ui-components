@@ -52,6 +52,10 @@
       "types": "./dist/gpu/index.d.ts",
       "import": "./dist/gpu/index.js"
     },
+    "./motion": {
+      "types": "./dist/motion/index.d.ts",
+      "import": "./dist/motion/index.js"
+    },
     "./primitives": {
       "types": "./dist/primitives/index.d.ts",
       "import": "./dist/primitives/index.js"
@@ -72,16 +76,22 @@
       "types": "./dist/review/index.d.ts",
       "import": "./dist/review/index.js"
     },
+    "./search": {
+      "types": "./dist/search/index.d.ts",
+      "import": "./dist/search/index.js"
+    },
     "./style.css": "./dist/style.css",
+    "./motion/style.css": "./dist/motion/style.css",
     "./primitives/style.css": "./dist/primitives/style.css",
     "./prose/style.css": "./dist/prose/style.css",
     "./reference/style.css": "./dist/reference/style.css",
     "./fluid/style.css": "./dist/fluid/style.css",
     "./review/style.css": "./dist/review/style.css",
+    "./search/style.css": "./dist/search/style.css",
     "./dist/*": "./dist/*"
   },
   "scripts": {
-    "build": "vite build && vue-tsc -p tsconfig.build.json --declaration --emitDeclarationOnly",
+    "build": "vite build && vue-tsc -p tsconfig.build.json --declaration --emitDeclarationOnly && node -e \"const fs=require('fs'),p=require('path');for(const e of fs.readdirSync('dist',{recursive:true}))if(e.endsWith('.d.ts')){const f=p.join('dist',e),s=fs.readFileSync(f,'utf8'),n=s.replace(/^\\s*import\\s+[\\\"'][^\\\"']+\\.css[\\\"'];?\\s*\\n?/gm,'');if(n!==s)fs.writeFileSync(f,n)}\"",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "prepack": "npm run build",

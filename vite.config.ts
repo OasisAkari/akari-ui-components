@@ -6,11 +6,13 @@ import { defineConfig, type Plugin } from 'vite'
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
 
 const CSS_SUBPACKAGES = [
+  'motion',
   'primitives',
   'prose',
   'reference',
   'fluid',
   'review',
+  'search',
 ] as const
 
 type CssSubpackage = (typeof CSS_SUBPACKAGES)[number]
@@ -18,6 +20,7 @@ type CssSubpackage = (typeof CSS_SUBPACKAGES)[number]
 const CSS_DEPENDENCIES: Partial<Record<CssSubpackage, readonly CssSubpackage[]>> = {
   prose: ['primitives'],
   reference: ['primitives'],
+  search: ['motion'],
 }
 
 function detectSubpackage(id: string | null | undefined): CssSubpackage | null {
@@ -153,11 +156,13 @@ export default defineConfig({
         index: resolve(rootDir, 'src/index.ts'),
         'core/index': resolve(rootDir, 'src/core/index.ts'),
         'gpu/index': resolve(rootDir, 'src/gpu/index.ts'),
+        'motion/index': resolve(rootDir, 'src/motion/index.ts'),
         'primitives/index': resolve(rootDir, 'src/primitives/index.ts'),
         'prose/index': resolve(rootDir, 'src/prose/index.ts'),
         'reference/index': resolve(rootDir, 'src/reference/index.ts'),
         'fluid/index': resolve(rootDir, 'src/fluid/index.ts'),
         'review/index': resolve(rootDir, 'src/review/index.ts'),
+        'search/index': resolve(rootDir, 'src/search/index.ts'),
       },
       formats: ['es'],
     },

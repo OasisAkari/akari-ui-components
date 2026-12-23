@@ -1,0 +1,647 @@
+<script setup lang="ts">
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import '@m3e/web/search'
+import '@m3e/web/list'
+import '@m3e/web/icon'
+import '@m3e/web/icon-button'
+import '@m3e/web/loading-indicator'
+import '@m3e/web/button'
+import '@m3e/icons/outlined/search'
+import '@m3e/icons/outlined/close'
+import '@m3e/icons/outlined/error'
+import '@m3e/icons/outlined/search_off'
+import '@m3e/icons/outlined/article'
+
+import { acquireScrollLock, useComponentI18n } from '../core'
+import { useContainerTransform } from '../motion'
+import { splitHighlight } from './highlight'
+import {
+  pluralCategory,
+  SEARCH_LOCALES,
+  splitMessageTemplate,
+} from './i18n'
+import type { AkariSearchResult } from './types'
+import { useOptionalSearch } from './useSearch'
+
+const { t, localeTag } = useComponentI18n('search', SEARCH_LOCALES)
+const search = useOptionalSearch()
+
+const dialog = ref<HTMLDialogElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
+const scrim = ref<HTMLElement | null>(null)
+const ghostHost = ref<HTMLElement | null>(null)
+const content = ref<HTMLElement | null>(null)
+const bar = ref<HTMLElement | null>(null)
+const closeButton = ref<HTMLElement | null>(null)
+const body = ref<HTMLElement | null>(null)
+const input = ref<HTMLInputElement | null>(null)
+const resultElements = ref<Array<HTMLElement | null>>([])
+
+const query = computed(() => search?.query.value ?? '')
+const results = computed(() => search?.results.value ?? [])
+const loading = computed(() => search?.loading.value ?? false)
+const error = computed(() => search?.error.value ?? null)
+const activeIndex = computed({
+  get: () => search?.activeIndex.value ?? -1,
+  set: (value: number) => {
+    if (search) search.activeIndex.value = value
+  },
+})
+const placeholder = computed(
+  () => search?.placeholder.value?.trim() || t('placeholder'),
+)
+const shortcut = computed(() => search?.shortcut.value ?? false)
+const hasQuery = computed(() => !!query.value.trim())
+
+const resultCount = computed(() => {
+  const count = results.value.length
+  const key =
+    pluralCategory(localeTag.value.exact, count) === 'one'
+      ? 'resultCountOne'
+      : 'resultCount'
+  return t(key, { count })
+})
+
+// The shortcut keys are markup in the middle of a translated sentence.
+const introShortcut = computed(() =>
+  splitMessageTemplate(t('introShortcut'), 'keys'),
+)
+
+function focusInput(): void {
+  input.value?.focus({ preventScroll: true })
+}
+
+const { open: openDialog, close: closeDialog } = useContainerTransform({
+  dialog,
+  panel,
+  content,
+  scrim,
+  ghostHost,
+  // The search bar stays as the morphing anchor; body and close button fade.
+  anchor: bar,
+  fadingParts: () =>
+    [body.value, closeButton.value].filter(
+      (element): element is HTMLElement => !!element,
+    ),
+  trigger: () => search?.getTrigger() ?? null,
+  motion: () => search?.motion.value ?? 'expressive',
+  focus: focusInput,
+  onClosed: () => search?.finalizeClose(),
+})
+
+let releaseScrollLock: (() => void) | null = null
+
+function syncScrollLock(shouldLock: boolean): void {
+  if (shouldLock && !releaseScrollLock) {
+    releaseScrollLock = acquireScrollLock()
+  } else if (!shouldLock && releaseScrollLock) {
+    releaseScrollLock()
+    releaseScrollLock = null
+  }
+}
+
+watch(
+  () => search?.isOpen.value ?? false,
+  (open) => {
+    syncScrollLock(open)
+  },
+)
+
+onUnmounted(() => {
+  releaseScrollLock?.()
+  releaseScrollLock = null
+})
+
+watch(
+  () => search?.isOpen.value ?? false,
+  (open) => {
+    if (!search) return
+    if (open) void openDialog()
+    else void closeDialog()
+  },
+  { flush: 'post' },
+)
+
+watch(activeIndex, async (index) => {
+  await nextTick()
+  resultElements.value[index]?.scrollIntoView({ block: 'nearest' })
+})
+
+function onClose(): void {
+  search?.closeSearch()
+}
+
+function onRetry(): void {
+  search?.retry()
+}
+
+function onInput(event: Event): void {
+  search?.setQuery((event.target as HTMLInputElement).value)
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  search?.handleInputKeydown(event)
+}
+
+/**
+ * Result rows are `m3e-list-action` (`LinkButton`): a real click lands inside its
+ * shadow tree, where the element's own handler calls `stopImmediatePropagation()`
+ * on the host and then navigates through an `<a>` it appends to `document.body`.
+ * A bubbling `@click` therefore never runs, so the template binds `.capture`
+ * (the capture phase runs before the host's bubble listener); without it the
+ * dialog stays open after the route changes.
+ */
+function onResultClick(event: MouseEvent, result: AkariSearchResult): void {
+  event.preventDefault()
+  search?.selectResult(result)
+}
+
+function setResultRef(element: unknown, index: number): void {
+  resultElements.value[index] =
+    element instanceof HTMLElement ? element : null
+}
+
+function hrefFor(result: AkariSearchResult): string {
+  return search ? search.resolveHref(result.href) : result.href
+}
+
+function parts(text: string | undefined, result: AkariSearchResult) {
+  return splitHighlight(text ?? '', query.value, result.terms)
+}
+</script>
+
+<template>
+  <dialog
+    v-if="search"
+    ref="dialog"
+    class="akari-morph-dialog akari-search-dialog"
+    tabindex="-1"
+    :aria-label="t('label')"
+    @cancel.prevent="onClose"
+  >
+    <div
+      ref="scrim"
+      class="akari-morph-dialog__scrim"
+      @click="onClose"
+    ></div>
+
+    <section
+      ref="panel"
+      class="akari-morph-dialog__panel akari-search-dialog__panel"
+      tabindex="-1"
+      @click.stop
+    >
+      <div ref="content" class="akari-search-dialog__content">
+        <header class="akari-search-dialog__header">
+          <m3e-search-bar ref="bar" class="akari-search-dialog__bar">
+            <m3e-icon slot="leading" name="search"></m3e-icon>
+            <input
+              id="akari-search-input"
+              ref="input"
+              slot="input"
+              class="akari-search-dialog__input"
+              type="search"
+              name="q"
+              role="searchbox"
+              :value="query"
+              :placeholder="placeholder"
+              :aria-label="t('label')"
+              autocomplete="off"
+              spellcheck="false"
+              @input="onInput"
+              @keydown="onKeydown"
+            />
+          </m3e-search-bar>
+
+          <m3e-icon-button
+            ref="closeButton"
+            class="akari-search-dialog__close"
+            :aria-label="t('close')"
+            @click="onClose"
+          >
+            <m3e-icon name="close"></m3e-icon>
+          </m3e-icon-button>
+        </header>
+
+        <div ref="body" class="akari-search-dialog__body">
+          <div v-if="!hasQuery" class="akari-search-state">
+            <m3e-icon class="akari-search-state__icon" name="search"></m3e-icon>
+            <h2>{{ t('introTitle') }}</h2>
+            <p>{{ t('introText') }}</p>
+            <p v-if="shortcut" class="akari-search-state__hint">
+              {{ introShortcut[0] }}<kbd>⌘</kbd>/<kbd>Ctrl</kbd> +
+              <kbd>{{ shortcut.toUpperCase() }}</kbd
+              >{{ introShortcut[1] }}
+            </p>
+          </div>
+
+          <div
+            v-else-if="loading"
+            class="akari-search-state"
+            aria-live="polite"
+          >
+            <m3e-loading-indicator></m3e-loading-indicator>
+            <p>{{ t('loading') }}</p>
+          </div>
+
+          <div
+            v-else-if="error"
+            class="akari-search-state akari-search-state--error"
+            role="alert"
+          >
+            <m3e-icon class="akari-search-state__icon" name="error"></m3e-icon>
+            <h2>{{ t('errorTitle') }}</h2>
+            <p>{{ error }}</p>
+            <m3e-button variant="tonal" @click="onRetry">
+              {{ t('retry') }}
+            </m3e-button>
+          </div>
+
+          <div v-else-if="!results.length" class="akari-search-state">
+            <m3e-icon
+              class="akari-search-state__icon"
+              name="search_off"
+            ></m3e-icon>
+            <h2>{{ t('emptyTitle') }}</h2>
+            <p>{{ t('emptyText') }}</p>
+          </div>
+
+          <template v-else>
+            <div class="akari-search-dialog__summary" aria-live="polite">
+              {{ resultCount }}
+            </div>
+
+            <m3e-list
+              id="akari-search-results"
+              class="akari-search-dialog__results"
+              :aria-label="t('resultsLabel')"
+            >
+              <m3e-list-action
+                v-for="(result, index) in results"
+                :key="result.id"
+                :ref="(element: unknown) => setResultRef(element, index)"
+                :href="hrefFor(result)"
+                class="akari-search-result"
+                :class="{ 'is-active': index === activeIndex }"
+                @click.capture="onResultClick($event, result)"
+                @mouseenter="activeIndex = index"
+              >
+                <m3e-icon slot="leading" name="article"></m3e-icon>
+                <span slot="overline" class="akari-search-result__overline">
+                  {{ result.heading ? result.pageTitle : t('resultPage') }}
+                </span>
+                <span class="akari-search-result__title">
+                  <template
+                    v-for="(part, partIndex) in parts(result.title, result)"
+                    :key="partIndex"
+                  >
+                    <mark v-if="part.match">{{ part.text }}</mark>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </span>
+                <span
+                  v-if="result.excerpt"
+                  slot="supporting-text"
+                  class="akari-search-result__excerpt"
+                >
+                  <template
+                    v-for="(part, partIndex) in parts(result.excerpt, result)"
+                    :key="partIndex"
+                  >
+                    <mark v-if="part.match">{{ part.text }}</mark>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </span>
+              </m3e-list-action>
+            </m3e-list>
+
+            <div class="akari-search-dialog__footer">
+              <span>{{ resultCount }}</span>
+              <span class="akari-search-dialog__hints">
+                <kbd>↑</kbd>
+                <kbd>↓</kbd>
+                <span>{{ t('hintSelect') }}</span>
+                <kbd>Enter</kbd>
+                <span>{{ t('hintOpen') }}</span>
+                <kbd>Esc</kbd>
+                <span>{{ t('hintClose') }}</span>
+              </span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <div
+      ref="ghostHost"
+      class="akari-morph-dialog__ghost"
+      aria-hidden="true"
+    ></div>
+  </dialog>
+</template>
+
+<style scoped>
+.akari-search-dialog__panel {
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(680px, calc(100dvh - 64px));
+  min-height: 280px;
+}
+
+.akari-search-dialog__content {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.akari-search-dialog__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 24px 16px;
+}
+
+.akari-search-dialog__bar {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  /*
+   * Same look as the app bar's search button: tonal fill with a hairline
+   * outline that strengthens on hover. m3e-search-bar has no border token,
+   * so the host draws fill and outline and its container stays clear.
+   */
+  box-sizing: border-box;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: var(--md-sys-color-surface-container-high);
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 160ms cubic-bezier(0.2, 0, 0, 1);
+  --m3e-search-bar-container-color: transparent;
+  --m3e-search-bar-container-height: 56px;
+  --m3e-search-bar-container-shape: var(--md-sys-shape-corner-full, 9999px);
+  --m3e-search-bar-input-text-font-size: 1rem;
+  --m3e-search-bar-input-color: var(--md-sys-color-on-surface);
+  --m3e-search-bar-leading-icon-color: var(--md-sys-color-on-surface-variant);
+  --m3e-search-bar-trailing-icon-color: var(--md-sys-color-on-surface-variant);
+}
+
+.akari-search-dialog__bar:hover {
+  border-color: var(--md-sys-color-outline);
+  background-color: var(--md-sys-color-surface-container-highest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-search-dialog__bar {
+    transition: none;
+  }
+}
+
+.akari-search-dialog__close {
+  flex: none;
+}
+
+.akari-search-dialog__input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.akari-search-dialog__input::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.akari-search-dialog__input::-webkit-search-cancel-button,
+.akari-search-dialog__input::-webkit-search-decoration {
+  display: none;
+}
+
+.akari-search-dialog__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 24px 24px;
+}
+
+.akari-search-dialog__summary {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.akari-search-dialog__results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(
+      --m3e-scrollbar-thumb-color,
+      var(--md-sys-color-outline)
+    )
+    transparent;
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
+
+/*
+ * The results read as one block: only the list's outer corners are
+ * rounded, in every state. m3e reads these for the top and bottom corners
+ * of its items, as it does for its segmented lists.
+ */
+.akari-search-result {
+  --_list-item-top-container-shape: 0px;
+  --_list-item-bottom-container-shape: 0px;
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.akari-search-result:first-child {
+  --_list-item-top-container-shape: 16px;
+}
+
+.akari-search-result:last-child {
+  --_list-item-bottom-container-shape: 16px;
+}
+
+.akari-search-result.is-active {
+  --m3e-list-item-container-color: var(
+    --md-sys-color-secondary-container
+  );
+  --m3e-list-item-label-text-color: var(
+    --md-sys-color-on-secondary-container
+  );
+  --m3e-list-item-overline-color: var(--md-sys-color-on-secondary-container);
+  --m3e-list-item-supporting-text-color: var(
+    --md-sys-color-on-secondary-container
+  );
+  --m3e-list-item-leading-color: var(--md-sys-color-on-secondary-container);
+}
+
+.akari-search-result__overline {
+  letter-spacing: 0.02em;
+}
+
+.akari-search-result__title {
+  display: block;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.akari-search-result__excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.akari-search-result mark {
+  border-radius: 3px;
+  padding: 0 1px;
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.akari-search-dialog__footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+}
+
+.akari-search-dialog__hints {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.akari-search-dialog__hints span {
+  margin-inline-end: 6px;
+}
+
+.akari-search-dialog__hints span:last-child {
+  margin-inline-end: 0;
+}
+
+.akari-search-dialog__hints kbd,
+.akari-search-state__hint kbd {
+  display: inline-flex;
+  min-inline-size: var(--md-sys-measurement-space250, 20px);
+  block-size: var(--md-sys-measurement-space250, 20px);
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-inline: var(--md-sys-measurement-space50, 4px);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: inherit;
+  font-size: var(--md-sys-typescale-label-small-font-size);
+  font-weight: var(--md-sys-typescale-label-small-font-weight);
+  line-height: var(--md-sys-typescale-label-small-line-height);
+  letter-spacing: 0.5px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.akari-search-state {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 144px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.akari-search-state h2 {
+  margin: 0;
+  color: var(--md-sys-color-on-surface);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.akari-search-state p {
+  max-width: 40ch;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.akari-search-state__icon {
+  --m3e-icon-size: 40px;
+  color: var(--md-sys-color-primary);
+}
+
+.akari-search-state__hint {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem !important;
+}
+
+.akari-search-state m3e-loading-indicator {
+  --m3e-loading-indicator-container-size: 40px;
+  color: var(--md-sys-color-primary);
+}
+
+.akari-search-state m3e-button {
+  margin-block-start: 8px;
+}
+
+.akari-search-state--error .akari-search-state__icon {
+  color: var(--md-sys-color-error);
+}
+
+@media (max-width: 600px) {
+  .akari-search-dialog__panel {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 24px;
+  }
+
+  .akari-search-dialog__header {
+    gap: 6px;
+    padding: 16px 16px 12px;
+  }
+
+  .akari-search-dialog__body {
+    padding: 0 16px 16px;
+  }
+
+  .akari-search-dialog__hints {
+    display: none;
+  }
+
+  .akari-search-dialog__footer {
+    justify-content: flex-end;
+  }
+
+  .akari-search-state {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-search-result {
+    transition: none;
+  }
+}
+</style>
