@@ -133,7 +133,7 @@
   "devDependencies": {
     "@m3e/icons": "2.16.0",
     "@m3e/web": "2.16.0",
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.0.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "happy-dom": "^21.0.4",
