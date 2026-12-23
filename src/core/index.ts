@@ -30,8 +30,10 @@ export {
 
 export {
   formatTemplate,
+  mergeNormalizedOverrides,
   normalizeLocaleCode,
   normalizeLocaleTag,
+  normalizeMessagesInput,
   provideUiMessages,
   useComponentI18n,
   type AkariComponentI18n,
@@ -60,6 +62,7 @@ export {
 export {
   createHeroBackdropRegistry,
   createHostRegistry,
+  createUiPlugin,
   provideHeroBackdrops,
   provideHostRegistry,
   registerHeroBackdrop,
@@ -72,7 +75,14 @@ export {
   type AkariHostPlugin,
   type AkariHostPluginContext,
   type AkariHostRegistry,
+  type AkariUiPlugin,
+  type AkariUiPluginOptions,
 } from './plugin'
+
+export {
+  createNavigationGuardRegistry,
+  type AkariNavigationGuardRegistry,
+} from './navigation'
 
 export {
   acquireScrollLock,

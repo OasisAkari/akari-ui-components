@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, reactive, ref, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import {
@@ -10,6 +10,8 @@ import {
   AKARI_UI_MESSAGES_KEY,
   AKARI_UI_VARIANTS_KEY,
   acquireScrollLock,
+  createNavigationGuardRegistry,
+  createUiPlugin,
   formatInlineSegments,
   formatTemplate,
   isExternalUrl,
@@ -646,5 +648,142 @@ describe('host registry and SSR isolation', () => {
     provided.unregisterB()
     expect(provided.registry.has('b')).toBe(false)
     expect(useHeroBackdrops().has('a')).toBe(false)
+  })
+})
+
+describe('createUiPlugin', () => {
+  it('installs components, variants, messages, defaults, host plugins, and runs setup', async () => {
+    const GlobalComp = defineComponent({ name: 'GlobalComp', render: () => h('span', 'ok') })
+    const Backdrop = defineComponent({ name: 'PluginBackdrop', render: () => h('div') })
+    const Overlay = defineComponent({ name: 'PluginOverlay', render: () => h('div') })
+    const Panel = defineComponent({ name: 'PluginPanel', render: () => h('div') })
+    const Layout = defineComponent({ name: 'PluginLayout', render: () => h('div') })
+    const setupSpy = vi.fn()
+    const fakeRouter = { id: 'router-1' }
+
+    const plugin = createUiPlugin({
+      components: { GlobalComp },
+      defaults: {
+        contentSelector: '.article-body',
+        teleportTarget: '#modals',
+        hostReady: { timeoutMs: 250, event: 'app-ready' },
+        resolveMediaMeta: (src) => (src === '/a.png' ? { width: 100, height: 80 } : null),
+      },
+      variants: {
+        CalloutBox: { type: 'accent-bar' },
+      },
+      messages: {
+        demo: { title: 'Global Override' },
+        locales: {
+          'zh-TW': { demo: { title: '繁體覆蓋' } },
+        },
+      },
+      router: fakeRouter,
+      plugins: [
+        {
+          name: 'test-plugin',
+          setup: setupSpy,
+          heroBackdrops: { main: Backdrop },
+          overlays: [Overlay],
+          settingsPanels: [Panel],
+          layouts: { landing: Layout },
+        },
+      ],
+    })
+
+    // Static plugin contributions are readable before install()
+    expect(plugin.heroBackdrops.get('main')).toBe(Backdrop)
+    expect(plugin.overlays).toEqual([Overlay])
+    expect(plugin.settingsPanels).toEqual([Panel])
+    expect(plugin.layouts.landing).toBe(Layout)
+
+    let capturedCtx!: ReturnType<typeof useUiContext>
+    let capturedVariant!: ReturnType<typeof useUiVariant>
+    let capturedI18n!: ReturnType<typeof useComponentI18n>
+    let capturedBackdrops!: ReturnType<typeof useHeroBackdrops>
+    let capturedOverlays!: ReturnType<typeof useHostOverlays>
+    let capturedPanels!: ReturnType<typeof useHostSettingsPanels>
+    let capturedLayouts!: ReturnType<typeof useHostLayouts>
+
+    const Child = defineComponent({
+      setup() {
+        capturedCtx = useUiContext()
+        capturedVariant = useUiVariant('CalloutBox', {}, { type: 'tonal' })
+        capturedI18n = useComponentI18n('demo', { en: { title: 'Default' } })
+        capturedBackdrops = useHeroBackdrops()
+        capturedOverlays = useHostOverlays()
+        capturedPanels = useHostSettingsPanels()
+        capturedLayouts = useHostLayouts()
+        return () => h('div')
+      },
+    })
+
+    const Root = defineComponent({
+      setup() {
+        provideUiContext({ lang: 'zh-TW' })
+        return () => h(Child)
+      },
+    })
+
+    const app = createSSRApp(Root)
+    app.use(plugin)
+    await renderToString(app)
+
+    expect(app.component('GlobalComp')).toBe(GlobalComp)
+    expect(setupSpy).toHaveBeenCalledTimes(1)
+    expect(setupSpy).toHaveBeenCalledWith({ app, router: fakeRouter })
+    expect(capturedCtx.value.contentSelector).toBe('.article-body')
+    expect(capturedCtx.value.teleportTarget).toBe('#modals')
+    expect(capturedCtx.value.hostReady).toEqual({ timeoutMs: 250, event: 'app-ready' })
+    expect(capturedCtx.value.resolveMediaMeta('/a.png')).toEqual({ width: 100, height: 80 })
+    expect(capturedVariant.value).toEqual({ type: 'accent-bar' })
+    expect(capturedI18n.t('title')).toBe('繁體覆蓋')
+    expect(capturedBackdrops.get('main')).toBe(Backdrop)
+    expect(capturedOverlays.value).toEqual([Overlay])
+    expect(capturedPanels.value).toEqual([Panel])
+    expect(capturedLayouts.value.landing).toBe(Layout)
+  })
+})
+
+describe('createNavigationGuardRegistry', () => {
+  it('runs guards concurrently, cancels on false, unregisters, and clears', async () => {
+    const guards = createNavigationGuardRegistry()
+    expect(guards.size()).toBe(0)
+    await expect(guards.run('/empty')).resolves.toBe(true)
+
+    const events: string[] = []
+    let resolveFirst!: (val: boolean) => void
+    const firstPromise = new Promise<boolean>((resolve) => {
+      resolveFirst = resolve
+    })
+
+    const off1 = guards.register(async (to) => {
+      events.push(`g1-start:${to}`)
+      const res = await firstPromise
+      events.push('g1-end')
+      return res
+    })
+    const off2 = guards.register(async (to) => {
+      events.push(`g2-start:${to}`)
+      return false
+    })
+    expect(guards.size()).toBe(2)
+
+    const runPromise = guards.run('/next')
+    await Promise.resolve()
+    expect(events).toEqual(['g1-start:/next', 'g2-start:/next'])
+
+    resolveFirst(true)
+    await expect(runPromise).resolves.toBe(false)
+    expect(events).toContain('g1-end')
+
+    off2()
+    expect(guards.size()).toBe(1)
+    await expect(guards.run('/ok')).resolves.toBe(true)
+
+    guards.clear()
+    expect(guards.size()).toBe(0)
+    off1() // idempotent
+    expect(guards.size()).toBe(0)
   })
 })

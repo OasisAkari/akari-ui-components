@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "private": false,
-  "description": "Reusable Vue 3 UI components, composables, and VitePress bridge.",
+  "description": "Reusable, framework-agnostic Vue 3 UI components, composables, and GPU detection.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -54,10 +54,6 @@
       "types": "./dist/pixel-preview/index.d.ts",
       "import": "./dist/pixel-preview/index.js"
     },
-    "./vitepress": {
-      "types": "./dist/vitepress/index.d.ts",
-      "import": "./dist/vitepress/index.js"
-    },
     "./style.css": "./dist/style.css",
     "./primitives/style.css": "./dist/primitives/style.css",
     "./prose/style.css": "./dist/prose/style.css",
@@ -77,7 +73,6 @@
     "@m3e/web": "^2.10.3",
     "markdown-it": "^14.3.3",
     "three": ">=0.170.0",
-    "vitepress": ">=1.0.0 || >=2.0.0-alpha.0",
     "vue": "^3.5.0"
   },
   "peerDependenciesMeta": {
@@ -91,9 +86,6 @@
       "optional": true
     },
     "three": {
-      "optional": true
-    },
-    "vitepress": {
       "optional": true
     }
   },
@@ -109,7 +101,6 @@
     "three": "^0.187.0",
     "typescript": "5.9.3",
     "vite": "^8.3.5",
-    "vitepress": "2.0.0-alpha.21",
     "vitest": "5.0.5",
     "vue": "^3.5.44",
     "vue-tsc": "3.3.14"

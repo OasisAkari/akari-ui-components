@@ -104,7 +104,7 @@ function mergeLocaleMessagesMap(
   }
 }
 
-function normalizeMessagesInput(input: AkariMessagesOverride): NormalizedAkariMessagesOverride {
+export function normalizeMessagesInput(input: AkariMessagesOverride): NormalizedAkariMessagesOverride {
   const global: AkariLocaleMessagesMap = {}
   const locales: Record<string, AkariLocaleMessagesMap> = {}
 
@@ -145,7 +145,7 @@ function normalizeMessagesInput(input: AkariMessagesOverride): NormalizedAkariMe
   return { global, locales }
 }
 
-function mergeNormalizedOverrides(
+export function mergeNormalizedOverrides(
   base: NormalizedAkariMessagesOverride | undefined,
   override: NormalizedAkariMessagesOverride,
 ): NormalizedAkariMessagesOverride {

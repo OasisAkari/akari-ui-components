@@ -160,12 +160,11 @@ export default defineConfig({
         'fluid/index': resolve(rootDir, 'src/fluid/index.ts'),
         'review/index': resolve(rootDir, 'src/review/index.ts'),
         'pixel-preview/index': resolve(rootDir, 'src/pixel-preview/index.ts'),
-        'vitepress/index': resolve(rootDir, 'src/vitepress/index.ts'),
       },
       formats: ['es'],
     },
     rolldownOptions: {
-      external: ['vue', 'vue/server-renderer', 'three', 'vitepress', 'markdown-it', /^@m3e\//],
+      external: ['vue', 'vue/server-renderer', 'three', 'markdown-it', /^@m3e\//],
       output: {
         preserveModules: true,
         preserveModulesRoot: 'src',

@@ -43,7 +43,7 @@ describe('dist contract & build hygiene', () => {
     }
   })
 
-  it('imports every JS subpath entry cleanly in Node ESM (excluding vitepress peer if needed)', async () => {
+  it('imports every JS subpath entry cleanly in Node ESM', async () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
       exports: Record<string, string | { types?: string; import?: string }>
     }
@@ -171,13 +171,9 @@ describe('source zero-coupling hygiene', () => {
 
     for (const file of walkFiles(SRC)) {
       const rel = file.slice(SRC.length + 1).replace(/\\/g, '/')
-      const isVitePressBridge = rel.startsWith('vitepress/')
       const content = readFileSync(file, 'utf8')
 
       for (const [label, pattern] of forbiddenOutsideVitePress) {
-        if (isVitePressBridge && (label === 'vitepress' || label === '.vp-doc')) {
-          continue
-        }
         if (pattern.test(content)) {
           violations.push(`${rel}: matched ${label}`)
         }
@@ -185,5 +181,23 @@ describe('source zero-coupling hygiene', () => {
     }
 
     expect(violations).toEqual([])
+  })
+
+  it('has zero VitePress references in package.json or dist/', () => {
+    const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
+      exports?: Record<string, unknown>
+      dependencies?: Record<string, string>
+      peerDependencies?: Record<string, string>
+      peerDependenciesMeta?: Record<string, unknown>
+      devDependencies?: Record<string, string>
+    }
+
+    expect(pkg.exports).not.toHaveProperty('./vitepress')
+    expect(pkg.dependencies ?? {}).not.toHaveProperty('vitepress')
+    expect(pkg.peerDependencies ?? {}).not.toHaveProperty('vitepress')
+    expect(pkg.peerDependenciesMeta ?? {}).not.toHaveProperty('vitepress')
+    expect(pkg.devDependencies ?? {}).not.toHaveProperty('vitepress')
+    expect(existsSync(resolve(DIST, 'vitepress'))).toBe(false)
+    expect(existsSync(resolve(SRC, 'vitepress'))).toBe(false)
   })
 })

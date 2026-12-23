@@ -5,11 +5,27 @@ import {
   provide,
   shallowReactive,
   shallowReadonly,
+  toValue,
   type App,
   type Component,
   type ComputedRef,
+  type MaybeRefOrGetter,
+  type ObjectPlugin,
 } from 'vue'
-import { AKARI_HERO_BACKDROPS_KEY, AKARI_HOST_REGISTRY_KEY } from './symbols'
+import type { AkariHostBridgeDefaults } from './context'
+import {
+  mergeNormalizedOverrides,
+  normalizeMessagesInput,
+  type AkariMessagesOverride,
+} from './i18n'
+import {
+  AKARI_HERO_BACKDROPS_KEY,
+  AKARI_HOST_BRIDGE_DEFAULTS_KEY,
+  AKARI_HOST_REGISTRY_KEY,
+  AKARI_UI_MESSAGES_KEY,
+  AKARI_UI_VARIANTS_KEY,
+} from './symbols'
+import { mergeVariantMaps, type AkariVariantMap } from './variants'
 
 export interface AkariHostPluginContext {
   app: App
@@ -226,4 +242,81 @@ export function useHostSettingsPanels(): ComputedRef<readonly Component[]> {
 export function useHostLayouts(): ComputedRef<Readonly<Record<string, Component>>> {
   const registry = useHostRegistry()
   return computed(() => registry.layouts)
+}
+
+export interface AkariUiPluginOptions {
+  components?: Record<string, Component>
+  plugins?: AkariHostPlugin[]
+  variants?: AkariVariantMap | MaybeRefOrGetter<AkariVariantMap>
+  messages?: AkariMessagesOverride | MaybeRefOrGetter<AkariMessagesOverride>
+  defaults?: AkariHostBridgeDefaults
+  router?: unknown
+}
+
+export interface AkariUiPlugin extends ObjectPlugin {
+  readonly registry: AkariHostRegistry
+  readonly heroBackdrops: AkariHeroBackdropRegistry
+  readonly overlays: readonly Component[]
+  readonly settingsPanels: readonly Component[]
+  readonly layouts: Readonly<Record<string, Component>>
+  install(app: App): void
+}
+
+/**
+ * Framework-agnostic Vue 3 plugin that installs an isolated host registry,
+ * registers optional global components/plugins, and provides default variants,
+ * messages, and host bridge defaults.
+ */
+export function createUiPlugin(options: AkariUiPluginOptions = {}): AkariUiPlugin {
+  const registry = createHostRegistry()
+
+  if (options.plugins) {
+    for (const plugin of options.plugins) {
+      registry.applyPlugin(plugin)
+    }
+  }
+
+  return {
+    registry,
+    heroBackdrops: registry.heroBackdrops,
+    overlays: registry.overlays,
+    settingsPanels: registry.settingsPanels,
+    layouts: registry.layouts,
+    install(app: App) {
+      app.provide(AKARI_HOST_REGISTRY_KEY, registry)
+      app.provide(AKARI_HERO_BACKDROPS_KEY, registry.heroBackdrops)
+
+      if (options.defaults) {
+        app.provide(AKARI_HOST_BRIDGE_DEFAULTS_KEY, options.defaults)
+      }
+
+      if (options.variants) {
+        const variants = options.variants
+        app.provide(
+          AKARI_UI_VARIANTS_KEY,
+          computed(() => mergeVariantMaps(undefined, toValue(variants))),
+        )
+      }
+
+      if (options.messages) {
+        const messages = options.messages
+        app.provide(
+          AKARI_UI_MESSAGES_KEY,
+          computed(() => mergeNormalizedOverrides(undefined, normalizeMessagesInput(toValue(messages)))),
+        )
+      }
+
+      if (options.components) {
+        for (const [name, component] of Object.entries(options.components)) {
+          app.component(name, component)
+        }
+      }
+
+      if (options.plugins) {
+        for (const plugin of options.plugins) {
+          plugin.setup?.({ app, router: options.router })
+        }
+      }
+    },
+  }
 }

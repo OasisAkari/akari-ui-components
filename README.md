@@ -1,6 +1,6 @@
 # akari-ui-components
 
-Reusable, zero-coupling Vue 3 UI components, composables, and an optional VitePress bridge.
+Reusable, zero-coupling, framework-agnostic Vue 3 UI components, composables, and GPU detection.
 
 ## Requirements & Optional Peer Dependencies
 
@@ -10,7 +10,6 @@ Reusable, zero-coupling Vue 3 UI components, composables, and an optional VitePr
   - `@m3e/web` (`^2.10.3`) & `@m3e/icons` (`^1.0.21`) — Material 3 Expressive controls & outlined icons used by UI components.
   - `markdown-it` (`^14.3.3`) — Lazy-loaded only by `ChatTranscript` when a bubble sets `markdown: true` and no custom `renderMarkdown` prop is passed.
   - `three` (`>= 0.170.0`) — Lazy-loaded only by `fluid` vine 3D chunks.
-  - `vitepress` (`>= 1.0.0 || >= 2.0.0-alpha.0`) — Used only by `./vitepress`.
 
 Wrap your app root in `<m3e-theme>` (or define matching `--md-sys-*` CSS variables) so M3E components and tokens resolve consistently.
 
@@ -25,7 +24,7 @@ The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitiv
 | Subpath | Contents |
 | --- | --- |
 | `akari-ui-components` (`.`) | Lightweight bundle: `core` + `primitives` + `prose` |
-| `akari-ui-components/core` | Injection symbols (`AKARI_GPU_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, etc.), UI context, 4-tier variant resolution, locale-scoped i18n, shared `inlineFormat` helpers, host lifecycle (`whenHostReady`, `nextLayoutFrame`, `acquireScrollLock`), reactive GPU state (`provideGpuTier`/`useGpuTier`), host registry (`createHostRegistry`/`provideHostRegistry`/`useHost*`) |
+| `akari-ui-components/core` | Injection symbols (`AKARI_GPU_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, etc.), UI context, `createUiPlugin`, `createNavigationGuardRegistry`, 4-tier variant resolution, locale-scoped i18n, shared `inlineFormat` helpers, host lifecycle (`whenHostReady`, `nextLayoutFrame`, `acquireScrollLock`), reactive GPU state (`provideGpuTier`/`useGpuTier`), host registry (`createHostRegistry`/`provideHostRegistry`/`useHost*`) |
 | `akari-ui-components/gpu` | Framework-agnostic GPU detection & tier service (zero Vue imports, single-canvas WebGL2-first probe with `loseContext()`): `detectGpuTier`, `probeGpuEnvironment`, `configureGpuDetector`, `getGpuTier`, `hasUsableGpu`, `resetGpuTierCache` |
 | `akari-ui-components/primitives` | `DocHint`, `ImagePreview`, geometry helpers, 6-locale bundles |
 | `akari-ui-components/prose` | `CalloutBox`, `LinkCard`, `ChatTranscript` (plus `DocHint`/`ImagePreview` re-exports), chat parser, 6-locale bundles |
@@ -33,7 +32,6 @@ The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitiv
 | `akari-ui-components/fluid` | `FluidWall`, `FluidWallPlayground`, `VineSeedControl`, `createFluidPlugin`, lazy `three`-backed vine simulation |
 | `akari-ui-components/review` | `ReviewTool`, `ReviewSettings`, `createReviewPlugin`, `provideReview`/`useReview` |
 | `akari-ui-components/pixel-preview` | `PixelPreview`, `AKARI_PIXEL_PREVIEW_CONFIG_KEY`, `providePixelPreviewConfig`/`usePixelPreviewConfig`, worker helpers |
-| `akari-ui-components/vitepress` | `provideVitePressUiBridge`, `createVitePressUiPlugin` (sole importer of `vitepress`) |
 | `akari-ui-components/dist/*` | Direct access to built JS, DTS, and CSS assets |
 
 ## CSS Setup
@@ -57,7 +55,7 @@ Dark-mode styles match `:is([scheme="dark"], [data-theme="dark"], .dark)`. Z-ind
 
 ## Zero-Coupling Architecture
 
-1. **Framework isolation** — Only `src/vitepress/index.ts` imports `vitepress`. All components consume `useUiContext()`.
+1. **Framework isolation** — Zero meta-framework dependencies (`vitepress`, `nuxt`, etc.). Host bridges belong in the consuming theme or app repository and feed `useUiContext()` via `provideUiContext()`.
 2. **No virtual modules** — Data and metadata flow through props, `provide`/`inject` keys, or context callbacks (`resolveMediaMeta`, `provideReferenceData`, `providePixelPreviewConfig`).
 3. **Self-owned scoped CSS & tokens** — Components ship scoped styles built on `--md-sys-*` (with fallbacks) and `--akari-ui-*` custom properties.
 4. **Locale-aware copy** — Built-in labels cover 6 locales (`en`, `zh`, `ja`, `ko`, `fr`, `ar`) via `useComponentI18n()`, with exact/primary/wildcard override support via `provideUiMessages()`.
@@ -156,41 +154,68 @@ const registry = provideHostRegistry()
 // Read anywhere underneath with useHostOverlays(), useHostSettingsPanels(), useHostLayouts(), useHeroBackdrops()
 ```
 
-### VitePress Bridge
+### Vue 3 Plugin & Host Integration
+
+`akari-ui-components` is purely Vue 3. Host or meta-framework bridges (e.g. VitePress, Nuxt, Vue Router) belong in the host theme or app repository.
 
 ```ts
-// .vitepress/theme/index.ts
-import { createVitePressUiPlugin } from 'akari-ui-components/vitepress'
+import { createApp } from 'vue'
+import { createNavigationGuardRegistry, createUiPlugin } from 'akari-ui-components/core'
 import { createFluidPlugin } from 'akari-ui-components/fluid'
 import { createReviewPlugin } from 'akari-ui-components/review'
 
-const uiPlugin = createVitePressUiPlugin({
-  contentSelector: '.vp-doc',
-  teleportTarget: 'body',
-  resolveMediaMeta: (src) => null,
+const guards = createNavigationGuardRegistry()
+
+const uiPlugin = createUiPlugin({
+  defaults: {
+    contentSelector: 'main',
+    teleportTarget: 'body',
+    resolveMediaMeta: () => null,
+  },
+  variants: {
+    CalloutBox: { type: 'accent-bar' },
+    CommandSpec: { type: 'card', syntax: 'cli' },
+    AliasBar: { type: 'pills' },
+  },
+  messages: {
+    callout: { info: 'Note' },
+    locales: {
+      'zh-TW': { callout: { warning: '注意' } },
+      de: { callout: { warning: 'Warnung' } },
+    },
+  },
   plugins: [createFluidPlugin(), createReviewPlugin()],
 })
 
-export default {
-  enhanceApp({ app }) {
-    app.use(uiPlugin)
-    // uiPlugin exposes: registry, heroBackdrops, overlays, settingsPanels, layouts
-  },
-}
+const app = createApp(App)
+app.use(uiPlugin)
+// uiPlugin exposes: registry, heroBackdrops, overlays, settingsPanels, layouts
 ```
 
-Inside your root layout component's `setup()`:
+In your root layout component's `setup()`, wire your router's data and navigation hook into `provideUiContext(...)`:
 
 ```ts
-import { provideVitePressUiBridge } from 'akari-ui-components/vitepress'
+import { createNavigationGuardRegistry, provideUiContext } from 'akari-ui-components/core'
 
-// Inherits contentSelector, teleportTarget, and resolveMediaMeta from createVitePressUiPlugin unless overridden.
-provideVitePressUiBridge()
+const guards = createNavigationGuardRegistry()
+
+provideUiContext(() => ({
+  lang: route.lang,
+  base: '/',
+  pagePath: route.path,
+  pageTitle: route.title,
+  pageVariants: route.meta.variants,
+  resolveUrl: (href) => href,
+  onBeforeNavigate: (guard) => guards.register(guard),
+}))
+
+// Inside your host router hook:
+// router.beforeEach((to) => guards.run(to.fullPath))
 ```
 
 ### Framework-Agnostic GPU Detection (`./gpu`)
 
-`akari-ui-components/gpu` has zero Vue, `@m3e/*`, or VitePress dependencies and can be used in any browser runtime. SSR calls return `{ tier: 'BAD', reason: 'SSR environment' }` without caching across requests.
+`akari-ui-components/gpu` has zero Vue or `@m3e/*` dependencies and can be used in any browser runtime. SSR calls return `{ tier: 'BAD', reason: 'SSR environment' }` without caching across requests.
 
 ```ts
 import {
