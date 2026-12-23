@@ -1495,9 +1495,10 @@ function terminalPrompt(role: string): string {
 
 .chat-transcript__markdown :deep(blockquote) {
   margin: 6px 0;
-  padding-inline-start: 10px;
-  border-inline-start: 3px solid color-mix(in srgb, currentColor 28%, transparent);
-  color: color-mix(in srgb, currentColor 78%, transparent);
+  padding: 8px 12px;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  color: color-mix(in srgb, currentColor 84%, transparent);
 }
 
 .chat-transcript__markdown :deep(pre) {

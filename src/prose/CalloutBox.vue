@@ -139,10 +139,10 @@ function toggle(): void {
 <style scoped>
 .callout-box {
   --callout-color: var(--md-sys-color-primary, #6750a4);
-  --callout-radius: var(--akari-ui-callout-radius, var(--md-sys-shape-corner-medium, 12px));
+  --callout-radius: var(--akari-ui-callout-radius, var(--md-sys-shape-corner-large-increased, 20px));
   --callout-surface: var(--md-sys-color-surface-container-high, #ece6f0);
   margin: 16px 0;
-  padding: 14px 18px 16px;
+  padding: 16px 20px;
   border-radius: var(--callout-radius);
   color: var(--md-sys-color-on-surface, #1d1b20);
   transition:
@@ -197,14 +197,11 @@ function toggle(): void {
 /* Variant: accent-bar */
 .callout-box--type-accent-bar {
   border: 1px solid transparent;
-  border-inline-start: 4px solid var(--callout-color);
-  border-start-start-radius: 4px;
-  border-end-start-radius: 4px;
-  background: color-mix(in srgb, var(--callout-color) 6%, var(--md-sys-color-surface-container-low, #f7f2fa));
+  background: color-mix(in srgb, var(--callout-color) 7%, var(--md-sys-color-surface-container-low, #f7f2fa));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .callout-box--type-accent-bar {
-  background: color-mix(in srgb, var(--callout-color) 10%, var(--md-sys-color-surface-container-low, #1d1b20));
+  background: color-mix(in srgb, var(--callout-color) 11%, var(--md-sys-color-surface-container-low, #1d1b20));
 }
 
 .callout-box__header {
@@ -226,7 +223,7 @@ function toggle(): void {
 
 .callout-box__toggle {
   margin: 0;
-  padding: 14px 18px;
+  padding: 16px 20px;
   border: 0;
   background: transparent;
   font-family: inherit;
@@ -321,7 +318,7 @@ function toggle(): void {
 }
 
 .callout-box--collapsible .callout-box__body {
-  padding: 0 18px 16px;
+  padding: 0 20px 18px;
   contain: layout style;
   opacity: 1;
   transform: translateY(0);
