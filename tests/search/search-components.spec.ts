@@ -1317,3 +1317,227 @@ describe('SearchDialog responsive layouts, visualViewport, IME guard, and 0px mo
     expect(source).toContain('Number.isFinite(parsedRadius) ? parsedRadius : 28')
   })
 })
+
+describe('ghost topbar SearchTrigger regressions', () => {
+  function makeRect(left: number, top: number, width: number, height: number): DOMRect {
+    return {
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    } as DOMRect
+  }
+
+  function stubMotionEnv() {
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      value: 1280,
+      configurable: true,
+    })
+    Object.defineProperty(window, 'innerHeight', {
+      value: 800,
+      configurable: true,
+    })
+    resetSearchDockAnchorSupport()
+    vi.stubGlobal('CSS', undefined)
+
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList)
+
+    if (typeof HTMLDialogElement !== 'undefined') {
+      if (!('showModal' in HTMLDialogElement.prototype)) {
+        Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+          configurable: true,
+          value(this: HTMLDialogElement) {
+            this.setAttribute('open', '')
+          },
+        })
+      }
+      if (!('close' in HTMLDialogElement.prototype)) {
+        Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+          configurable: true,
+          value(this: HTMLDialogElement) {
+            this.removeAttribute('open')
+            this.dispatchEvent(new Event('close'))
+          },
+        })
+      }
+    }
+
+    vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(
+      () => ({ finished: Promise.resolve(), cancel: vi.fn() }) as unknown as Animation,
+    )
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('akari-search-trigger')) {
+        return makeRect(900, 12, 200, 40)
+      }
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 240, 280, 40)
+      }
+      if (this.classList.contains('akari-search-dock')) {
+        return makeRect(200, 240, 280, 40)
+      }
+      if (this.classList.contains('akari-search-dialog__panel')) {
+        return makeRect(300, 80, 680, 520)
+      }
+      if (this.classList.contains('akari-search-dialog__bar')) {
+        return makeRect(320, 96, 560, 48)
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+  }
+
+  async function flushMicrotasks(): Promise<void> {
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+  }
+
+  async function parkDock(showDock: ReturnType<typeof ref<boolean>>) {
+    let searchApi!: AkariSearchApi
+    let dockApi!: AkariSearchDockApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          searchApi = provideSearch({ search: async () => [] })
+          dockApi = provideSearchDock(searchApi, { homeSlotAlign: 'end' })
+          return () =>
+            h('div', { dir: 'ltr' }, [
+              h(SearchTrigger, { role: 'home' }),
+              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              h(SearchDockLayer),
+              h(SearchDialog),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(800)
+    await flushMicrotasks()
+
+    const homeBtn = container.querySelector<HTMLButtonElement>('.akari-search-trigger')!
+    const layerField = container.querySelector<HTMLElement>('.akari-search-dock')!
+    return { container, homeBtn, layerField, searchApi, dockApi }
+  }
+
+  it('hides home trigger immediately when clicked during data-fading window and restores it on close', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const showDock = ref(true)
+    const { homeBtn, layerField, searchApi, dockApi } = await parkDock(showDock)
+    expect(dockApi.active.value).toBe(true)
+
+    // Lose dock anchor and advance until the return flight enters data-fading (before 260ms fadeTimer finishes).
+    showDock.value = false
+    let enteredFade = false
+    for (let step = 0; step < 30; step += 1) {
+      await vi.advanceTimersByTimeAsync(40)
+      await flushMicrotasks()
+      if (layerField.hasAttribute('data-fading')) {
+        enteredFade = true
+        break
+      }
+    }
+    expect(enteredFade).toBe(true)
+    expect(dockApi.leaving.value).toBe(true)
+    expect(searchApi.getTrigger()).toBe(homeBtn)
+
+    // Click home trigger during data-fading.
+    homeBtn.click()
+    await flushMicrotasks()
+
+    expect(dockApi.active.value).toBe(false)
+    expect(dockApi.leaving.value).toBe(false)
+    expect(homeBtn.style.visibility).toBe('hidden')
+
+    // Late timers must not reveal the trigger behind the open dialog.
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushMicrotasks()
+    expect(homeBtn.style.visibility).toBe('hidden')
+
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    expect(homeBtn.style.visibility).toBe('')
+  })
+
+  it('snaps leaving flight and hides home trigger when opened via openSearch() mid-flight', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const showDock = ref(true)
+    const { homeBtn, layerField, searchApi, dockApi } = await parkDock(showDock)
+    expect(dockApi.active.value).toBe(true)
+
+    // Lose anchor and advance 100ms (still mid-flight, not fading yet).
+    showDock.value = false
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(100)
+    await flushMicrotasks()
+    expect(dockApi.leaving.value).toBe(true)
+    expect(layerField.hasAttribute('data-fading')).toBe(false)
+
+    // Open via Meta+K / openSearch() mid-flight.
+    searchApi.openSearch()
+    await flushMicrotasks()
+
+    expect(dockApi.active.value).toBe(false)
+    expect(dockApi.leaving.value).toBe(false)
+    expect(homeBtn.hasAttribute('data-dock-hidden')).toBe(false)
+    expect(homeBtn.hasAttribute('data-dock-slot-away')).toBe(false)
+    expect(searchApi.getTrigger()).toBe(homeBtn)
+    expect(homeBtn.style.visibility).toBe('hidden')
+
+    // Advance well past flight/fade durations: trigger must stay hidden while dialog is open.
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushMicrotasks()
+    expect(homeBtn.style.visibility).toBe('hidden')
+
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    expect(homeBtn.style.visibility).toBe('')
+  })
+
+  it('updates active trigger role to home when SearchTrigger(role="home") is clicked', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          searchApi = provideSearch({ search: async () => [] })
+          provideSearchDock(searchApi)
+          return () => h('div', [h(SearchTrigger, { role: 'home' }), h(SearchTrigger, { role: 'dock' })])
+        },
+      })
+      return h(Tree)
+    })
+
+    const homeBtn = container.querySelector<HTMLButtonElement>('.akari-search-trigger[data-role="home"]')!
+    const dockBtn = container.querySelector<HTMLButtonElement>('.akari-search-trigger[data-role="dock"]')!
+    searchApi.setActiveTrigger('dock')
+    expect(searchApi.getTrigger()).toBe(dockBtn)
+
+    homeBtn.click()
+    await nextTick()
+    expect(searchApi.getTrigger()).toBe(homeBtn)
+  })
+})

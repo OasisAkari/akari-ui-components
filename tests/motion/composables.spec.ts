@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_LIT_SELECTOR,
   POINTER_HOVER_ATTRIBUTE,
+  useContainerTransform,
   usePointerLight,
   useTabIndicator,
 } from '../../src/motion'
@@ -168,5 +169,129 @@ describe('usePointerLight', () => {
     host.remove()
     expect(cancelSpy).toHaveBeenCalled()
     expect(document.documentElement.hasAttribute('data-custom-hover')).toBe(false)
+  })
+})
+
+describe('useContainerTransform', () => {
+  it('restores triggerA and hides triggerB when active trigger switches between open() and close()', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList)
+
+    let resolveCloseMorph!: () => void
+    let callCount = 0
+    vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(() => {
+      callCount += 1
+      // Close creates morph as the first animation after open finishes.
+      if (callCount === 8) {
+        return {
+          finished: new Promise<void>((res) => {
+            resolveCloseMorph = res
+          }),
+          cancel: vi.fn(),
+        } as unknown as Animation
+      }
+      return { finished: Promise.resolve(), cancel: vi.fn() } as unknown as Animation
+    })
+
+    const rect = (left: number, top: number, width: number, height: number): DOMRect => ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    }) as DOMRect
+
+    const dialogEl = document.createElement('dialog')
+    Object.defineProperty(dialogEl, 'showModal', {
+      configurable: true,
+      value() {
+        this.setAttribute('open', '')
+      },
+    })
+    Object.defineProperty(dialogEl, 'close', {
+      configurable: true,
+      value() {
+        this.removeAttribute('open')
+      },
+    })
+    const panelEl = document.createElement('div')
+    const contentEl = document.createElement('div')
+    const scrimEl = document.createElement('div')
+    const ghostHostEl = document.createElement('div')
+    const anchorEl = document.createElement('div')
+    const triggerA = document.createElement('button')
+    const triggerB = document.createElement('button')
+
+    panelEl.getBoundingClientRect = () => rect(200, 100, 600, 400)
+    anchorEl.getBoundingClientRect = () => rect(220, 120, 560, 48)
+    triggerA.getBoundingClientRect = () => rect(100, 20, 160, 40)
+    triggerB.getBoundingClientRect = () => rect(900, 20, 160, 40)
+
+    document.body.append(dialogEl, triggerA, triggerB)
+    dialogEl.append(scrimEl, panelEl, ghostHostEl)
+    panelEl.append(anchorEl, contentEl)
+    cleanups.push(() => {
+      dialogEl.remove()
+      triggerA.remove()
+      triggerB.remove()
+    })
+
+    const activeTrigger = ref<HTMLElement | null>(triggerA)
+    let transform!: ReturnType<typeof useContainerTransform>
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          transform = useContainerTransform({
+            dialog: ref(dialogEl),
+            panel: ref(panelEl),
+            content: ref(contentEl),
+            scrim: ref(scrimEl),
+            ghostHost: ref(ghostHostEl),
+            anchor: ref(anchorEl),
+            fadingParts: () => [contentEl],
+            trigger: () => activeTrigger.value,
+            motion: () => 'standard',
+            focus: () => {},
+            onClosed: () => {},
+          })
+          return () => h('div')
+        },
+      }),
+    )
+    app.mount(host)
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    await transform.open()
+    expect(triggerA.style.visibility).toBe('hidden')
+    expect(triggerB.style.visibility).toBe('')
+
+    // Switch trigger before close(): triggerA must restore and triggerB must hide during close.
+    activeTrigger.value = triggerB
+    const closePromise = transform.close()
+    expect(triggerA.style.visibility).toBe('')
+    expect(triggerB.style.visibility).toBe('hidden')
+
+    resolveCloseMorph()
+    await closePromise
+    expect(triggerA.style.visibility).toBe('')
+    expect(triggerB.style.visibility).toBe('')
   })
 })

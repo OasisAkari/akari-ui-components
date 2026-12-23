@@ -173,7 +173,8 @@ export function useContainerTransform(
   }
 
   function hideTrigger(source: HTMLElement): void {
-    if (hiddenTrigger) return
+    if (hiddenTrigger === source) return
+    restoreTrigger()
 
     hiddenTrigger = source
     hiddenTriggerVisibility = source.style.visibility
@@ -367,6 +368,7 @@ export function useContainerTransform(
 
     if (prefersReducedMotion() || !source || !geometry || !ghost) {
       removeGhost()
+      restoreTrigger()
       scrim.style.opacity = '1'
       options.focus()
       return

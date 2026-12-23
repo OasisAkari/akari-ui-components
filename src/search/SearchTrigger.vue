@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<SearchTriggerProps>(), {
 
 const { t } = useComponentI18n('search', SEARCH_LOCALES)
 const search = useSearch()
-const { isOpen, openSearch, setTrigger } = search
+const { isOpen, openSearch, setActiveTrigger, setTrigger } = search
 const trigger = ref<HTMLButtonElement | null>(null)
 
 const shortcutLabel = ref('⌘K')
@@ -50,6 +50,11 @@ const ariaLabel = computed(() =>
     : label.value,
 )
 
+function onClick(): void {
+  setActiveTrigger(props.role)
+  openSearch()
+}
+
 onMounted(() => {
   setTrigger(trigger.value, props.role)
 
@@ -71,7 +76,7 @@ onUnmounted(() => setTrigger(null, props.role))
     :aria-keyshortcuts="shortcutKeys"
     :aria-expanded="isOpen"
     aria-haspopup="dialog"
-    @click="openSearch"
+    @click="onClick"
   >
     <m3e-icon name="search"></m3e-icon>
     <span class="akari-search-trigger__label">

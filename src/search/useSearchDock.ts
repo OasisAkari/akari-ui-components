@@ -276,11 +276,14 @@ export function provideSearchDock(
       element.removeAttribute('data-dock-slot-instant')
     }
     element.toggleAttribute('data-dock-slot-away', !open)
-    if (instant && typeof requestAnimationFrame === 'function') {
-      slotInstantFrame = requestAnimationFrame(() => {
-        slotInstantFrame = 0
-        element.removeAttribute('data-dock-slot-instant')
-      })
+    if (instant) {
+      void element.offsetWidth
+      if (typeof requestAnimationFrame === 'function') {
+        slotInstantFrame = requestAnimationFrame(() => {
+          slotInstantFrame = 0
+          element.removeAttribute('data-dock-slot-instant')
+        })
+      }
     }
   }
 
@@ -546,7 +549,7 @@ export function provideSearchDock(
         return
       }
       cancelFlight()
-      deactivate(true)
+      if (!search.isOpen.value) deactivate(true)
       return
     }
 
@@ -768,10 +771,11 @@ export function provideSearchDock(
     element.setAttribute('data-fading', '')
     setHomeSlot(true)
     hideHome(false)
-    fadeTimer = window.setTimeout(finishLeave, 260)
+    search.setActiveTrigger('home')
+    fadeTimer = window.setTimeout(() => finishLeave(), 260)
   }
 
-  function finishLeave(): void {
+  function finishLeave(instantSlot = false): void {
     if (settleFrame) {
       cancelAnimationFrame(settleFrame)
       settleFrame = 0
@@ -795,7 +799,7 @@ export function provideSearchDock(
     dockElement?.removeAttribute('data-leaving')
     dockElement?.removeAttribute('data-fading')
     dockElement?.removeAttribute('data-morphing')
-    setHomeSlot(true)
+    setHomeSlot(true, instantSlot)
     hideHome(false)
     search.setActiveTrigger('home')
   }
@@ -1082,8 +1086,13 @@ export function provideSearchDock(
     watch(
       () => search.isOpen.value,
       (open) => {
-        if (!open) schedule(true)
+        if (open) {
+          if (leaving.value) finishLeave(true)
+        } else {
+          schedule(true)
+        }
       },
+      { flush: 'sync' },
     )
 
     stopBeforeNavigate = onBeforeNavigate(() => {
