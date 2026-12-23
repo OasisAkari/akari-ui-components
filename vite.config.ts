@@ -11,7 +11,6 @@ const CSS_SUBPACKAGES = [
   'reference',
   'fluid',
   'review',
-  'pixel-preview',
 ] as const
 
 type CssSubpackage = (typeof CSS_SUBPACKAGES)[number]
@@ -159,7 +158,6 @@ export default defineConfig({
         'reference/index': resolve(rootDir, 'src/reference/index.ts'),
         'fluid/index': resolve(rootDir, 'src/fluid/index.ts'),
         'review/index': resolve(rootDir, 'src/review/index.ts'),
-        'pixel-preview/index': resolve(rootDir, 'src/pixel-preview/index.ts'),
       },
       formats: ['es'],
     },

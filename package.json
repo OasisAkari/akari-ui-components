@@ -50,17 +50,12 @@
       "types": "./dist/review/index.d.ts",
       "import": "./dist/review/index.js"
     },
-    "./pixel-preview": {
-      "types": "./dist/pixel-preview/index.d.ts",
-      "import": "./dist/pixel-preview/index.js"
-    },
     "./style.css": "./dist/style.css",
     "./primitives/style.css": "./dist/primitives/style.css",
     "./prose/style.css": "./dist/prose/style.css",
     "./reference/style.css": "./dist/reference/style.css",
     "./fluid/style.css": "./dist/fluid/style.css",
     "./review/style.css": "./dist/review/style.css",
-    "./pixel-preview/style.css": "./dist/pixel-preview/style.css",
     "./dist/*": "./dist/*"
   },
   "scripts": {

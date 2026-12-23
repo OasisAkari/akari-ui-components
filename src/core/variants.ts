@@ -31,7 +31,6 @@ export interface AkariComponentVariants {
   InlineTagList?: { type?: 'conjunction' | 'chips'; [key: string]: unknown }
   FluidWall?: { type?: 'interactive' | 'ambient' | 'static'; [key: string]: unknown }
   ReviewTool?: { type?: 'floating' | 'compact'; [key: string]: unknown }
-  PixelPreview?: { type?: 'studio' | 'stage-only'; [key: string]: unknown }
   [componentName: string]: Record<string, unknown> | undefined
 }
 

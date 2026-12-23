@@ -56,7 +56,7 @@ describe('dist contract & build hygiene', () => {
   })
 
   it('emits deterministic non-empty CSS files with no colliding assets/index*.css', () => {
-    const cssSubpaths = ['primitives', 'prose', 'reference', 'fluid', 'review', 'pixel-preview']
+    const cssSubpaths = ['primitives', 'prose', 'reference', 'fluid', 'review']
     expect(existsSync(resolve(DIST, 'style.css'))).toBe(true)
     expect(readFileSync(resolve(DIST, 'style.css'), 'utf8').trim().length).toBeGreaterThan(0)
 
@@ -199,5 +199,9 @@ describe('source zero-coupling hygiene', () => {
     expect(pkg.devDependencies ?? {}).not.toHaveProperty('vitepress')
     expect(existsSync(resolve(DIST, 'vitepress'))).toBe(false)
     expect(existsSync(resolve(SRC, 'vitepress'))).toBe(false)
+    expect(pkg.exports).not.toHaveProperty('./pixel-preview')
+    expect(pkg.exports).not.toHaveProperty('./pixel-preview/style.css')
+    expect(existsSync(resolve(DIST, 'pixel-preview'))).toBe(false)
+    expect(existsSync(resolve(SRC, 'pixel-preview'))).toBe(false)
   })
 })

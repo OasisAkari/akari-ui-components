@@ -31,7 +31,6 @@ The root entry (`.`) stays lightweight and re-exports only `./core`, `./primitiv
 | `akari-ui-components/reference` | `AliasBar`, `FactLine`, `InlineTagList`, `EntityMeta`, `CommandSpec`, `CliOptionsTable`, `ConfigSchemaTable`, `CapabilityMatrix`, `ApiCatalog`, `DependencyList`, `AKARI_REFERENCE_DATA_KEY`, `provideReferenceData`/`useReferenceData`, command parser |
 | `akari-ui-components/fluid` | `FluidWall`, `FluidWallPlayground`, `VineSeedControl`, `createFluidPlugin`, lazy `three`-backed vine simulation |
 | `akari-ui-components/review` | `ReviewTool`, `ReviewSettings`, `createReviewPlugin`, `provideReview`/`useReview` |
-| `akari-ui-components/pixel-preview` | `PixelPreview`, `AKARI_PIXEL_PREVIEW_CONFIG_KEY`, `providePixelPreviewConfig`/`usePixelPreviewConfig`, worker helpers |
 | `akari-ui-components/dist/*` | Direct access to built JS, DTS, and CSS assets |
 
 ## CSS Setup
@@ -48,7 +47,6 @@ import 'akari-ui-components/prose/style.css'
 import 'akari-ui-components/reference/style.css'
 import 'akari-ui-components/fluid/style.css'
 import 'akari-ui-components/review/style.css'
-import 'akari-ui-components/pixel-preview/style.css'
 ```
 
 Dark-mode styles match `:is([scheme="dark"], [data-theme="dark"], .dark)`. Z-index layers are customizable via `--akari-ui-z-popover`, `--akari-ui-z-sheet`, and `--akari-ui-z-modal`.
@@ -56,7 +54,7 @@ Dark-mode styles match `:is([scheme="dark"], [data-theme="dark"], .dark)`. Z-ind
 ## Zero-Coupling Architecture
 
 1. **Framework isolation** — Zero meta-framework dependencies (`vitepress`, `nuxt`, etc.). Host bridges belong in the consuming theme or app repository and feed `useUiContext()` via `provideUiContext()`.
-2. **No virtual modules** — Data and metadata flow through props, `provide`/`inject` keys, or context callbacks (`resolveMediaMeta`, `provideReferenceData`, `providePixelPreviewConfig`).
+2. **No virtual modules** — Data and metadata flow through props, `provide`/`inject` keys, or context callbacks (`resolveMediaMeta`, `provideReferenceData`).
 3. **Self-owned scoped CSS & tokens** — Components ship scoped styles built on `--md-sys-*` (with fallbacks) and `--akari-ui-*` custom properties.
 4. **Locale-aware copy** — Built-in labels cover 6 locales (`en`, `zh`, `ja`, `ko`, `fr`, `ar`) via `useComponentI18n()`, with exact/primary/wildcard override support via `provideUiMessages()`.
 5. **Explicit dependency self-imports** — Each component imports only the exact `@m3e/web/*` controls and `@m3e/icons/outlined/*` icons it uses; `preserveModules` keeps JS tree-shakeable.
@@ -68,7 +66,6 @@ Global `Symbol.for()` injection keys:
 
 - From `akari-ui-components/core`: `AKARI_UI_CONTEXT_KEY`, `AKARI_UI_VARIANTS_KEY`, `AKARI_UI_MESSAGES_KEY`, `AKARI_HERO_BACKDROPS_KEY`, `AKARI_HOST_REGISTRY_KEY`, `AKARI_HOST_BRIDGE_DEFAULTS_KEY`, `AKARI_GPU_KEY`
 - From `akari-ui-components/reference`: `AKARI_REFERENCE_DATA_KEY`
-- From `akari-ui-components/pixel-preview`: `AKARI_PIXEL_PREVIEW_CONFIG_KEY`
 
 DOM layout/media protocol attributes:
 
@@ -106,7 +103,6 @@ Invalid values outside `allowed` are skipped cleanly.
 | `reference` | `DependencyList` | `'auto' \| 'collapsible' \| 'pills'` | `'auto'` | |
 | `fluid` | `FluidWall` | `'interactive' \| 'ambient' \| 'static'` | `'interactive'` | `debug`, `teleportTo`, `seedStorageKey`, `popoutStorageKey` |
 | `review` | `ReviewTool` | `'floating' \| 'compact'` | `'floating'` | `highlightName` (default `'akari-ui-review'`) |
-| `pixel-preview` | `PixelPreview` | `'studio' \| 'stage-only'` | `'studio'` | Localized `captions`, `faces`, `eventLabels`, `oneShotClips` |
 
 ## Usage
 
@@ -255,10 +251,9 @@ provideReferenceData({
 })
 ```
 
-### Review & Pixel Preview Options
+### Review & Fluid Options
 
 - `ReviewTool`: customize the CSS Custom Highlight API name via `highlightName` (default `'akari-ui-review'`). Highlights are cleared automatically on disable, rename, and unmount.
-- `PixelPreview`: accepts localized `captions`, `faces`, `eventLabels`, and `oneShotClips` on both `PixelPreviewProps` and `providePixelPreviewConfig(...)` (props > config > built-in `en`/`zh` locale defaults).
 - `FluidWall`: debug logging and `window.__akariFluidSeeds` are off unless `debug` is `true`; customize teleport target via `teleportTo` and persistence keys via `seedStorageKey` / `popoutStorageKey` (`storageKey` on `FluidWallPlayground`).
 
 ## Development
