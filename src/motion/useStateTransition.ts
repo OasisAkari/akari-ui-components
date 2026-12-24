@@ -55,6 +55,7 @@ interface VisualMetrics {
   borderRadiusPx: number
   backgroundColor: string
   borderColor: string
+  fontSizePx: number
 }
 
 interface FlipSnapshot {
@@ -94,17 +95,60 @@ function readVisualMetrics(element: HTMLElement): VisualMetrics {
       borderRadiusPx: 0,
       backgroundColor: '',
       borderColor: '',
+      fontSizePx: 0,
     }
   }
   const cs = getComputedStyle(element)
   const rawRadius = cs.borderTopLeftRadius || cs.borderRadius || '0px'
   const borderRadiusPx = Number.parseFloat(rawRadius)
+  const fontSizePx = Number.parseFloat(cs.fontSize || '0')
   return {
     borderRadius: rawRadius || '0px',
     borderRadiusPx: Number.isFinite(borderRadiusPx) ? borderRadiusPx : 0,
     backgroundColor: cs.backgroundColor || '',
     borderColor: cs.borderTopColor || cs.borderColor || '',
+    fontSizePx: Number.isFinite(fontSizePx) ? fontSizePx : 0,
   }
+}
+
+function collectPendingSettles(scope?: HTMLElement | null): Array<Promise<unknown>> {
+  if (typeof document === 'undefined') return []
+  const root = scope ?? document.body
+  if (!root) return []
+  const pending: Array<Promise<unknown>> = []
+
+  const all = root.querySelectorAll('*')
+  for (let i = 0; i < all.length; i += 1) {
+    const el = all[i]
+    if (!el) continue
+    if (el.tagName.includes('-')) {
+      const updateComplete = (el as { updateComplete?: Promise<unknown> }).updateComplete
+      if (updateComplete && typeof updateComplete.then === 'function') {
+        pending.push(updateComplete)
+      }
+    } else if (el.tagName === 'IMG') {
+      const img = el as HTMLImageElement
+      if (!img.complete && typeof img.decode === 'function') {
+        pending.push(img.decode().catch(() => {}))
+      }
+    }
+  }
+
+  return pending
+}
+
+async function settlePending(pending: Array<Promise<unknown>>, scope?: HTMLElement | null): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, 40)
+  })
+  try {
+    await Promise.race([Promise.allSettled(pending), timeout])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+  const root = scope ?? (typeof document !== 'undefined' ? document.body : null)
+  if (root) void root.offsetHeight
 }
 
 function getStartViewTransition(scope?: HTMLElement | null): StartViewTransitionFn | null {
@@ -328,8 +372,6 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             entry.element.style.setProperty('view-transition-class', 'akari-vt-media')
           } else if (entry.kind === 'box') {
             entry.element.style.setProperty('view-transition-class', 'akari-vt-box')
-          } else if (entry.kind === 'text') {
-            entry.element.setAttribute('data-akari-vt-role', 'text')
           }
         }
       }
@@ -342,17 +384,47 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       const injectVtStyle = () => {
         styleEl?.remove()
         if (!document.head) return
-        const fadeOutMs = Math.max(90, Math.round(spatial.durationMs * 0.28))
-        const fadeInMs = Math.max(140, Math.round(spatial.durationMs * 0.64))
+        const enterDelayMs = Math.round(spatial.durationMs * 0.14)
+        const enterMs = Math.max(120, Math.round(spatial.durationMs * 0.56))
+        const exitMs = Math.max(80, Math.round(spatial.durationMs * 0.24))
+        const fadeOutMs = Math.max(80, Math.round(spatial.durationMs * 0.24))
+        const fadeInMs = Math.max(130, Math.round(spatial.durationMs * 0.56))
         const fadeInDelayMs = Math.round(spatial.durationMs * 0.18)
+        const textOutMs = Math.max(75, Math.round(spatial.durationMs * 0.24))
+        const textInDelayMs = Math.round(spatial.durationMs * 0.1)
+        const textInMs = Math.max(120, Math.round(spatial.durationMs * 0.48))
 
         const rules: string[] = [
           `@keyframes akari-vt-fade-out { from { opacity: 1; } to { opacity: 0; } }`,
           `@keyframes akari-vt-fade-in { from { opacity: 0; } to { opacity: 1; } }`,
+          `@keyframes akari-vt-enter-up { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }`,
           `::view-transition-old(root), ::view-transition-new(root) { animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
         ]
 
         for (const [name, meta] of slotMeta) {
+          const isEnteringOnly = !meta.fromMetrics && Boolean(meta.toMetrics)
+          const isExitingOnly = Boolean(meta.fromMetrics) && !meta.toMetrics
+
+          if (isEnteringOnly) {
+            rules.push(
+              `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
+            )
+            rules.push(
+              `::view-transition-new(${name}):only-child { mix-blend-mode: normal; animation: akari-vt-enter-up ${enterMs}ms cubic-bezier(0.05, 0.7, 0.1, 1) ${enterDelayMs}ms both; }`,
+            )
+            continue
+          }
+
+          if (isExitingOnly) {
+            rules.push(
+              `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
+            )
+            rules.push(
+              `::view-transition-old(${name}):only-child { mix-blend-mode: normal; animation: akari-vt-fade-out ${exitMs}ms cubic-bezier(0.4, 0, 1, 1) both; }`,
+            )
+            continue
+          }
+
           if (meta.kind === 'content') {
             rules.push(
               `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; overflow: clip; }`,
@@ -384,7 +456,10 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             )
           } else {
             rules.push(
-              `::view-transition-old(${name}), ::view-transition-new(${name}) { animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
+              `::view-transition-old(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-out ${textOutMs}ms cubic-bezier(0.4, 0, 1, 1) both; }`,
+            )
+            rules.push(
+              `::view-transition-new(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-in ${textInMs}ms cubic-bezier(0, 0, 0.2, 1) ${textInDelayMs}ms both; }`,
             )
           }
         }
@@ -395,6 +470,10 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       }
 
       injectVtStyle()
+
+      const clearCapturing = () => {
+        document.documentElement.removeAttribute('data-akari-vt-capturing')
+      }
 
       const transition = startVt(async () => {
         // Clear outgoing names before DOM swaps so entering duplicates never collide.
@@ -407,6 +486,13 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         }
         await options.mutate()
         await nextTick()
+        const pendingSettles = collectPendingSettles(options.scope)
+        if (pendingSettles.length > 0) {
+          await settlePending(pendingSettles, options.scope)
+        } else {
+          const root = options.scope ?? document.body
+          if (root) void root.offsetHeight
+        }
         if (options.sharedId) {
           assignNames(registry.getById(options.sharedId), 'to')
           injectVtStyle()
@@ -420,6 +506,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       }
       activeVt = cleanupState
 
+      transition.ready?.then(clearCapturing, clearCapturing)
       transition.ready?.catch(() => {})
       const finishedPromise = Promise.resolve(transition.finished)
         .catch(() => {})
@@ -450,6 +537,10 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
 
     await options.mutate()
     await nextTick()
+    const pendingFlipSettles = collectPendingSettles(options.scope)
+    if (pendingFlipSettles.length > 0) {
+      await settlePending(pendingFlipSettles, options.scope)
+    }
 
     const lastSnapshots = captureTargets(options, registry)
     if (typeof document !== 'undefined') {
@@ -474,13 +565,13 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
     for (const last of lastSnapshots) {
       const first = firstBySlot.get(last.slot)
 
-      if (last.kind === 'content') {
-        const fadeInMs = Math.max(140, Math.round(spatial.durationMs * 0.64))
+      if (!first || last.kind === 'content') {
+        const fadeInMs = Math.max(130, Math.round(spatial.durationMs * 0.56))
         const fadeInDelayMs = Math.round(spatial.durationMs * 0.18)
         const contentAnim = safeAnimate(
           last.element,
           [
-            { opacity: 0, transform: 'translate3d(0, 10px, 0)' },
+            { opacity: 0, transform: 'translate3d(0, 8px, 0)' },
             { opacity: last.opacity, transform: 'translate3d(0, 0, 0)' },
           ],
           {
@@ -501,27 +592,38 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         continue
       }
 
-      if (!first) continue
-
       const dx = first.rect.left - last.rect.left
       const dy = first.rect.top - last.rect.top
       const hasMove = Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5
 
       if (last.kind === 'text') {
-        if (hasMove) {
+        const fontRatio =
+          first.metrics.fontSizePx > 0 && last.metrics.fontSizePx > 0
+            ? first.metrics.fontSizePx / last.metrics.fontSizePx
+            : 1
+        const hasFontScale = Math.abs(fontRatio - 1) > 0.02
+
+        if (hasMove || hasFontScale) {
+          const prevOrigin = last.element.style.transformOrigin
+          if (hasFontScale) last.element.style.transformOrigin = 'top left'
+          const fromTransform = hasFontScale
+            ? `translate3d(${dx}px, ${dy}px, 0) scale(${fontRatio.toFixed(4)})`
+            : `translate3d(${dx}px, ${dy}px, 0)`
+          const toTransform = hasFontScale
+            ? 'translate3d(0, 0, 0) scale(1)'
+            : 'translate3d(0, 0, 0)'
           const anim = safeAnimate(
             last.element,
-            [
-              { transform: `translate3d(${dx}px, ${dy}px, 0)` },
-              { transform: 'translate3d(0, 0, 0)' },
-            ],
+            [{ transform: fromTransform }, { transform: toTransform }],
             {
               duration: spatial.durationMs,
               easing: spatial.cssEasing,
             },
             spatial.fallbackEasing,
           )
-          trackAnimation(anim)
+          trackAnimation(anim, () => {
+            if (hasFontScale) last.element.style.transformOrigin = prevOrigin
+          })
         }
       } else {
         const sx = last.rect.width > 0 ? first.rect.width / last.rect.width : 1

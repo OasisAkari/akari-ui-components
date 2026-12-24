@@ -1,5 +1,9 @@
-[data-akari-vt-role='text'] {
-  inline-size: fit-content;
+:root[data-akari-vt-capturing],
+:root[data-akari-vt-capturing] *,
+:root[data-akari-vt-capturing] *::before,
+:root[data-akari-vt-capturing] *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
 }
 
 ::view-transition-old(.akari-vt-box),

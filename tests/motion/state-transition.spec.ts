@@ -270,6 +270,117 @@ describe('useSharedAnchor & view-transition driver', () => {
     resolveFinished()
     await runPromise
   })
+
+  it('emits enter-up rule for entering-only anchors, early typography handoff for text, and awaits updateComplete', async () => {
+    const registry = createSharedAnchorRegistry()
+    const expanded = ref(false)
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+
+    let resolveLit!: () => void
+    let litResolved = false
+    const litUpdateComplete = new Promise<void>((r) => {
+      resolveLit = () => {
+        litResolved = true
+        r()
+      }
+    })
+    let observedLitSettledBeforeAssign = false
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        const updateCallbackDone = Promise.resolve().then(async () => {
+          await callback()
+          observedLitSettledBeforeAssign = litResolved
+        })
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const Outgoing = defineComponent({
+      setup() {
+        const title = useSharedAnchor({ id: 'hero-1', slot: 'title', kind: 'text' })
+        return () =>
+          h('div', [
+            h('span', {
+              ref: (el) => { title.anchorRef.value = el as HTMLElement | null },
+            }, 'Old title'),
+          ])
+      },
+    })
+
+    const Incoming = defineComponent({
+      setup() {
+        const title = useSharedAnchor({ id: 'hero-1', slot: 'title', kind: 'text' })
+        const subtitle = useSharedAnchor({ id: 'hero-1', slot: 'subtitle', kind: 'content' })
+        return () =>
+          h('div', [
+            h('fake-lit-chip', {
+              ref: (el) => {
+                if (el) {
+                  ;(el as unknown as { updateComplete: Promise<void> }).updateComplete =
+                    litUpdateComplete
+                }
+              },
+            }),
+            h('h1', {
+              ref: (el) => { title.anchorRef.value = el as HTMLElement | null },
+            }, 'New title'),
+            h('p', {
+              ref: (el) => { subtitle.anchorRef.value = el as HTMLElement | null },
+            }, 'Subtitle copy'),
+          ])
+      },
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => (expanded.value ? h(Incoming) : h(Outgoing))
+        },
+      }),
+    )
+
+    await nextTick()
+    const runPromise = transitionApi.run({
+      driver: 'view-transition',
+      sharedId: 'hero-1',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 500 },
+      mutate: () => {
+        expanded.value = true
+      },
+    })
+
+    await Promise.resolve()
+    await nextTick()
+    setTimeout(() => resolveLit(), 5)
+    await new Promise((r) => setTimeout(r, 25))
+    await nextTick()
+
+    expect(observedLitSettledBeforeAssign).toBe(true)
+    const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
+    expect(styleText).toContain('::view-transition-new(akari-vt-subtitle):only-child')
+    expect(styleText).toContain('akari-vt-enter-up')
+    expect(styleText).toContain('::view-transition-old(akari-vt-title)')
+    expect(styleText).toContain('akari-vt-fade-out 120ms')
+    expect(styleText).toContain('akari-vt-fade-in 240ms cubic-bezier(0, 0, 0.2, 1) 50ms')
+    expect(registry.getById('hero-1').find((e) => e.slot === 'title')?.element.hasAttribute('data-akari-vt-role')).toBe(false)
+
+    resolveFinished()
+    await runPromise
+  })
 })
 
 describe('FLIP driver, non-stretching text, interruption & reduced motion', () => {
@@ -399,6 +510,44 @@ describe('FLIP driver, non-stretching text, interruption & reduced motion', () =
     const contentCall = animateCalls.find((c) => c.el === content && c.keyframes[0]?.opacity === 0)
     expect(contentCall?.keyframes[1]?.opacity).toBe(1)
     expect(contentCall?.options.delay).toBe(90)
+  })
+
+  it('FLIP driver applies uniform fontSize scale on text when font sizes differ', async () => {
+    const animateCalls: Keyframe[][] = []
+    const textEl = document.createElement('h1')
+    textEl.style.fontSize = '19px'
+    document.body.appendChild(textEl)
+
+    textEl.animate = vi.fn((keyframes: Keyframe[] | PropertyIndexedKeyframes | null) => {
+      if (Array.isArray(keyframes)) animateCalls.push(keyframes)
+      return { finished: Promise.resolve(), cancel: vi.fn() } as unknown as Animation
+    })
+    mockRect(textEl, 10, 20, 200, 30)
+
+    const transition = useStateTransition()
+    await transition.run({
+      driver: 'flip',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 400 },
+      targets: () => [{ element: textEl, slot: 'title', kind: 'text' }],
+      mutate: () => {
+        textEl.style.fontSize = '38px'
+        mockRect(textEl, 20, 40, 400, 60)
+      },
+    })
+
+    expect(String(animateCalls[0]?.[0]?.transform)).toContain('scale(0.5000)')
+    expect(String(animateCalls[0]?.[1]?.transform)).toBe('translate3d(0, 0, 0) scale(1)')
+
+    animateCalls.length = 0
+    await transition.run({
+      driver: 'flip',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 400 },
+      targets: () => [{ element: textEl, slot: 'title', kind: 'text' }],
+      mutate: () => {
+        mockRect(textEl, 40, 60, 400, 60)
+      },
+    })
+    expect(String(animateCalls[0]?.[0]?.transform)).not.toContain('scale(')
   })
 
   it('returns driverUsed: "none" under reduced motion or curve: "none" and routes focus', async () => {

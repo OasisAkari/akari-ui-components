@@ -162,9 +162,13 @@ const metaAnchor = useSharedAnchor({
   kind: 'text',
   enabled: sharedEnabled,
 })
-const hasContentBlock = computed(() =>
-  Boolean(props.excerpt || props.categories.length > 0 || slots.footer),
-)
+const categoriesAnchor = useSharedAnchor({
+  id: resolvedSharedId,
+  slot: 'categories',
+  kind: 'text',
+  enabled: () => Boolean(sharedEnabled.value && props.categories.length > 0),
+})
+const hasContentBlock = computed(() => Boolean(props.excerpt || slots.footer))
 const contentAnchor = useSharedAnchor({
   id: resolvedSharedId,
   slot: 'content',
@@ -195,6 +199,10 @@ function setTitleRef(el: Element | ComponentPublicInstance | null): void {
 
 function setMetaRef(el: Element | ComponentPublicInstance | null): void {
   metaAnchor.anchorRef.value = toElement(el)
+}
+
+function setCategoriesRef(el: Element | ComponentPublicInstance | null): void {
+  categoriesAnchor.anchorRef.value = toElement(el)
 }
 
 function setContentRef(el: Element | ComponentPublicInstance | null): void {
@@ -281,7 +289,7 @@ function onCategoryClick(category: string): void {
         </span>
       </div>
 
-      <h2 :ref="setTitleRef" class="akari-post-card__title">
+      <h2 class="akari-post-card__title">
         <a
           v-if="resolvedLink"
           class="akari-post-card__link"
@@ -290,35 +298,43 @@ function onCategoryClick(category: string): void {
           :rel="resolvedLink.external ? 'noreferrer noopener' : undefined"
           @click="onNavigate"
         >
-          {{ props.title }}
+          <span :ref="setTitleRef" class="akari-post-card__title-text">{{ props.title }}</span>
         </a>
-        <span v-else>{{ props.title }}</span>
+        <span v-else :ref="setTitleRef" class="akari-post-card__title-text">{{ props.title }}</span>
       </h2>
 
-      <div v-if="hasContentBlock" :ref="setContentRef" class="akari-post-card__content">
-        <p v-if="props.excerpt" class="akari-post-card__excerpt">
+      <div v-if="props.excerpt" :ref="setContentRef" class="akari-post-card__content">
+        <p class="akari-post-card__excerpt">
           {{ props.excerpt }}
         </p>
+      </div>
 
+      <div
+        v-if="props.categories.length > 0 || $slots.footer"
+        class="akari-post-card__footer"
+      >
         <div
-          v-if="props.categories.length > 0 || $slots.footer"
-          class="akari-post-card__footer"
+          v-if="props.categories.length > 0"
+          :ref="setCategoriesRef"
+          class="akari-post-card__categories"
         >
-          <div v-if="props.categories.length > 0" class="akari-post-card__categories">
-            <button
-              v-for="category in props.categories"
-              :key="category"
-              type="button"
-              class="akari-post-card__chip"
-              @click.stop.prevent="onCategoryClick(category)"
-            >
-              <m3e-icon name="tag" aria-hidden="true"></m3e-icon>
-              <span>{{ category }}</span>
-            </button>
-          </div>
-          <div v-if="$slots.footer" class="akari-post-card__extra">
-            <slot name="footer" />
-          </div>
+          <button
+            v-for="category in props.categories"
+            :key="category"
+            type="button"
+            class="akari-post-card__chip"
+            @click.stop.prevent="onCategoryClick(category)"
+          >
+            <m3e-icon name="tag" aria-hidden="true"></m3e-icon>
+            <span>{{ category }}</span>
+          </button>
+        </div>
+        <div
+          v-if="$slots.footer"
+          :ref="!props.excerpt ? setContentRef : undefined"
+          class="akari-post-card__extra"
+        >
+          <slot name="footer" />
         </div>
       </div>
     </div>
@@ -553,6 +569,8 @@ function onCategoryClick(category: string): void {
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   font-size: 12px;
   line-height: 1.4;
   color: var(--md-sys-color-on-surface-variant, #49454f);
@@ -593,6 +611,12 @@ function onCategoryClick(category: string): void {
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
+}
+
+.akari-post-card__title-text {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
 }
 
 .akari-post-card__link {
@@ -643,6 +667,8 @@ function onCategoryClick(category: string): void {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  inline-size: fit-content;
+  max-inline-size: 100%;
 }
 
 .akari-post-card__chip {

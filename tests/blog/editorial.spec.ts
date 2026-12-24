@@ -364,6 +364,37 @@ describe('ArticleHeader', () => {
     expect(surfaceEntries[0]?.element.classList.contains('akari-article-surface__plate')).toBe(true)
     expect(entries.some((e) => e.slot === 'content' && e.kind === 'content')).toBe(true)
   })
+
+  it('registers categories, subtitle, and updated anchors when present on ArticleHeader', async () => {
+    const registry = createSharedAnchorRegistry()
+    mountWith(
+      ArticleHeader,
+      {
+        title: 'Full Header',
+        subtitle: 'Detailed subtitle',
+        date: '2026-12-01',
+        lastUpdated: '2026-12-05',
+        categories: ['Motion', 'Design'],
+        sharedId: 'full-header',
+        sharedTransition: true,
+      },
+      { registry },
+    )
+    await nextTick()
+
+    const entries = registry.getById('full-header')
+    expect(entries.map((e) => e.slot).sort()).toEqual([
+      'categories',
+      'meta',
+      'subtitle',
+      'surface',
+      'title',
+      'updated',
+    ])
+    expect(entries.find((e) => e.slot === 'categories')?.kind).toBe('text')
+    expect(entries.find((e) => e.slot === 'subtitle')?.kind).toBe('content')
+    expect(entries.find((e) => e.slot === 'updated')?.kind).toBe('content')
+  })
 })
 
 describe('LicenseCard', () => {

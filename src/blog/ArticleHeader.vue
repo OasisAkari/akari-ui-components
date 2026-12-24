@@ -150,6 +150,24 @@ const metaAnchor = useSharedAnchor({
   kind: 'text',
   enabled: anchorsEnabled,
 })
+const categoriesAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'categories',
+  kind: 'text',
+  enabled: () => Boolean(anchorsEnabled.value && props.categories.length > 0),
+})
+const subtitleAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'subtitle',
+  kind: 'content',
+  enabled: () => Boolean(anchorsEnabled.value && Boolean(props.subtitle)),
+})
+const updatedAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'updated',
+  kind: 'content',
+  enabled: () => Boolean(anchorsEnabled.value && Boolean(displayLastUpdated.value)),
+})
 
 function setAnchor(anchor: { anchorRef: { value: HTMLElement | null } }, el: unknown): void {
   anchor.anchorRef.value = el instanceof HTMLElement ? el : null
@@ -208,7 +226,11 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
     </div>
 
     <div class="akari-article-header__body">
-      <div v-if="props.categories.length" class="akari-article-header__categories">
+      <div
+        v-if="props.categories.length"
+        :ref="(el) => setAnchor(categoriesAnchor, el)"
+        class="akari-article-header__categories"
+      >
         <button
           v-for="category in props.categories"
           :key="category"
@@ -225,7 +247,11 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
         {{ props.title }}
       </h1>
 
-      <p v-if="props.subtitle" class="akari-article-header__subtitle">
+      <p
+        v-if="props.subtitle"
+        :ref="(el) => setAnchor(subtitleAnchor, el)"
+        class="akari-article-header__subtitle"
+      >
         {{ props.subtitle }}
       </p>
 
@@ -248,7 +274,11 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
         </span>
       </div>
 
-      <p v-if="displayLastUpdated" class="akari-article-header__updated">
+      <p
+        v-if="displayLastUpdated"
+        :ref="(el) => setAnchor(updatedAnchor, el)"
+        class="akari-article-header__updated"
+      >
         <m3e-icon name="schedule" aria-hidden="true"></m3e-icon>
         <time v-if="props.lastUpdated" :datetime="props.lastUpdated">
           {{ t('lastUpdated', { date: displayLastUpdated }) }}
@@ -380,6 +410,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  inline-size: fit-content;
+  max-inline-size: 100%;
 }
 
 .akari-article-header__chip {
@@ -414,6 +446,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 .akari-article-header__title {
   margin: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   color: var(--md-sys-color-on-surface, #1d1b20);
   font-size: clamp(1.75rem, 3.4vw, 2.75rem);
   font-weight: 600;
@@ -440,6 +474,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 13px;
   line-height: 20px;

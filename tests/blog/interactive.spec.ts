@@ -186,15 +186,16 @@ describe('PostCard', () => {
     const entries = registry.getById('/posts/shared')
     expect(entries.map((e) => e.slot).sort()).toEqual(['cover', 'meta', 'surface', 'title'])
     const surfaceEntry = entries.find((e) => e.slot === 'surface')
+    const titleEntry = entries.find((e) => e.slot === 'title')
     expect(surfaceEntry?.element.classList.contains('akari-post-card__surface')).toBe(true)
-    expect(surfaceEntry?.element.contains(entries.find((e) => e.slot === 'title')!.element)).toBe(
-      false,
-    )
+    expect(titleEntry?.element.classList.contains('akari-post-card__title-text')).toBe(true)
+    expect(titleEntry?.element.querySelector('a')).toBeNull()
+    expect(surfaceEntry?.element.contains(titleEntry!.element)).toBe(false)
     expect(container.querySelector('.akari-post-card__link')?.getAttribute('href')).toBe(
       '/posts/shared',
     )
 
-    // With excerpt/categories present, PostCard also registers a fade-through content anchor.
+    // With excerpt & categories present, PostCard registers non-nested categories and content anchors.
     const withContentRegistry = createSharedAnchorRegistry()
     mountApp(
       defineComponent({
@@ -205,15 +206,19 @@ describe('PostCard', () => {
               title: 'Content Card',
               url: '/posts/content',
               excerpt: 'Summary paragraph',
+              categories: ['Motion'],
               sharedTransition: true,
             })
         },
       }),
     )
     await nextTick()
-    expect(
-      withContentRegistry.getById('/posts/content').some((e) => e.slot === 'content' && e.kind === 'content'),
-    ).toBe(true)
+    const contentEntries = withContentRegistry.getById('/posts/content')
+    const contentEl = contentEntries.find((e) => e.slot === 'content' && e.kind === 'content')?.element
+    const categoriesEl = contentEntries.find((e) => e.slot === 'categories' && e.kind === 'text')?.element
+    expect(contentEl).toBeTruthy()
+    expect(categoriesEl).toBeTruthy()
+    expect(contentEl!.contains(categoriesEl!)).toBe(false)
 
     const unsafe = mountApp(
       defineComponent({
