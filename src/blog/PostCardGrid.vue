@@ -392,9 +392,8 @@ const resolvedItems = computed(() => {
 
 .akari-post-grid--type-compact :deep(.akari-post-card) {
   --akari-post-card-radius: 16px;
-  --akari-post-card-media-inset: 10px;
-  --akari-post-card-side-width: 76px;
-  --akari-post-card-side-aspect: 1;
+  --akari-post-card-side-width: clamp(104px, 16%, 140px);
+  --akari-post-card-side-aspect: auto;
   --akari-post-card-title-size: 16px;
   --akari-post-card-body-padding: 12px 16px;
   --akari-post-card-excerpt-lines: 1;
@@ -403,11 +402,6 @@ const resolvedItems = computed(() => {
 .akari-post-grid--type-compact :deep(.akari-post-card__body) {
   justify-content: center;
   gap: 6px;
-}
-
-.akari-post-grid--type-compact :deep(.akari-post-card__media) {
-  align-self: center;
-  block-size: var(--akari-post-card-side-width);
 }
 
 @container (max-width: 820px) {
@@ -451,36 +445,35 @@ const resolvedItems = computed(() => {
   }
 
   .akari-post-grid--type-compact :deep(.akari-post-card) {
-    --akari-post-card-side-width: 64px;
-    --akari-post-card-media-inset: 8px;
+    --akari-post-card-side-width: 88px;
     --akari-post-card-body-padding: 10px 14px;
   }
 }
 
 @media (max-width: 640px) {
-  /* Keep compact thumbnails inline and square on mobile viewports. */
+  /* Keep compact thumbnails inline and flush edge-to-edge on mobile viewports. */
   .akari-post-grid--type-compact :deep(.akari-post-card--cover-side.akari-post-card--has-cover) {
     flex-direction: row;
-    align-items: center;
+    align-items: stretch;
   }
 
   .akari-post-grid--type-compact :deep(.akari-post-card--cover-end.akari-post-card--has-cover) {
     flex-direction: row-reverse;
-    align-items: center;
+    align-items: stretch;
   }
 
   .akari-post-grid--type-compact :deep(.akari-post-card--cover-side .akari-post-card__media) {
     inline-size: var(--akari-post-card-side-width);
-    block-size: var(--akari-post-card-side-width);
-    aspect-ratio: 1;
+    block-size: auto;
+    aspect-ratio: auto;
     margin-block: var(--_media-inset);
     margin-inline: var(--_media-inset) 0;
   }
 
   .akari-post-grid--type-compact :deep(.akari-post-card--cover-end .akari-post-card__media) {
     inline-size: var(--akari-post-card-side-width);
-    block-size: var(--akari-post-card-side-width);
-    aspect-ratio: 1;
+    block-size: auto;
+    aspect-ratio: auto;
     margin-block: var(--_media-inset);
     margin-inline: 0 var(--_media-inset);
   }

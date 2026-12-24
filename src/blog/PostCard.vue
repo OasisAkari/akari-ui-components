@@ -350,7 +350,7 @@ function onCategoryClick(category: string): void {
   --akari-post-card-title-size: 19px;
   --akari-post-card-body-padding: 18px 20px;
   --akari-post-card-excerpt-lines: 3;
-  --_media-inset: var(--akari-post-card-media-inset, 8px);
+  --_media-inset: var(--akari-post-card-media-inset, 0px);
   --_media-radius: max(12px, calc(var(--akari-post-card-radius) - var(--_media-inset)));
   position: relative;
   isolation: isolate;
@@ -452,6 +452,10 @@ function onCategoryClick(category: string): void {
     var(--akari-post-card-accent) 12%,
     var(--md-sys-color-surface-container-high, #2b2930)
   );
+}
+
+.akari-post-card--type-outlined {
+  --_media-inset: var(--akari-post-card-media-inset, 1px);
 }
 
 .akari-post-card--type-outlined .akari-post-card__surface {
@@ -611,10 +615,10 @@ function onCategoryClick(category: string): void {
 
 .akari-post-card--cover-overlay .akari-post-card__media {
   position: absolute;
-  inset: 6px;
+  inset: var(--_media-inset);
   margin: 0;
   aspect-ratio: auto;
-  border-radius: max(12px, calc(var(--akari-post-card-radius) - 6px));
+  border-radius: var(--_media-radius);
 }
 
 .akari-post-card--cover-overlay .akari-post-card__media::after {
@@ -665,7 +669,7 @@ function onCategoryClick(category: string): void {
 }
 
 .akari-post-card--cover-top.akari-post-card--has-cover .akari-post-card__body {
-  padding: 14px 20px 18px;
+  padding: 16px 20px 18px;
 }
 
 .akari-post-card__content {
