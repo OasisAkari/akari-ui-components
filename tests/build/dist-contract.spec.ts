@@ -66,6 +66,7 @@ describe('dist contract & build hygiene', () => {
       'search',
       'reading',
       'settings',
+      'blog',
     ]
     expect(existsSync(resolve(DIST, 'style.css'))).toBe(true)
     expect(readFileSync(resolve(DIST, 'style.css'), 'utf8').trim().length).toBeGreaterThan(0)
@@ -88,6 +89,10 @@ describe('dist contract & build hygiene', () => {
     const readingCss = readFileSync(resolve(DIST, 'reading/style.css'), 'utf8')
     expect(readingCss).toContain('@import "../motion/style.css"')
     expect(readingCss).toContain('@import "../primitives/style.css"')
+    const blogCss = readFileSync(resolve(DIST, 'blog/style.css'), 'utf8')
+    expect(blogCss).toContain('@import "../motion/style.css"')
+    expect(blogCss).toContain('@import "../primitives/style.css"')
+    expect(blogCss).toContain('@import "../prose/style.css"')
 
     for (const bad of ['index.css', 'index2.css', 'index3.css', 'index4.css']) {
       expect(existsSync(resolve(DIST, 'assets', bad)), `unexpected dist/assets/${bad}`).toBe(false)
@@ -152,6 +157,7 @@ describe('dist contract & build hygiene', () => {
 
     for (const pureRel of [
       'motion/tween.js',
+      'motion/curves.js',
       'motion/reveal.js',
       'search/highlight.js',
       'search/dock.js',
@@ -162,6 +168,7 @@ describe('dist contract & build hygiene', () => {
       'settings/constants.js',
       'settings/settings.js',
       'settings/scheme.js',
+      'blog/pagination.js',
     ]) {
       const pureAbs = resolve(DIST, pureRel)
       expect(existsSync(pureAbs), `dist/${pureRel}`).toBe(true)

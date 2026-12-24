@@ -15,6 +15,7 @@ const CSS_SUBPACKAGES = [
   'search',
   'reading',
   'settings',
+  'blog',
 ] as const
 
 type CssSubpackage = (typeof CSS_SUBPACKAGES)[number]
@@ -24,6 +25,7 @@ const CSS_DEPENDENCIES: Partial<Record<CssSubpackage, readonly CssSubpackage[]>>
   reference: ['primitives'],
   search: ['motion'],
   reading: ['motion', 'primitives'],
+  blog: ['motion', 'primitives', 'prose'],
 }
 
 function detectSubpackage(id: string | null | undefined): CssSubpackage | null {
@@ -168,6 +170,7 @@ export default defineConfig({
         'search/index': resolve(rootDir, 'src/search/index.ts'),
         'reading/index': resolve(rootDir, 'src/reading/index.ts'),
         'settings/index': resolve(rootDir, 'src/settings/index.ts'),
+        'blog/index': resolve(rootDir, 'src/blog/index.ts'),
       },
       formats: ['es'],
     },

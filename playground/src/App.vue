@@ -25,8 +25,9 @@ import ReferenceSection from './sections/ReferenceSection.vue'
 import ReviewSection from './sections/ReviewSection.vue'
 import SearchSection from './sections/SearchSection.vue'
 import ReadingSettingsSection from './sections/ReadingSettingsSection.vue'
+import BlogMotionSection from './sections/BlogMotionSection.vue'
 
-type SectionId = 'overview' | 'primitives' | 'reference' | 'fluid' | 'review' | 'search' | 'reading-settings'
+type SectionId = 'overview' | 'primitives' | 'reference' | 'fluid' | 'review' | 'search' | 'reading-settings' | 'blog-motion'
 type PresetId = 'default' | 'clean-docs' | 'expressive' | 'editorial-blog'
 type GpuOverride = 'auto' | 'GOOD' | 'BAD'
 type DirectionMode = 'auto' | 'ltr' | 'rtl'
@@ -60,6 +61,13 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     TocRail: { type: 'minimal' },
     PagePager: { type: 'minimal' },
     PageHero: { type: 'minimal' },
+    PostCard: { type: 'outlined', coverPosition: 'top' },
+    PaginationBar: { type: 'minimal' },
+    ArticleHeader: { type: 'minimal' },
+    LicenseCard: { type: 'outlined' },
+    SiteNotice: { type: 'inline' },
+    DownloadCard: { type: 'outlined' },
+    LinkCardGrid: { type: 'compact', columns: 2 },
   },
   expressive: {
     DocHint: { type: 'pill' },
@@ -84,6 +92,13 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     TocRail: { type: 'indicator' },
     PagePager: { type: 'cards' },
     PageHero: { type: 'split' },
+    PostCard: { type: 'elevated', coverPosition: 'top' },
+    PaginationBar: { type: 'pill' },
+    ArticleHeader: { type: 'cover' },
+    LicenseCard: { type: 'tonal' },
+    SiteNotice: { type: 'inline' },
+    DownloadCard: { type: 'tonal' },
+    LinkCardGrid: { type: 'cover', columns: 2 },
   },
   'editorial-blog': {
     DocHint: { type: 'underline' },
@@ -108,6 +123,13 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     TocRail: { type: 'minimal' },
     PagePager: { type: 'cards' },
     PageHero: { type: 'banner' },
+    PostCard: { type: 'filled', coverPosition: 'overlay' },
+    PaginationBar: { type: 'pill' },
+    ArticleHeader: { type: 'editorial' },
+    LicenseCard: { type: 'tonal' },
+    SiteNotice: { type: 'inline' },
+    DownloadCard: { type: 'tonal' },
+    LinkCardGrid: { type: 'cover', columns: 3 },
   },
 }
 
@@ -119,6 +141,7 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: string }> = 
   { id: 'review', label: 'Review Plugin', icon: 'rate_review' },
   { id: 'search', label: 'Search & Motion', icon: 'search' },
   { id: 'reading-settings', label: 'Reading & Settings', icon: 'auto_stories' },
+  { id: 'blog-motion', label: 'State Motion & Blog', icon: 'animation' },
 ]
 
 interface WorkbenchSearchItem {
@@ -301,6 +324,24 @@ const WORKBENCH_SEARCH_CATALOG: ReadonlyArray<WorkbenchSearchItem> = [
     excerpt: 'Controlled M3E settings panel for color, variant, contrast, motion, direction, and text size.',
     section: 'reading-settings',
     keywords: ['settings', 'theme', 'scheme', 'contrast', 'direction', 'textSize'],
+  },
+  {
+    id: 'state-motion-curves',
+    title: 'Curve Lab & State Transitions',
+    pageTitle: 'State Motion & Blog',
+    heading: 'Shared-anchor morph & FLIP',
+    excerpt: 'Interactive spring/bezier/linear() curve plot, Card-to-Article morph, StateMorph pill, and StateTransitionGroup.',
+    section: 'blog-motion',
+    keywords: ['curve', 'spring', 'bezier', 'linear', 'flip', 'view-transition', 'morph', 'state'],
+  },
+  {
+    id: 'blog-primitives',
+    title: 'Blog Primitives',
+    pageTitle: 'State Motion & Blog',
+    heading: 'Editorial & interactive cards',
+    excerpt: 'PostCard, ArticleHeader, PaginationBar, LicenseCard, SiteNotice, DownloadCard, and LinkCardGrid.',
+    section: 'blog-motion',
+    keywords: ['blog', 'post', 'pagination', 'article', 'license', 'notice', 'download', 'friends', 'links'],
   },
 ]
 
@@ -789,6 +830,7 @@ onBeforeUnmount(() => {
             @update:motion-scheme="motionScheme = $event"
             @update:direction="direction = $event"
           />
+          <BlogMotionSection v-else-if="activeSection === 'blog-motion'" />
         </main>
       </div>
 

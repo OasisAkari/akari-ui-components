@@ -1,6 +1,6 @@
 {
   "name": "akari-ui-components",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "type": "module",
   "private": false,
   "description": "Reusable, framework-agnostic Vue 3 UI components, composables, and GPU detection.",
@@ -88,6 +88,10 @@
       "types": "./dist/settings/index.d.ts",
       "import": "./dist/settings/index.js"
     },
+    "./blog": {
+      "types": "./dist/blog/index.d.ts",
+      "import": "./dist/blog/index.js"
+    },
     "./style.css": "./dist/style.css",
     "./motion/style.css": "./dist/motion/style.css",
     "./primitives/style.css": "./dist/primitives/style.css",
@@ -98,6 +102,7 @@
     "./search/style.css": "./dist/search/style.css",
     "./reading/style.css": "./dist/reading/style.css",
     "./settings/style.css": "./dist/settings/style.css",
+    "./blog/style.css": "./dist/blog/style.css",
     "./dist/*": "./dist/*"
   },
   "scripts": {

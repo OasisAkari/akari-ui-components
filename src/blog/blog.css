@@ -1,0 +1,18 @@
+/*
+ * Shared blog subpackage token defaults and layout helpers.
+ * Individual blog SFCs own their scoped component rules and dark-mode tweaks.
+ */
+:root {
+  --akari-blog-radius-card: var(--md-sys-shape-corner-large, 16px);
+  --akari-blog-radius-hero: var(--md-sys-shape-corner-extra-large, 28px);
+  --akari-blog-gap: 16px;
+  --akari-blog-surface: var(--md-sys-color-surface-container-low, #f7f2fa);
+  --akari-blog-border: var(--md-sys-color-outline-variant, #cac4d0);
+  --akari-blog-muted: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-blog-surface {
+  --akari-blog-surface: var(--md-sys-color-surface-container-low, #1d1b20);
+  --akari-blog-border: var(--md-sys-color-outline-variant, #49454f);
+  --akari-blog-muted: var(--md-sys-color-on-surface-variant, #cac4d0);
+}
