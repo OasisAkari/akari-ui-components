@@ -335,7 +335,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
             :src="resolvedCover"
             :alt="props.title"
             loading="eager"
-            decoding="async"
+            :decoding="anchorsEnabled ? 'sync' : 'async'"
           />
           <img
             v-if="resolvedCoverDark"
@@ -343,7 +343,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
             :src="resolvedCoverDark"
             :alt="props.title"
             loading="eager"
-            decoding="async"
+            :decoding="anchorsEnabled ? 'sync' : 'async'"
           />
         </div>
       </div>

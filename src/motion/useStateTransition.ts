@@ -244,16 +244,37 @@ function readVisualMetrics(element: HTMLElement): VisualMetrics {
   }
 }
 
-function collectPendingSettles(scope?: HTMLElement | null): Array<Promise<unknown>> {
-  if (typeof document === 'undefined') return []
-  const root = scope ?? document.body
-  if (!root) return []
-  const pending: Array<Promise<unknown>> = []
+function findCommonAncestorRoot(elements: readonly HTMLElement[]): HTMLElement[] | undefined {
+  const connected = elements.filter((el) => el.isConnected)
+  if (connected.length === 0) return undefined
+  if (connected.length === 1) {
+    const parent = connected[0]!.parentElement
+    return [parent && parent !== document.body ? parent : connected[0]!]
+  }
+  let ancestor: HTMLElement | null = connected[0]!.parentElement
+  while (ancestor && ancestor !== document.body) {
+    if (connected.every((el) => ancestor!.contains(el))) {
+      return [ancestor]
+    }
+    ancestor = ancestor.parentElement
+  }
+  return Array.from(new Set(connected.map((el) => el.parentElement ?? el)))
+}
 
-  const all = root.querySelectorAll('*')
-  for (let i = 0; i < all.length; i += 1) {
-    const el = all[i]
-    if (!el) continue
+function collectPendingSettles(
+  scope?: HTMLElement | null,
+  roots?: readonly HTMLElement[],
+): Array<Promise<unknown>> {
+  if (typeof document === 'undefined') return []
+  const scanRoots =
+    roots && roots.length > 0 ? roots : scope ? [scope] : document.body ? [document.body] : []
+  if (scanRoots.length === 0) return []
+  const pending: Array<Promise<unknown>> = []
+  const seen = new Set<Element>()
+
+  const inspect = (el: Element): void => {
+    if (seen.has(el)) return
+    seen.add(el)
     if (el.tagName.includes('-')) {
       const updateComplete = (el as { updateComplete?: Promise<unknown> }).updateComplete
       if (updateComplete && typeof updateComplete.then === 'function') {
@@ -267,21 +288,38 @@ function collectPendingSettles(scope?: HTMLElement | null): Array<Promise<unknow
     }
   }
 
+  for (let r = 0; r < scanRoots.length; r += 1) {
+    const root = scanRoots[r]
+    if (!root) continue
+    inspect(root)
+    const all = root.querySelectorAll('*')
+    for (let i = 0; i < all.length; i += 1) {
+      const el = all[i]
+      if (el) inspect(el)
+    }
+  }
+
   return pending
 }
 
-async function settlePending(pending: Array<Promise<unknown>>, scope?: HTMLElement | null): Promise<void> {
+async function settlePending(
+  pending: Array<Promise<unknown>>,
+  scope?: HTMLElement | null,
+  flushLayout = true,
+): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, 40)
+    timer = setTimeout(resolve, 16)
   })
   try {
     await Promise.race([Promise.allSettled(pending), timeout])
   } finally {
     if (timer !== undefined) clearTimeout(timer)
   }
-  const root = scope ?? (typeof document !== 'undefined' ? document.body : null)
-  if (root) void root.offsetHeight
+  if (flushLayout) {
+    const root = scope ?? (typeof document !== 'undefined' ? document.body : null)
+    if (root) void root.offsetHeight
+  }
 }
 
 function getStartViewTransition(scope?: HTMLElement | null): StartViewTransitionFn | null {
@@ -405,6 +443,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       } else {
         item.el.removeAttribute('data-akari-vt-role')
       }
+      item.el.removeAttribute('data-akari-vt-target')
     }
     state.restoreNames.length = 0
     state.styleEl?.remove()
@@ -478,25 +517,42 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       const restoreNames: ActiveVtCleanup['restoreNames'] = []
       const slotMeta = new Map<string, SlotMetaEntry>()
 
-      const assignNames = (
-        groupId: string,
-        prefix: string,
-        entries: ReturnType<SharedAnchorRegistry['getById']>,
-        phase: 'from' | 'to',
-      ) => {
-        const localUsed = new Set<string>()
-        for (const entry of entries) {
-          const baseName = sanitizeVtName(prefix ? `${prefix}-${entry.slot}` : entry.slot)
-          let name = baseName
-          let suffix = 1
-          while (localUsed.has(name)) {
-            suffix += 1
-            name = `${baseName}-${suffix}`
-          }
-          localUsed.add(name)
+      const assignAllNames = (phase: 'from' | 'to') => {
+        const staged: Array<{
+          groupId: string
+          entry: ReturnType<SharedAnchorRegistry['getById']>[number]
+          name: string
+        }> = []
 
-          const metrics = readVisualMetrics(entry.element)
-          const rect = entry.element.getBoundingClientRect()
+        for (let groupIdx = 0; groupIdx < sharedIds.length; groupIdx += 1) {
+          const groupId = sharedIds[groupIdx]!
+          const prefix = isMulti ? `g${groupIdx}` : ''
+          const entries = registry.getById(groupId)
+          const localUsed = new Set<string>()
+          for (const entry of entries) {
+            const baseName = sanitizeVtName(prefix ? `${prefix}-${entry.slot}` : entry.slot)
+            let name = baseName
+            let suffix = 1
+            while (localUsed.has(name)) {
+              suffix += 1
+              name = `${baseName}-${suffix}`
+            }
+            localUsed.add(name)
+            staged.push({ groupId, entry, name })
+          }
+        }
+
+        // Read all visual metrics & bounding boxes in one contiguous pass.
+        const measured = staged.map(({ groupId, entry, name }) => ({
+          groupId,
+          entry,
+          name,
+          metrics: readVisualMetrics(entry.element),
+          rect: entry.element.getBoundingClientRect(),
+        }))
+
+        // Write all VT attributes & styles in one contiguous pass.
+        for (const { groupId, entry, name, metrics, rect } of measured) {
           const existing = slotMeta.get(name) ?? { groupId, slot: entry.slot, kind: entry.kind }
           existing.groupId = groupId
           existing.slot = entry.slot
@@ -516,6 +572,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             prevClass: entry.element.style.getPropertyValue('view-transition-class'),
             prevRole: entry.element.getAttribute('data-akari-vt-role'),
           })
+          entry.element.setAttribute('data-akari-vt-target', '')
           entry.element.style.viewTransitionName = name
           if (entry.kind === 'media') {
             entry.element.style.setProperty('view-transition-class', 'akari-vt-media')
@@ -525,10 +582,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         }
       }
 
-      for (let groupIdx = 0; groupIdx < sharedIds.length; groupIdx += 1) {
-        const id = sharedIds[groupIdx]!
-        assignNames(id, isMulti ? `g${groupIdx}` : '', registry.getById(id), 'from')
-      }
+      assignAllNames('from')
 
       let styleEl: HTMLStyleElement | null = null
       const injectVtStyle = () => {
@@ -628,13 +682,11 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             const toCorners = meta.toMetrics?.cornersPx ?? meta.fromMetrics?.cornersPx ?? [0, 0, 0, 0]
             const fromRadius = formatBorderRadiusFromCorners(fromCorners)
             const toRadius = formatBorderRadiusFromCorners(toCorners)
-            const fromCorners4 = formatFourCornersPx(fromCorners)
-            const toCorners4 = formatFourCornersPx(toCorners)
             rules.push(
-              `@keyframes akari-vt-radius-${name} { from { border-radius: ${fromRadius}; clip-path: inset(0px round ${fromCorners4}); } to { border-radius: ${toRadius}; clip-path: inset(0px round ${toCorners4}); } }`,
+              `@keyframes akari-vt-radius-${name} { from { border-radius: ${fromRadius}; } to { border-radius: ${toRadius}; } }`,
             )
             rules.push(
-              `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; clip-path: inset(0px round ${toCorners4}); animation: akari-vt-radius-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
+              `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; animation: akari-vt-radius-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
             )
             rules.push(
               `::view-transition-old(${name}), ::view-transition-new(${name}) { inline-size: 100%; block-size: 100%; ${meta.kind === 'media' ? 'object-fit: cover; ' : ''}border-radius: inherit; animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
@@ -656,10 +708,6 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
 
       injectVtStyle()
 
-      const clearCapturing = () => {
-        document.documentElement.removeAttribute('data-akari-vt-capturing')
-      }
-
       const transition = startVt(async () => {
         // Clear outgoing names before DOM swaps so entering duplicates never collide.
         for (const item of restoreNames) {
@@ -671,18 +719,18 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         }
         await options.mutate()
         await nextTick()
-        const pendingSettles = collectPendingSettles(options.scope)
+        const activeRoots =
+          !options.scope && sharedIds.length > 0
+            ? findCommonAncestorRoot(
+                sharedIds.flatMap((id) => registry.getById(id).map((e) => e.element)),
+              )
+            : undefined
+        const pendingSettles = collectPendingSettles(options.scope, activeRoots)
         if (pendingSettles.length > 0) {
-          await settlePending(pendingSettles, options.scope)
-        } else {
-          const root = options.scope ?? document.body
-          if (root) void root.offsetHeight
+          await settlePending(pendingSettles, options.scope, false)
         }
         if (sharedIds.length > 0) {
-          for (let groupIdx = 0; groupIdx < sharedIds.length; groupIdx += 1) {
-            const id = sharedIds[groupIdx]!
-            assignNames(id, isMulti ? `g${groupIdx}` : '', registry.getById(id), 'to')
-          }
+          assignAllNames('to')
           injectVtStyle()
         }
       })
@@ -694,7 +742,6 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       }
       activeVt = cleanupState
 
-      transition.ready?.then(clearCapturing, clearCapturing)
       transition.ready?.catch(() => {})
       const finishedPromise = Promise.resolve(transition.finished)
         .catch(() => {})
@@ -716,6 +763,9 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       document.documentElement.setAttribute('data-akari-vt-capturing', '')
     }
     const firstSnapshots = captureTargets(options, registry, sharedIds)
+    for (const snap of firstSnapshots) {
+      snap.element.setAttribute('data-akari-vt-target', '')
+    }
     if (cancelActiveAnimations()) interrupted = true
 
     const firstByKey = new Map<string, FlipSnapshot>()
@@ -725,12 +775,24 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
 
     await options.mutate()
     await nextTick()
-    const pendingFlipSettles = collectPendingSettles(options.scope)
+    const flipRoots =
+      !options.scope && sharedIds.length > 0
+        ? findCommonAncestorRoot(
+            sharedIds.flatMap((id) => registry.getById(id).map((e) => e.element)),
+          )
+        : undefined
+    const pendingFlipSettles = collectPendingSettles(options.scope, flipRoots)
     if (pendingFlipSettles.length > 0) {
-      await settlePending(pendingFlipSettles, options.scope)
+      await settlePending(pendingFlipSettles, options.scope, false)
     }
 
     const lastSnapshots = captureTargets(options, registry, sharedIds)
+    for (const snap of firstSnapshots) {
+      snap.element.removeAttribute('data-akari-vt-target')
+    }
+    for (const snap of lastSnapshots) {
+      snap.element.removeAttribute('data-akari-vt-target')
+    }
     if (typeof document !== 'undefined') {
       document.documentElement.removeAttribute('data-akari-vt-capturing')
     }

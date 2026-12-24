@@ -1,7 +1,6 @@
-:root[data-akari-vt-capturing],
-:root[data-akari-vt-capturing] *,
-:root[data-akari-vt-capturing] *::before,
-:root[data-akari-vt-capturing] *::after {
+[data-akari-vt-target],
+[data-akari-vt-target]::before,
+[data-akari-vt-target]::after {
   transition-duration: 0s !important;
   transition-delay: 0s !important;
 }

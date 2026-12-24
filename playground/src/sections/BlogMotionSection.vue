@@ -856,7 +856,7 @@ watch(
       </template>
     </section>
 
-    <section class="wb-card">
+    <section class="wb-card bm-primitives-card">
       <h2 class="wb-card__title">Blog Primitives Workbench</h2>
       <p class="wb-card__desc">
         Inspect every variant and interactive contract across <code>PostCard</code>,
@@ -1164,6 +1164,12 @@ watch(
   font-size: 0.9375rem;
   line-height: 1.72;
   color: var(--wb-on-surface-variant);
+}
+
+.bm-primitives-card {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 960px;
 }
 
 .bm-workbench-controls {

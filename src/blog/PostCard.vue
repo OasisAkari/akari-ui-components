@@ -258,16 +258,16 @@ function onCategoryClick(category: string): void {
         class="akari-post-card__cover akari-post-card__cover--light"
         :src="resolvedCover!"
         :alt="props.title"
-        loading="lazy"
-        decoding="async"
+        :loading="sharedEnabled ? 'eager' : 'lazy'"
+        :decoding="sharedEnabled ? 'sync' : 'async'"
       />
       <img
         v-if="hasDualCover"
         class="akari-post-card__cover akari-post-card__cover--dark"
         :src="resolvedCoverDark!"
         :alt="props.title"
-        loading="lazy"
-        decoding="async"
+        :loading="sharedEnabled ? 'eager' : 'lazy'"
+        :decoding="sharedEnabled ? 'sync' : 'async'"
       />
     </div>
 
@@ -490,6 +490,8 @@ function onCategoryClick(category: string): void {
   --akari-light-y: inherit;
   --akari-light-edge-x: inherit;
   --akari-light-edge-y: inherit;
+  --akari-light-angle: inherit;
+  --akari-light-span: inherit;
   --akari-light-alpha: inherit;
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
@@ -506,10 +508,10 @@ function onCategoryClick(category: string): void {
   .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
 ) .akari-post-card__surface::after {
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 6%),
-    0 18px 38px -10px color-mix(in oklab, var(--akari-energy-base) 30%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent)),
-    0 8px 20px -6px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 3%),
+    0 16px 34px -10px color-mix(in oklab, var(--akari-energy-base) 12%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 11%, transparent)),
+    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -518,32 +520,32 @@ function onCategoryClick(category: string): void {
     .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
   ) .akari-post-card__surface::after {
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, var(--akari-energy-shift) 12%),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 58%, transparent),
-    0 18px 42px -10px color-mix(in oklab, #000000 58%, var(--akari-energy-base) 26%),
-    0 8px 22px -6px color-mix(in oklab, var(--akari-energy-shift) 28%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, var(--akari-energy-shift) 6%),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 56%, transparent),
+    0 16px 36px -10px color-mix(in oklab, #000000 56%, var(--akari-energy-base) 16%),
+    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
 }
 
 .akari-post-card--type-luminous .akari-post-card__pinned {
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 18%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 20%, transparent)
+    color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 12%, transparent)
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 50%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 44%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 8%, transparent);
 }
 
 .akari-post-card--type-luminous .akari-post-card__chip {
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 13%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 14%, transparent)
+    color-mix(in oklab, var(--akari-energy-base) 8%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 9%, transparent)
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 48%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 42%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 6%, transparent);
 }
 
 .akari-post-card--type-luminous.akari-post-card--cover-overlay .akari-post-card__chip,

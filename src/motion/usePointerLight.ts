@@ -18,38 +18,48 @@ export const LIT_ACTIVE_ATTRIBUTE = 'data-akari-lit-active'
 /** Default selector matching surfaces whose pattern lights up under the pointer. */
 export const DEFAULT_LIT_SELECTOR = '[data-akari-lit]'
 
-/** Default distance in CSS pixels outside a surface that still excites its edge light. */
-export const DEFAULT_LIGHT_PROXIMITY_PX = 108
+/** Default distance in CSS pixels outside a surface that still excites its edge sweep. */
+export const DEFAULT_LIGHT_PROXIMITY_PX = 72
 
 const RECT_CACHE_MAX_AGE_MS = 200
+const VT_CAPTURING_ATTRIBUTE = 'data-akari-vt-capturing'
 
 export interface PointerLightOptions {
   /** CSS selector matching lit surfaces inside the container. Defaults to `'[data-akari-lit]'`. */
   selector?: string
   /** Root attribute toggled for mouse/pen hover input. Defaults to `'data-akari-hover'`. */
   hoverAttribute?: string
-  /** Distance outside a lit surface that excites its bevel glow and outward aura. Defaults to `108`. */
+  /** Distance outside a lit surface that excites its edge rim sweep. Defaults to `72`. */
   proximityPx?: number
 }
 
 interface WrittenLight {
-  x: number
-  y: number
-  ex: number
-  ey: number
-  alpha: number
-  mid: number
-  sheen: number
-  opacity: number
+  x?: number
+  y?: number
+  ex?: number
+  ey?: number
+  angle?: number
+  span?: number
+  alpha?: number
+  mid?: number
+  sheen?: number
+  opacity?: number
+}
+
+function isVtCapturing(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)
+  )
 }
 
 /**
  * Tracks mouse/pen pointer position in a batched read-before-write rAF loop and
- * writes `--akari-light-x` / `--akari-light-y`, edge-clamped orb coordinates
- * (`--akari-light-edge-x` / `--akari-light-edge-y`), and proximity-eased
- * excitation intensities (`--akari-light-alpha`, `--akari-light-mid`,
- * `--akari-light-sheen`, `--akari-light-opacity`) onto matching surfaces under
- * or near the pointer (SSR-safe).
+ * writes `--akari-light-x` / `--akari-light-y`, perimeter-snapped rim-sweep
+ * coordinates & tangent orientation (`--akari-light-edge-x`,
+ * `--akari-light-edge-y`, `--akari-light-angle`, `--akari-light-span`), and
+ * proximity-eased excitation intensities onto surfaces whose edges are brushed
+ * by the pointer. Pauses automatically while `data-akari-vt-capturing` is active.
  */
 export function usePointerLight(
   surface: Ref<HTMLElement | null>,
@@ -152,7 +162,7 @@ export function usePointerLight(
 
   function apply(): void {
     frame = 0
-    if (!pointer) return
+    if (!pointer || isVtCapturing()) return
     const { target, x, y } = pointer
 
     const ancestors = new Set<HTMLElement>()
@@ -204,46 +214,82 @@ export function usePointerLight(
       const hasSize = box.width > 0 || box.height > 0
       const dx = x < box.left ? box.left - x : x > box.right ? x - box.right : 0
       const dy = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0
-      const dist = Math.hypot(dx, dy)
+      const outDist = Math.hypot(dx, dy)
 
-      if (isAncestor || (hasSize && dist <= proximityPx)) {
-        const lx = Math.round((x - box.left) * 2) / 2
-        const ly = Math.round((y - box.top) * 2) / 2
-        const ex = Math.round(Math.min(Math.max(0, x - box.left), Math.max(0, box.width)) * 2) / 2
-        const ey = Math.round(Math.min(Math.max(0, y - box.top), Math.max(0, box.height)) * 2) / 2
-        const t =
-          dist <= 0
-            ? 1
-            : proximityPx > 0
-              ? Math.max(0, 1 - dist / proximityPx)
-              : 0
-        const eased = t * t * (3 - 2 * t)
-        const alpha = Math.round(eased * 92)
-        const mid = Math.round(eased * 58)
-        const sheen = Math.round(eased * 150) / 10
-        const opacity = Math.round(eased * 100) / 100
-
-        const prev = lastWritten.get(element)
-        const style = element.style
-        if (!prev || prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
-        if (!prev || prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
-        if (!prev || prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)
-        if (!prev || prev.ey !== ey) style.setProperty('--akari-light-edge-y', `${ey}px`)
-        if (!prev || prev.alpha !== alpha) style.setProperty('--akari-light-alpha', `${alpha}%`)
-        if (!prev || prev.mid !== mid) style.setProperty('--akari-light-mid', `${mid}%`)
-        if (!prev || prev.sheen !== sheen) {
-          style.setProperty('--akari-light-sheen', `${sheen.toFixed(1)}%`)
-        }
-        if (!prev || prev.opacity !== opacity) {
-          style.setProperty('--akari-light-opacity', `${opacity}`)
-        }
-
-        if (!litSet.has(element)) {
-          element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
-        }
-        lastWritten.set(element, { x: lx, y: ly, ex, ey, alpha, mid, sheen, opacity })
-        nextLit.add(element)
+      if (!isAncestor && !(hasSize && outDist <= proximityPx)) {
+        continue
       }
+
+      const rawLx = x - box.left
+      const rawLy = y - box.top
+      const lx = Math.round(rawLx * 2) / 2
+      const ly = Math.round(rawLy * 2) / 2
+      const prev = lastWritten.get(element) ?? {}
+      const style = element.style
+
+      if (prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
+      if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
+
+      // Project pointer onto a smooth rounded-rect contour and fade out in card interior.
+      const W = Math.max(1, box.width)
+      const H = Math.max(1, box.height)
+      const rNav = Math.min(68, W * 0.46, H * 0.46)
+      const innerBand = Math.max(8, rNav * 0.92)
+      const cxNav = Math.min(Math.max(rawLx, rNav), W - rNav)
+      const cyNav = Math.min(Math.max(rawLy, rNav), H - rNav)
+      const vx = rawLx - cxNav
+      const vy = rawLy - cyNav
+      const vLen = Math.hypot(vx, vy)
+      const inDepth = outDist > 0 ? 0 : Math.max(0, rNav - vLen)
+
+      const t =
+        outDist > 0
+          ? proximityPx > 0
+            ? Math.max(0, 1 - outDist / proximityPx)
+            : 0
+          : innerBand > 0
+            ? Math.max(0, 1 - inDepth / innerBand)
+            : 0
+      const eased = t * t * (3 - 2 * t)
+
+      if (eased <= 0.004) {
+        if (litSet.has(element)) {
+          resetLightIntensity(element)
+        } else {
+          lastWritten.set(element, { ...prev, x: lx, y: ly })
+        }
+        continue
+      }
+
+      const nx = vLen > 1e-4 ? vx / vLen : 0
+      const ny = vLen > 1e-4 ? vy / vLen : -1
+      const rCard = Math.min(20, W * 0.5, H * 0.5)
+      const cxCard = Math.min(Math.max(rawLx, rCard), W - rCard)
+      const cyCard = Math.min(Math.max(rawLy, rCard), H - rCard)
+      const ex = Math.round((cxCard + nx * rCard) * 2) / 2
+      const ey = Math.round((cyCard + ny * rCard) * 2) / 2
+      const angle = Math.round(Math.atan2(nx, -ny) * (180 / Math.PI) * 10) / 10
+      const edgeLen = Math.abs(ny) * W + Math.abs(nx) * H
+      const span = Math.round(Math.min(1, Math.max(0.32, (edgeLen - rCard * 0.8) / 220)) * 100) / 100
+      const alpha = Math.round(eased * 78)
+      const mid = Math.round(eased * 44)
+      const sheen = Math.round(eased * 180) / 10
+      const opacity = Math.round(eased * 100) / 100
+
+      if (prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)
+      if (prev.ey !== ey) style.setProperty('--akari-light-edge-y', `${ey}px`)
+      if (prev.angle !== angle) style.setProperty('--akari-light-angle', `${angle}deg`)
+      if (prev.span !== span) style.setProperty('--akari-light-span', `${span}`)
+      if (prev.alpha !== alpha) style.setProperty('--akari-light-alpha', `${alpha}%`)
+      if (prev.mid !== mid) style.setProperty('--akari-light-mid', `${mid}%`)
+      if (prev.sheen !== sheen) style.setProperty('--akari-light-sheen', `${sheen.toFixed(1)}%`)
+      if (prev.opacity !== opacity) style.setProperty('--akari-light-opacity', `${opacity}`)
+
+      if (!litSet.has(element)) {
+        element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
+      }
+      lastWritten.set(element, { x: lx, y: ly, ex, ey, angle, span, alpha, mid, sheen, opacity })
+      nextLit.add(element)
     }
 
     for (const element of litSet) {
@@ -271,6 +317,7 @@ export function usePointerLight(
 
   function onMove(event: PointerEvent): void {
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
+    if (isVtCapturing()) return
     if (!(event.target instanceof Element)) return
     pointer = { target: event.target, x: event.clientX, y: event.clientY }
     if (!frame && typeof requestAnimationFrame === 'function') {

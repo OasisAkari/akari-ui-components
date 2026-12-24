@@ -1148,29 +1148,29 @@ onBeforeUnmount(() => {
 .doc-hint--type-luminous .doc-hint__trigger {
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 16%, var(--doc-hint-bg)),
-    color-mix(in oklab, var(--akari-energy-shift) 20%, var(--doc-hint-bg))
+    color-mix(in oklab, var(--akari-energy-base) 9%, var(--doc-hint-bg)),
+    color-mix(in oklab, var(--akari-energy-shift) 11%, var(--doc-hint-bg))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 65%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
-    0 2px 8px -2px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 8%, transparent),
+    0 1px 4px -2px color-mix(in oklab, var(--akari-energy-shift) 13%, transparent);
 }
 
 .doc-hint--type-luminous .doc-hint__trigger:hover,
 .doc-hint--type-luminous.doc-hint--open .doc-hint__trigger {
   filter:
-    drop-shadow(0 0 8px color-mix(in oklab, var(--akari-energy-shift) 42%, transparent))
-    drop-shadow(0 2px 5px color-mix(in oklab, var(--akari-energy-base) 28%, transparent));
+    drop-shadow(0 0 5px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent))
+    drop-shadow(0 1px 3px color-mix(in oklab, var(--akari-energy-base) 16%, transparent));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .doc-hint--type-luminous
   .doc-hint__trigger {
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
-    0 3px 10px -2px color-mix(in oklab, var(--akari-energy-shift) 30%, transparent);
+    0 2px 6px -2px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
 }
 
 /* Variant: underline (editorial inline dotted/dashed text trigger). */

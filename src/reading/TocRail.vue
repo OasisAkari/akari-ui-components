@@ -507,22 +507,22 @@ defineExpose({
   border: none;
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 14%, transparent)
+    color-mix(in oklab, var(--akari-energy-base) 7%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, transparent)
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
-    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 7%, transparent),
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-toc[data-type='luminous']
   .akari-toc__indicator {
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
     inset 0 -1px 1.5px color-mix(in oklab, #000000 44%, transparent),
-    0 8px 20px -6px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent);
+    0 5px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
 }
 
 .akari-toc__indicator.is-animated {

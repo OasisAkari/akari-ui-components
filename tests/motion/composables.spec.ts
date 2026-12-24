@@ -157,7 +157,7 @@ describe('usePointerLight', () => {
     inner.value!.dispatchEvent(makePointerEvent('pointermove', 'touch', 100, 90))
     expect(rafCallbacks.length).toBe(0)
 
-    // Mouse/pen move writes coordinates onto nested lit elements in rAF
+    // Mouse/pen move near edge writes rim-sweep coordinates, angle, and span in rAF
     inner.value!.dispatchEvent(makePointerEvent('pointermove', 'pen', 100, 90))
     expect(rafCallbacks.length).toBe(1)
     rafCallbacks.shift()!(16)
@@ -165,29 +165,40 @@ describe('usePointerLight', () => {
     expect(inner.value!.style.getPropertyValue('--akari-light-x')).toBe('50px')
     expect(inner.value!.style.getPropertyValue('--akari-light-y')).toBe('30px')
     expect(inner.value!.style.getPropertyValue('--akari-light-edge-x')).toBe('50px')
-    expect(inner.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('30px')
+    expect(inner.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('40px')
+    expect(inner.value!.style.getPropertyValue('--akari-light-angle')).toBe('180deg')
     expect(outer.value!.style.getPropertyValue('--akari-light-x')).toBe('90px')
     expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('70px')
-    expect(inner.value!.style.getPropertyValue('--akari-light-alpha')).toBe('92%')
-    expect(outer.value!.style.getPropertyValue('--akari-light-alpha')).toBe('92%')
+    expect(Number.parseInt(inner.value!.style.getPropertyValue('--akari-light-alpha'), 10)).toBeGreaterThan(0)
+    expect(Number.parseInt(inner.value!.style.getPropertyValue('--akari-light-alpha'), 10)).toBeLessThanOrEqual(78)
+    expect(Number.parseInt(outer.value!.style.getPropertyValue('--akari-light-alpha'), 10)).toBeGreaterThan(0)
+    expect(Number.parseInt(outer.value!.style.getPropertyValue('--akari-light-alpha'), 10)).toBeLessThanOrEqual(78)
     expect(inner.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     expect(outer.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     expect(outerRectSpy).toHaveBeenCalledTimes(1)
     expect(innerRectSpy).toHaveBeenCalledTimes(1)
 
-    // Subsequent frame outside outer clamps edge coordinates while preserving signed offset and reusing cached rects
-    surface.value!.dispatchEvent(makePointerEvent('pointermove', 'mouse', -10, 40))
+    // Subsequent frame outside outer left edge clamps edge coordinates, rotates -90deg, and reuses cached rects
+    surface.value!.dispatchEvent(makePointerEvent('pointermove', 'mouse', -10, 70))
     expect(rafCallbacks.length).toBe(1)
     rafCallbacks.shift()!(32)
 
     expect(outer.value!.style.getPropertyValue('--akari-light-x')).toBe('-20px')
-    expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('20px')
+    expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('50px')
     expect(outer.value!.style.getPropertyValue('--akari-light-edge-x')).toBe('0px')
-    expect(outer.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('20px')
-    expect(inner.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(outer.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('50px')
+    expect(outer.value!.style.getPropertyValue('--akari-light-angle')).toBe('-90deg')
+    expect(Number.parseFloat(outer.value!.style.getPropertyValue('--akari-light-span'))).toBeGreaterThanOrEqual(0.32)
+    expect(Number.parseFloat(outer.value!.style.getPropertyValue('--akari-light-span'))).toBeLessThanOrEqual(1)
     expect(outer.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     expect(outerRectSpy).toHaveBeenCalledTimes(1)
     expect(innerRectSpy).toHaveBeenCalledTimes(1)
+
+    // Pauses scheduling while View Transition capturing is active
+    document.documentElement.setAttribute('data-akari-vt-capturing', '')
+    inner.value!.dispatchEvent(makePointerEvent('pointermove', 'mouse', 120, 80))
+    expect(rafCallbacks.length).toBe(0)
+    document.documentElement.removeAttribute('data-akari-vt-capturing')
 
     // Proximity outside outer resets cleanly on pointerleave
     surface.value!.dispatchEvent(new Event('pointerleave'))
@@ -205,6 +216,57 @@ describe('usePointerLight', () => {
     host.remove()
     expect(cancelSpy).toHaveBeenCalled()
     expect(document.documentElement.hasAttribute('data-custom-hover')).toBe(false)
+  })
+
+  it('deactivates edge rim sweep in the deep interior of a large surface', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const big = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: big, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    big.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // Brush top edge -> active at 0deg
+    big.value!.dispatchEvent(makeMove(300, 4))
+    rafCallbacks.shift()!(16)
+    expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(big.value!.style.getPropertyValue('--akari-light-angle')).toBe('0deg')
+
+    // Move to dead center -> turns off cleanly
+    big.value!.dispatchEvent(makeMove(300, 200))
+    rafCallbacks.shift()!(32)
+    expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(big.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
   })
 })
 

@@ -107,13 +107,13 @@ const fallbackText = computed(() => props.emptyText ?? t('emptyList'))
   border-color: transparent;
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container-low, #f7f2fa)),
-    color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-surface-container, #f3edf7))
+    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
-    0 3px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 7%, transparent),
+    0 2px 6px -4px color-mix(in oklab, var(--akari-energy-shift) 13%, transparent);
 }
 
 .akari-inline-tag-list__chip {

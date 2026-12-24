@@ -506,8 +506,9 @@ describe('useSharedAnchor & view-transition driver', () => {
     await nextTick()
 
     const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
-    expect(styleText).toContain('clip-path: inset(0px round 19px 19px 0px 0px)')
-    expect(styleText).toContain('clip-path: inset(0px round 28px 28px 0px 0px)')
+    expect(styleText).toContain('border-radius: 19px 19px 0px 0px')
+    expect(styleText).toContain('border-radius: 28px 28px 0px 0px')
+    expect(styleText).not.toContain('clip-path:')
     expect(styleText).toContain('@keyframes akari-vt-travel-in-akari-vt-subtitle')
     expect(styleText).toContain('scale(0.3333)')
     expect(styleText).toContain('::view-transition-image-pair(akari-vt-subtitle)')
