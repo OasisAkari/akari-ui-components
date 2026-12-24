@@ -39,6 +39,7 @@ export {
 export {
   default as SiteNotice,
   type SiteNoticeType,
+  type SiteNoticeKind,
   type SiteNoticeItem,
   type SiteNoticeProps,
 } from './SiteNotice.vue'

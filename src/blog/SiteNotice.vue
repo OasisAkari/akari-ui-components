@@ -1,10 +1,18 @@
 <script lang="ts">
 import type { MotionCurve } from '../motion'
+import type { AkariHeroPatternName } from '../reading'
 
-export type SiteNoticeType = 'floating' | 'inline'
+export type SiteNoticeType = 'inline' | 'floating' | 'pill' | 'spotlight'
+export type SiteNoticeKind = 'announcement' | 'release' | 'tip' | 'warning'
 
 export interface SiteNoticeItem {
   id?: string
+  kind?: SiteNoticeKind
+  badge?: string
+  title?: string
+  icon?: string
+  accentColor?: string
+  accentColorDark?: string
   text: string
   href?: string
   linkLabel?: string
@@ -16,16 +24,31 @@ export type SiteNoticeProps = {
   dismissible?: boolean
   open?: boolean
   curve?: MotionCurve
+  accentColor?: string
+  accentColorDark?: string
+  pattern?: AkariHeroPatternName | null
   type?: SiteNoticeType
 }
 
-const SITE_NOTICE_TYPES = ['floating', 'inline'] as const
+const SITE_NOTICE_TYPES = ['inline', 'floating', 'pill', 'spotlight'] as const
+const DEFAULT_KIND_ICONS: Record<SiteNoticeKind, string> = {
+  announcement: 'campaign',
+  release: 'rocket_launch',
+  tip: 'bolt',
+  warning: 'warning',
+}
 </script>
 
 <script setup lang="ts">
 import '@m3e/web/icon'
 import '@m3e/web/icon-button'
 import '@m3e/icons/outlined/campaign'
+import '@m3e/icons/outlined/rocket_launch'
+import '@m3e/icons/outlined/bolt'
+import '@m3e/icons/outlined/warning'
+import '@m3e/icons/outlined/arrow_forward'
+import '@m3e/icons/outlined/chevron_left'
+import '@m3e/icons/outlined/chevron_right'
 import '@m3e/icons/outlined/pause'
 import '@m3e/icons/outlined/play_arrow'
 import '@m3e/icons/outlined/close'
@@ -48,6 +71,9 @@ const props = withDefaults(defineProps<SiteNoticeProps>(), {
   dismissible: true,
   open: true,
   curve: 'm3-expressive',
+  accentColor: '',
+  accentColorDark: '',
+  pattern: undefined,
 })
 
 const emit = defineEmits<{
@@ -64,7 +90,7 @@ const variant = useUiVariant(
       return props.type
     },
   },
-  { type: 'inline' },
+  { type: 'inline' as SiteNoticeType },
   { type: SITE_NOTICE_TYPES },
 )
 const resolvedType = computed<SiteNoticeType>(() => variant.value.type)
@@ -72,6 +98,12 @@ const { t } = useComponentI18n('blogNotice', BLOG_NOTICE_LOCALES)
 
 interface NormalizedNotice {
   id: string
+  kind: SiteNoticeKind
+  badge: string
+  title: string
+  icon: string
+  accentColor: string
+  accentColorDark: string
   text: string
   link: { href: string; external: boolean; label: string } | null
 }
@@ -82,6 +114,7 @@ const normalizedNotices = computed<NormalizedNotice[]>(() =>
       const item: SiteNoticeItem = typeof entry === 'string' ? { text: entry } : entry
       const text = item.text?.trim() ?? ''
       if (!text) return null
+      const kind: SiteNoticeKind = item.kind ?? 'announcement'
       const rawHref = item.href?.trim() ?? ''
       let link: NormalizedNotice['link'] = null
       if (rawHref && isSafeUrl(rawHref)) {
@@ -95,6 +128,12 @@ const normalizedNotices = computed<NormalizedNotice[]>(() =>
       }
       return {
         id: item.id || `notice-${idx}`,
+        kind,
+        badge: item.badge?.trim() ?? '',
+        title: item.title?.trim() ?? '',
+        icon: item.icon?.trim() || DEFAULT_KIND_ICONS[kind],
+        accentColor: item.accentColor?.trim() || props.accentColor.trim(),
+        accentColorDark: item.accentColorDark?.trim() || props.accentColorDark.trim(),
         text,
         link,
       }
@@ -105,20 +144,29 @@ const normalizedNotices = computed<NormalizedNotice[]>(() =>
 const rootEl = ref<HTMLElement | null>(null)
 const internalOpen = ref(props.open)
 const activeIndex = ref(0)
+const progressEpoch = ref(0)
 const manuallyPaused = ref(false)
 const hoverPaused = ref(false)
 const focusPaused = ref(false)
+
 let timer: number | null = null
+let timerStartedAt: number | null = null
+let remainingMs = props.intervalMs > 0 ? props.intervalMs : 0
 
 const isVisible = computed(() => internalOpen.value && normalizedNotices.value.length > 0)
 const canRotate = computed(() => normalizedNotices.value.length > 1)
 const isPaused = computed(() => manuallyPaused.value || hoverPaused.value || focusPaused.value)
 
+const safeActiveIndex = computed(() => {
+  const count = normalizedNotices.value.length
+  if (count === 0) return 0
+  return ((activeIndex.value % count) + count) % count
+})
+
 const activeNotice = computed<NormalizedNotice | null>(() => {
   const list = normalizedNotices.value
   if (list.length === 0) return null
-  const safeIndex = ((activeIndex.value % list.length) + list.length) % list.length
-  return list[safeIndex] ?? null
+  return list[safeActiveIndex.value] ?? null
 })
 
 const activeNodes = computed(() =>
@@ -130,36 +178,109 @@ const activeNodes = computed(() =>
     : [],
 )
 
+const effectivePattern = computed<AkariHeroPatternName | null>(() => {
+  if (props.pattern === null) return null
+  if (props.pattern !== undefined) return props.pattern
+  return resolvedType.value === 'spotlight' ? 'dots' : null
+})
+
+const hasHeaderRow = computed(() =>
+  Boolean(activeNotice.value?.badge || activeNotice.value?.title),
+)
+
+const rootStyle = computed<Record<string, string>>(() => {
+  const style: Record<string, string> = {
+    '--_notice-interval': `${Math.max(0, props.intervalMs)}ms`,
+  }
+  if (activeNotice.value?.accentColor) {
+    style['--akari-notice-accent'] = activeNotice.value.accentColor
+  }
+  if (activeNotice.value?.accentColorDark) {
+    style['--akari-notice-accent-dark'] = activeNotice.value.accentColorDark
+  }
+  return style
+})
+
 const positionLabel = computed(() =>
   canRotate.value
     ? t('position', {
-        current: (activeIndex.value % normalizedNotices.value.length) + 1,
+        current: safeActiveIndex.value + 1,
         total: normalizedNotices.value.length,
       })
     : '',
 )
 
-function clearRotationTimer(): void {
+function resetRemaining(): void {
+  remainingMs = props.intervalMs > 0 ? props.intervalMs : 0
+  timerStartedAt = null
+}
+
+function clearRotationTimer(recordElapsed = false): void {
+  if (recordElapsed && timerStartedAt !== null) {
+    const elapsed = Date.now() - timerStartedAt
+    remainingMs = Math.max(0, remainingMs - elapsed)
+  }
+  timerStartedAt = null
   if (timer !== null) {
-    window.clearInterval(timer)
+    window.clearTimeout(timer)
     timer = null
   }
+}
+
+function scheduleRotation(): void {
+  clearRotationTimer(false)
+  if (typeof window === 'undefined') return
+  if (!isVisible.value || !canRotate.value || isPaused.value) return
+  if (!(props.intervalMs > 0)) return
+  const delay = Math.max(0, remainingMs > 0 ? remainingMs : props.intervalMs)
+  timerStartedAt = Date.now()
+  timer = window.setTimeout(() => {
+    timer = null
+    timerStartedAt = null
+    advance()
+  }, delay)
+}
+
+function goTo(index: number): void {
+  const count = normalizedNotices.value.length
+  if (count === 0) return
+  const next = ((index % count) + count) % count
+  if (next === safeActiveIndex.value) return
+  activeIndex.value = next
+  progressEpoch.value += 1
+  resetRemaining()
+  emit('change', next)
+  scheduleRotation()
 }
 
 function advance(): void {
   const count = normalizedNotices.value.length
   if (count <= 1) return
-  const next = (activeIndex.value + 1) % count
+  const next = (safeActiveIndex.value + 1) % count
   activeIndex.value = next
+  progressEpoch.value += 1
+  resetRemaining()
   emit('change', next)
+  scheduleRotation()
 }
 
-function syncTimer(): void {
-  clearRotationTimer()
-  if (typeof window === 'undefined') return
-  if (!isVisible.value || !canRotate.value || isPaused.value) return
-  if (!(props.intervalMs > 0)) return
-  timer = window.setInterval(advance, props.intervalMs)
+function stepPrev(): void {
+  goTo(safeActiveIndex.value - 1)
+}
+
+function stepNext(): void {
+  goTo(safeActiveIndex.value + 1)
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (!canRotate.value) return
+  if (event.key === 'ArrowRight') {
+    event.preventDefault()
+    stepNext()
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    stepPrev()
+  }
 }
 
 function onTogglePause(): void {
@@ -168,7 +289,7 @@ function onTogglePause(): void {
 
 function onDismiss(): void {
   internalOpen.value = false
-  clearRotationTimer()
+  clearRotationTimer(false)
   emit('update:open', false)
   emit('dismiss')
 }
@@ -208,13 +329,43 @@ watch(
     } else if (activeIndex.value >= len) {
       activeIndex.value = 0
     }
+    progressEpoch.value += 1
+    resetRemaining()
+    scheduleRotation()
   },
 )
 
-watch([isVisible, canRotate, isPaused, () => props.intervalMs], syncTimer)
+watch(
+  () => props.intervalMs,
+  () => {
+    progressEpoch.value += 1
+    resetRemaining()
+    scheduleRotation()
+  },
+)
 
-onMounted(syncTimer)
-onBeforeUnmount(clearRotationTimer)
+watch(isPaused, (paused) => {
+  if (paused) {
+    clearRotationTimer(true)
+  } else {
+    scheduleRotation()
+  }
+})
+
+watch([isVisible, canRotate], () => {
+  if (!isVisible.value || !canRotate.value) {
+    clearRotationTimer(false)
+    resetRemaining()
+  } else if (!isPaused.value) {
+    scheduleRotation()
+  }
+})
+
+onMounted(() => {
+  resetRemaining()
+  scheduleRotation()
+})
+onBeforeUnmount(() => clearRotationTimer(false))
 </script>
 
 <template>
@@ -222,11 +373,19 @@ onBeforeUnmount(clearRotationTimer)
     v-if="isVisible && activeNotice"
     ref="rootEl"
     class="akari-site-notice"
-    :class="`akari-site-notice--type-${resolvedType}`"
+    :class="[
+      `akari-site-notice--type-${resolvedType}`,
+      `akari-site-notice--kind-${activeNotice.kind}`,
+      { 'akari-site-notice--stacked': resolvedType === 'spotlight' && hasHeaderRow },
+    ]"
+    :style="rootStyle"
     :data-type="resolvedType"
+    :data-kind="activeNotice.kind"
     :data-paused="isPaused ? '' : undefined"
+    :data-akari-pattern="effectivePattern ?? undefined"
     role="region"
     :aria-label="t('regionLabel')"
+    @keydown="onKeyDown"
     @pointerenter="onMouseEnter"
     @pointerleave="onMouseLeave"
     @mouseenter="onMouseEnter"
@@ -234,104 +393,375 @@ onBeforeUnmount(clearRotationTimer)
     @focusin="onFocusIn"
     @focusout="onFocusOut"
   >
-    <m3e-icon class="akari-site-notice__icon" name="campaign" aria-hidden="true"></m3e-icon>
+    <span class="akari-site-notice__glow" aria-hidden="true"></span>
+    <span
+      v-if="effectivePattern"
+      class="akari-site-notice__pattern"
+      data-akari-pattern-layer
+      aria-hidden="true"
+    ></span>
 
-    <StateMorph class="akari-site-notice__morph" :state="activeIndex" :curve="props.curve">
+    <span :key="`${activeNotice.id}-${safeActiveIndex}`" class="akari-site-notice__emblem" aria-hidden="true">
+      <m3e-icon class="akari-site-notice__icon" :name="activeNotice.icon" aria-hidden="true"></m3e-icon>
+    </span>
+
+    <StateMorph class="akari-site-notice__morph" :state="safeActiveIndex" :curve="props.curve">
       <div class="akari-site-notice__content" aria-live="polite" aria-atomic="true">
-        <span class="akari-site-notice__text">
-          <template v-for="(node, idx) in activeNodes" :key="idx">
-            <a
-              v-if="'link' in node"
-              class="akari-site-notice__link"
-              :href="node.link.href"
-              :target="node.link.external ? '_blank' : undefined"
-              :rel="node.link.external ? 'noreferrer noopener' : undefined"
-            >
-              <template v-for="(child, cIdx) in node.link.children" :key="cIdx">
-                <code v-if="'code' in child" class="akari-site-notice__code">{{ child.code }}</code>
-                <template v-else>{{ child.text }}</template>
-              </template>
-            </a>
-            <code v-else-if="'code' in node" class="akari-site-notice__code">{{ node.code }}</code>
-            <template v-else>{{ node.text }}</template>
-          </template>
-        </span>
-        <a
-          v-if="activeNotice.link"
-          class="akari-site-notice__cta"
-          :href="activeNotice.link.href"
-          :target="activeNotice.link.external ? '_blank' : undefined"
-          :rel="activeNotice.link.external ? 'noreferrer noopener' : undefined"
+        <div
+          v-if="hasHeaderRow"
+          class="akari-site-notice__header"
         >
-          <span>{{ activeNotice.link.label }}</span>
-          <m3e-icon
-            v-if="activeNotice.link.external"
-            name="open_in_new"
-            aria-hidden="true"
-          ></m3e-icon>
-        </a>
+          <span v-if="activeNotice.badge" class="akari-site-notice__badge">
+            {{ activeNotice.badge }}
+          </span>
+          <strong v-if="activeNotice.title" class="akari-site-notice__title">
+            {{ activeNotice.title }}
+          </strong>
+        </div>
+
+        <div class="akari-site-notice__body">
+          <span class="akari-site-notice__text">
+            <template v-for="(node, idx) in activeNodes" :key="idx">
+              <a
+                v-if="'link' in node"
+                class="akari-site-notice__link"
+                :href="node.link.href"
+                :target="node.link.external ? '_blank' : undefined"
+                :rel="node.link.external ? 'noreferrer noopener' : undefined"
+              >
+                <template v-for="(child, cIdx) in node.link.children" :key="cIdx">
+                  <code v-if="'code' in child" class="akari-site-notice__code">{{ child.code }}</code>
+                  <template v-else>{{ child.text }}</template>
+                </template>
+              </a>
+              <code v-else-if="'code' in node" class="akari-site-notice__code">{{ node.code }}</code>
+              <template v-else>{{ node.text }}</template>
+            </template>
+          </span>
+
+          <a
+            v-if="activeNotice.link"
+            class="akari-site-notice__cta"
+            :href="activeNotice.link.href"
+            :target="activeNotice.link.external ? '_blank' : undefined"
+            :rel="activeNotice.link.external ? 'noreferrer noopener' : undefined"
+          >
+            <span>{{ activeNotice.link.label }}</span>
+            <m3e-icon
+              class="akari-site-notice__cta-icon"
+              :name="activeNotice.link.external ? 'open_in_new' : 'arrow_forward'"
+              aria-hidden="true"
+            ></m3e-icon>
+          </a>
+        </div>
       </div>
     </StateMorph>
 
-    <span v-if="positionLabel" class="akari-site-notice__position">
-      {{ positionLabel }}
-    </span>
+    <div class="akari-site-notice__trailing">
+      <div v-if="canRotate" class="akari-site-notice__stepper">
+        <button
+          v-if="resolvedType === 'spotlight'"
+          type="button"
+          class="akari-site-notice__step-arrow"
+          :aria-label="t('prev')"
+          :title="t('prev')"
+          @click="stepPrev"
+        >
+          <m3e-icon name="chevron_left" aria-hidden="true"></m3e-icon>
+        </button>
 
-    <div class="akari-site-notice__actions">
-      <m3e-icon-button
-        v-if="canRotate"
-        class="akari-site-notice__btn"
-        :aria-label="manuallyPaused ? t('resume') : t('pause')"
-        :title="manuallyPaused ? t('resume') : t('pause')"
-        :aria-pressed="manuallyPaused ? 'true' : 'false'"
-        @click="onTogglePause"
-      >
-        <m3e-icon :name="manuallyPaused ? 'play_arrow' : 'pause'" aria-hidden="true"></m3e-icon>
-      </m3e-icon-button>
-      <m3e-icon-button
-        v-if="props.dismissible"
-        class="akari-site-notice__btn"
-        :aria-label="t('dismiss')"
-        :title="t('dismiss')"
-        @click="onDismiss"
-      >
-        <m3e-icon name="close" aria-hidden="true"></m3e-icon>
-      </m3e-icon-button>
+        <div class="akari-site-notice__dots" role="tablist" :aria-label="t('regionLabel')">
+          <button
+            v-for="(item, idx) in normalizedNotices"
+            :key="item.id"
+            type="button"
+            role="tab"
+            class="akari-site-notice__dot"
+            :class="{ 'akari-site-notice__dot--active': idx === safeActiveIndex }"
+            :aria-selected="idx === safeActiveIndex ? 'true' : 'false'"
+            :aria-label="t('goTo', { index: idx + 1, total: normalizedNotices.length })"
+            :title="t('goTo', { index: idx + 1, total: normalizedNotices.length })"
+            @click="goTo(idx)"
+          >
+            <span
+              v-if="idx === safeActiveIndex && props.intervalMs > 0"
+              :key="`fill-${safeActiveIndex}-${progressEpoch}`"
+              class="akari-site-notice__dot-fill"
+              aria-hidden="true"
+            ></span>
+          </button>
+        </div>
+
+        <button
+          v-if="resolvedType === 'spotlight'"
+          type="button"
+          class="akari-site-notice__step-arrow"
+          :aria-label="t('next')"
+          :title="t('next')"
+          @click="stepNext"
+        >
+          <m3e-icon name="chevron_right" aria-hidden="true"></m3e-icon>
+        </button>
+      </div>
+
+      <span v-if="positionLabel && resolvedType === 'spotlight'" class="akari-site-notice__position">
+        {{ positionLabel }}
+      </span>
+
+      <div class="akari-site-notice__actions">
+        <m3e-icon-button
+          v-if="canRotate"
+          class="akari-site-notice__btn"
+          :aria-label="manuallyPaused ? t('resume') : t('pause')"
+          :title="manuallyPaused ? t('resume') : t('pause')"
+          :aria-pressed="manuallyPaused ? 'true' : 'false'"
+          @click="onTogglePause"
+        >
+          <m3e-icon :name="manuallyPaused ? 'play_arrow' : 'pause'" aria-hidden="true"></m3e-icon>
+        </m3e-icon-button>
+        <m3e-icon-button
+          v-if="props.dismissible"
+          class="akari-site-notice__btn"
+          :aria-label="t('dismiss')"
+          :title="t('dismiss')"
+          @click="onDismiss"
+        >
+          <m3e-icon name="close" aria-hidden="true"></m3e-icon>
+        </m3e-icon-button>
+      </div>
     </div>
+
+    <span
+      v-if="resolvedType === 'floating' && canRotate && props.intervalMs > 0"
+      :key="`bar-${safeActiveIndex}-${progressEpoch}`"
+      class="akari-site-notice__progress-bar"
+      aria-hidden="true"
+    ></span>
   </aside>
 </template>
 
 <style scoped>
 .akari-site-notice {
+  --_notice-accent: var(--akari-notice-accent, var(--md-sys-color-primary, #6750a4));
+  --_notice-bg: color-mix(
+    in srgb,
+    var(--_notice-accent) 9%,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
+  position: relative;
+  isolation: isolate;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  padding: 8px 10px 8px 14px;
-  border-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large, 16px));
-  background: var(--md-sys-color-secondary-container, #e8def8);
-  color: var(--md-sys-color-on-secondary-container, #1d192b);
+  padding: 10px 12px 10px 14px;
+  border-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large-increased, 20px));
+  background: var(--_notice-bg);
+  color: var(--md-sys-color-on-surface, #1d1b20);
   font-size: 13.5px;
   line-height: 1.5;
+  overflow: hidden;
+  transition:
+    background-color var(--md-sys-motion-spring-slow-effects, 360ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1));
 }
 
+.akari-site-notice--kind-release {
+  --_notice-accent: var(--akari-notice-accent, var(--md-sys-color-tertiary, #7d5260));
+}
+
+.akari-site-notice--kind-tip {
+  --_notice-accent: var(--akari-notice-accent, #006874);
+}
+
+.akari-site-notice--kind-warning {
+  --_notice-accent: var(--akari-notice-accent, #b35900);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice {
+  --_notice-accent: var(
+    --akari-notice-accent-dark,
+    var(--akari-notice-accent, var(--md-sys-color-primary, #d0bcff))
+  );
+  --_notice-bg: color-mix(
+    in srgb,
+    var(--_notice-accent) 13%,
+    var(--md-sys-color-surface-container, #211f26)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--kind-release {
+  --_notice-accent: var(
+    --akari-notice-accent-dark,
+    var(--akari-notice-accent, var(--md-sys-color-tertiary, #efb8c8))
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--kind-tip {
+  --_notice-accent: var(--akari-notice-accent-dark, var(--akari-notice-accent, #4fd8eb));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--kind-warning {
+  --_notice-accent: var(--akari-notice-accent-dark, var(--akari-notice-accent, #ffb870));
+}
+
+/* Variant: floating */
 .akari-site-notice--type-floating {
+  --_notice-bg: color-mix(
+    in srgb,
+    var(--_notice-accent) 11%,
+    color-mix(in srgb, var(--md-sys-color-surface-container-low, #f7f2fa) 86%, transparent)
+  );
+  border-radius: 22px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   box-shadow:
-    0 4px 14px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 14%, transparent),
-    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
+    0 14px 32px -10px color-mix(
+      in srgb,
+      var(--_notice-accent) 24%,
+      color-mix(in srgb, var(--md-sys-color-shadow, #000) 16%, transparent)
+    ),
+    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--type-floating {
+  --_notice-bg: color-mix(
+    in srgb,
+    var(--_notice-accent) 16%,
+    color-mix(in srgb, var(--md-sys-color-surface-container-high, #2b2930) 84%, transparent)
+  );
   box-shadow:
-    0 6px 18px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 40%, transparent),
-    0 2px 6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
+    0 16px 36px -10px color-mix(in srgb, var(--md-sys-color-shadow, #000) 56%, transparent),
+    0 6px 16px -4px color-mix(
+      in srgb,
+      var(--_notice-accent) 26%,
+      color-mix(in srgb, var(--md-sys-color-shadow, #000) 32%, transparent)
+    );
+}
+
+/* Variant: pill */
+.akari-site-notice--type-pill {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  gap: 10px;
+  padding: 6px 10px 6px 8px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  box-shadow:
+    0 2px 10px -2px color-mix(in srgb, var(--_notice-accent) 14%, transparent),
+    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+}
+
+/* Variant: spotlight */
+.akari-site-notice--type-spotlight {
+  gap: 14px;
+  padding: 14px 16px 14px 18px;
+  border-radius: var(--md-sys-shape-corner-extra-large, 24px);
+  box-shadow:
+    0 4px 18px -6px color-mix(in srgb, var(--_notice-accent) 16%, transparent),
+    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--type-spotlight {
+  box-shadow:
+    0 8px 24px -6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 42%, transparent),
+    0 2px 6px color-mix(in srgb, var(--_notice-accent) 18%, transparent);
+}
+
+/* Ambient radial glow & pattern texture */
+.akari-site-notice__glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 220px at 0% 50%,
+    color-mix(in srgb, var(--_notice-accent) 18%, transparent) 0%,
+    transparent 74%
+  );
+  transition: background var(--md-sys-motion-spring-slow-effects, 360ms cubic-bezier(0.34, 0.88, 0.34, 1));
+}
+
+:dir(rtl) .akari-site-notice__glow,
+[dir='rtl'] .akari-site-notice__glow {
+  background: radial-gradient(
+    circle 220px at 100% 50%,
+    color-mix(in srgb, var(--_notice-accent) 18%, transparent) 0%,
+    transparent 74%
+  );
+}
+
+.akari-site-notice__pattern {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--_notice-accent);
+  opacity: 0.085;
+  -webkit-mask-image: var(--akari-pattern-tile), radial-gradient(circle at 100% 50%, #000, transparent 68%);
+  mask-image: var(--akari-pattern-tile), radial-gradient(circle at 100% 50%, #000, transparent 68%);
+  -webkit-mask-size: var(--akari-pattern-size), 100% 100%;
+  mask-size: var(--akari-pattern-size), 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+:dir(rtl) .akari-site-notice__pattern,
+[dir='rtl'] .akari-site-notice__pattern {
+  -webkit-mask-image: var(--akari-pattern-tile), radial-gradient(circle at 0% 50%, #000, transparent 68%);
+  mask-image: var(--akari-pattern-tile), radial-gradient(circle at 0% 50%, #000, transparent 68%);
+}
+
+/* Squircle icon emblem */
+.akari-site-notice__emblem {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--_notice-accent) 16%, transparent);
+  color: var(--_notice-accent);
+  animation: akari-notice-emblem-pop var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9)) both;
+}
+
+.akari-site-notice--type-pill .akari-site-notice__emblem {
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 9999px;
+}
+
+.akari-site-notice--type-spotlight .akari-site-notice__emblem {
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: 14px;
 }
 
 .akari-site-notice__icon {
-  --m3e-icon-size: 18px;
-  flex: none;
-  color: var(--md-sys-color-primary, #6750a4);
+  --m3e-icon-size: 19px;
 }
 
+.akari-site-notice--type-pill .akari-site-notice__icon {
+  --m3e-icon-size: 17px;
+}
+
+.akari-site-notice--type-spotlight .akari-site-notice__icon {
+  --m3e-icon-size: 22px;
+}
+
+@keyframes akari-notice-emblem-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.78) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+/* Content */
 .akari-site-notice__morph {
   flex: 1;
   min-inline-size: 0;
@@ -344,37 +774,241 @@ onBeforeUnmount(clearRotationTimer)
   align-items: center;
 }
 
-.akari-site-notice__text {
+.akari-site-notice--stacked .akari-site-notice__content {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.akari-site-notice__header {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.akari-site-notice__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--_notice-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice__badge {
+  color: #141218;
+}
+
+.akari-site-notice__title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-site-notice__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
   min-inline-size: 0;
 }
 
-.akari-site-notice__code {
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  font-size: 0.9em;
+.akari-site-notice__text {
+  min-inline-size: 0;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 88%, transparent);
 }
 
-.akari-site-notice__link,
-.akari-site-notice__cta {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
-  color: var(--md-sys-color-primary, #6750a4);
+.akari-site-notice__code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--_notice-accent) 12%, transparent);
+  color: var(--_notice-accent);
+  font-size: 0.88em;
+  font-weight: 600;
+}
+
+.akari-site-notice__link {
+  color: var(--_notice-accent);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.akari-site-notice__cta m3e-icon {
+.akari-site-notice__cta {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 10px 3px 11px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--_notice-accent) 14%, transparent);
+  color: var(--_notice-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+  text-decoration: none;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+}
+
+.akari-site-notice__cta:hover {
+  background: color-mix(in srgb, var(--_notice-accent) 22%, transparent);
+}
+
+.akari-site-notice__cta:focus-visible {
+  outline: 2px solid var(--_notice-accent);
+  outline-offset: 2px;
+}
+
+.akari-site-notice__cta-icon {
   --m3e-icon-size: 14px;
+  transition: transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-site-notice__cta:hover .akari-site-notice__cta-icon {
+  transform: translateX(2px);
+}
+
+:dir(rtl) .akari-site-notice__cta:hover .akari-site-notice__cta-icon,
+[dir='rtl'] .akari-site-notice__cta:hover .akari-site-notice__cta-icon {
+  transform: translateX(-2px);
+}
+
+/* Trailing controls & expanding-capsule progress stepper */
+.akari-site-notice__trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.akari-site-notice__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.akari-site-notice__step-arrow {
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 72%, transparent);
+  cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+}
+
+.akari-site-notice__step-arrow:hover {
+  background: color-mix(in srgb, var(--_notice-accent) 14%, transparent);
+  color: var(--_notice-accent);
+}
+
+.akari-site-notice__step-arrow:focus-visible {
+  outline: 2px solid var(--_notice-accent);
+  outline-offset: 2px;
+}
+
+.akari-site-notice__step-arrow m3e-icon {
+  --m3e-icon-size: 16px;
+}
+
+.akari-site-notice__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.akari-site-notice__dot {
+  position: relative;
+  inline-size: 7px;
+  block-size: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--_notice-accent) 26%, transparent);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    inline-size var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+}
+
+.akari-site-notice__dot:hover {
+  background: color-mix(in srgb, var(--_notice-accent) 44%, transparent);
+}
+
+.akari-site-notice__dot:focus-visible {
+  outline: 2px solid var(--_notice-accent);
+  outline-offset: 2px;
+}
+
+.akari-site-notice__dot--active {
+  inline-size: 26px;
+  background: color-mix(in srgb, var(--_notice-accent) 22%, transparent);
+}
+
+.akari-site-notice__dot-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--_notice-accent);
+  transform-origin: left center;
+  animation: akari-notice-progress var(--_notice-interval, 6000ms) linear both;
+}
+
+:dir(rtl) .akari-site-notice__dot-fill,
+[dir='rtl'] .akari-site-notice__dot-fill {
+  transform-origin: right center;
+}
+
+.akari-site-notice[data-paused] .akari-site-notice__dot-fill,
+.akari-site-notice[data-paused] .akari-site-notice__progress-bar {
+  animation-play-state: paused;
+}
+
+@keyframes akari-notice-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.akari-site-notice__progress-bar {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  block-size: 2px;
+  background: var(--_notice-accent);
+  opacity: 0.72;
+  transform-origin: left center;
+  animation: akari-notice-progress var(--_notice-interval, 6000ms) linear both;
+}
+
+:dir(rtl) .akari-site-notice__progress-bar,
+[dir='rtl'] .akari-site-notice__progress-bar {
+  transform-origin: right center;
 }
 
 .akari-site-notice__position {
   flex: none;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.78;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 70%, transparent);
 }
 
 .akari-site-notice__actions {
@@ -384,14 +1018,43 @@ onBeforeUnmount(clearRotationTimer)
 }
 
 .akari-site-notice__btn {
-  --m3e-icon-button-size: 32px;
+  --m3e-icon-button-size: 30px;
   color: inherit;
+}
+
+@media (max-width: 640px) {
+  .akari-site-notice {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+
+  .akari-site-notice--type-pill {
+    border-radius: 20px;
+  }
+
+  .akari-site-notice__trailing {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .akari-site-notice,
-  .akari-site-notice__morph {
+  .akari-site-notice__glow,
+  .akari-site-notice__emblem,
+  .akari-site-notice__cta,
+  .akari-site-notice__cta-icon,
+  .akari-site-notice__dot,
+  .akari-site-notice__step-arrow,
+  .akari-site-notice__dot-fill,
+  .akari-site-notice__progress-bar {
     transition: none;
+    animation: none;
+  }
+
+  .akari-site-notice__dot-fill,
+  .akari-site-notice__progress-bar {
+    transform: scaleX(1);
   }
 }
 </style>

@@ -133,17 +133,32 @@ const SAMPLE_POSTS: ReadonlyArray<SamplePost> = [
 const SAMPLE_NOTICES: ReadonlyArray<SiteNoticeItem> = [
   {
     id: 'v040',
+    kind: 'release',
+    badge: 'v0.4.0',
+    title: 'New Release',
+    accentColor: '#6750A4',
+    accentColorDark: '#D0BCFF',
     text: 'Blog primitives and State Motion curves are ready in `v0.4.0`.',
     href: 'https://example.com/releases/0.4.0',
     linkLabel: 'Release notes',
   },
   {
     id: 'a11y',
-    text: 'Hover or focus this notice banner to pause auto-rotation (WCAG 2.2.2).',
+    kind: 'tip',
+    badge: 'WCAG 2.2.2',
+    title: 'Accessibility',
+    accentColor: '#006874',
+    accentColorDark: '#4FD8EB',
+    text: 'Hover, focus, or press Arrow keys to navigate and pause auto-rotation.',
   },
   {
     id: 'curves',
-    text: 'Try switching curve presets above to compare `expressive` vs `calm` timing.',
+    kind: 'announcement',
+    badge: 'Motion',
+    title: 'Physics Lab',
+    accentColor: '#9C4146',
+    accentColorDark: '#FFB3B4',
+    text: 'Switch curve presets above to compare `expressive` vs `calm` timing.',
   },
 ]
 
@@ -504,7 +519,13 @@ async function triggerInvalidPageShake(): Promise<void> {
 const POST_CARD_TYPES = ['elevated', 'filled', 'outlined'] as const
 const COVER_POSITIONS = ['auto', 'top', 'side', 'end', 'overlay'] as const
 const PAGINATION_TYPES = ['pill', 'minimal'] as const
-const NOTICE_TYPES = ['inline', 'floating'] as const
+const NOTICE_TYPES = ['inline', 'floating', 'pill', 'spotlight'] as const
+const NOTICE_TYPE_OPTIONS = [
+  { value: 'inline', label: 'inline' },
+  { value: 'floating', label: 'floating' },
+  { value: 'pill', label: 'pill' },
+  { value: 'spotlight', label: 'spotlight' },
+] as const
 const DOWNLOAD_TYPES = ['tonal', 'outlined'] as const
 const REGION_OPTIONS = ['auto', 'APAC', 'EU'] as const
 const LICENSE_TYPES = ['tonal', 'outlined'] as const
@@ -769,7 +790,14 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
       </div>
 
       <div class="bm-demo-block">
-        <h3 class="bm-subhead">SiteNotice</h3>
+        <div class="bm-section-head">
+          <h3 class="bm-subhead">SiteNotice</h3>
+          <WbSegmented
+            v-model="noticeType"
+            :options="NOTICE_TYPE_OPTIONS"
+            aria-label="SiteNotice style"
+          />
+        </div>
         <SiteNotice
           v-model:open="noticeOpen"
           :notices="SAMPLE_NOTICES"

@@ -64,7 +64,10 @@ export interface AkariComponentVariants {
     [key: string]: unknown
   }
   LicenseCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
-  SiteNotice?: { type?: 'floating' | 'inline'; [key: string]: unknown }
+  SiteNotice?: {
+    type?: 'inline' | 'floating' | 'pill' | 'spotlight'
+    [key: string]: unknown
+  }
   DownloadCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
   LinkCardGrid?: {
     type?: 'compact' | 'cover' | 'post'

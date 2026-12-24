@@ -459,6 +459,102 @@ describe('SiteNotice', () => {
     expect(container.querySelector('code')?.textContent).toBe('code')
     expect(container.querySelector('a')).toBeNull()
   })
+
+  it('supports inline, floating, pill, and spotlight variants, kind/badge/title/accentColor, stepper dots, keyboard arrows, and elapsed-time pause/resume', async () => {
+    vi.useFakeTimers()
+    for (const type of ['inline', 'floating', 'pill', 'spotlight'] as const) {
+      const { container } = mountApp(
+        defineComponent({
+          setup() {
+            return () =>
+              h(SiteNotice, {
+                type,
+                notices: [
+                  {
+                    id: 'rel',
+                    kind: 'release',
+                    badge: 'v0.4.0',
+                    title: 'Release',
+                    accentColor: '#6750A4',
+                    text: 'Shipped new curves.',
+                    href: '/releases',
+                    linkLabel: 'Notes',
+                  },
+                  {
+                    id: 'tip',
+                    kind: 'tip',
+                    badge: 'Tip',
+                    text: 'Press arrows to jump.',
+                  },
+                ],
+              })
+          },
+        }),
+      )
+      const aside = container.querySelector('.akari-site-notice') as HTMLElement
+      expect(aside.getAttribute('data-type')).toBe(type)
+      expect(aside.getAttribute('data-kind')).toBe('release')
+      expect(aside.textContent).toContain('v0.4.0')
+      expect(aside.textContent).toContain('Release')
+      expect(aside.getAttribute('style')).toContain('--akari-notice-accent: #6750A4')
+      if (type === 'spotlight') {
+        expect(aside.getAttribute('data-akari-pattern')).toBe('dots')
+        expect(aside.querySelectorAll('.akari-site-notice__step-arrow')).toHaveLength(2)
+      }
+      if (type === 'floating') {
+        expect(aside.querySelector('.akari-site-notice__progress-bar')).not.toBeNull()
+      }
+    }
+
+    const changes: number[] = []
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(SiteNotice, {
+              type: 'spotlight',
+              intervalMs: 1000,
+              notices: ['One', 'Two', 'Three'],
+              onChange: (idx: number) => changes.push(idx),
+            })
+        },
+      }),
+    )
+
+    // Dot click jumps directly and emits change
+    const dots = container.querySelectorAll<HTMLButtonElement>('.akari-site-notice__dot')
+    expect(dots).toHaveLength(3)
+    dots[2]!.click()
+    await nextTick()
+    expect(container.textContent).toContain('Three')
+    expect(changes).toEqual([2])
+
+    // ArrowRight / ArrowLeft keyboard navigation
+    const aside = container.querySelector('.akari-site-notice') as HTMLElement
+    aside.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await nextTick()
+    expect(container.textContent).toContain('One')
+    aside.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    await nextTick()
+    expect(container.textContent).toContain('Three')
+
+    // Elapsed-time pause/resume mid-interval: advance 400ms, pause 2000ms, resume -> rotates after exact remaining 600ms
+    vi.advanceTimersByTime(400)
+    aside.dispatchEvent(new Event('mouseenter'))
+    await nextTick()
+    vi.advanceTimersByTime(2000)
+    await nextTick()
+    expect(container.textContent).toContain('Three')
+
+    aside.dispatchEvent(new Event('mouseleave'))
+    await nextTick()
+    vi.advanceTimersByTime(599)
+    await nextTick()
+    expect(container.textContent).toContain('Three')
+    vi.advanceTimersByTime(1)
+    await nextTick()
+    expect(container.textContent).toContain('One')
+  })
 })
 
 describe('DownloadCard', () => {

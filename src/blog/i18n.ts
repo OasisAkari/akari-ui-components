@@ -38,6 +38,9 @@ export interface BlogNoticeMessages extends Record<string, string> {
   resume: string
   dismiss: string
   position: string
+  prev: string
+  next: string
+  goTo: string
 }
 
 export interface BlogDownloadMessages extends Record<string, string> {
@@ -234,6 +237,9 @@ export const BLOG_NOTICE_LOCALES: AkariLocaleBundle<BlogNoticeMessages> = {
     resume: 'Resume announcements',
     dismiss: 'Dismiss announcement',
     position: '{current} / {total}',
+    prev: 'Previous announcement',
+    next: 'Next announcement',
+    goTo: 'Show announcement {index} of {total}',
   },
   zh: {
     regionLabel: '站点公告',
@@ -241,6 +247,9 @@ export const BLOG_NOTICE_LOCALES: AkariLocaleBundle<BlogNoticeMessages> = {
     resume: '继续轮播',
     dismiss: '关闭公告',
     position: '{current} / {total}',
+    prev: '上一条公告',
+    next: '下一条公告',
+    goTo: '查看第 {index} 条公告（共 {total} 条）',
   },
   ja: {
     regionLabel: 'サイトのお知らせ',
@@ -248,6 +257,9 @@ export const BLOG_NOTICE_LOCALES: AkariLocaleBundle<BlogNoticeMessages> = {
     resume: '自動切り替えを再開',
     dismiss: 'お知らせを閉じる',
     position: '{current} / {total}',
+    prev: '前のお知らせ',
+    next: '次のお知らせ',
+    goTo: '{total} 件中 {index} 件目のお知らせを表示',
   },
   ko: {
     regionLabel: '사이트 공지',
@@ -255,6 +267,9 @@ export const BLOG_NOTICE_LOCALES: AkariLocaleBundle<BlogNoticeMessages> = {
     resume: '공지 자동 전환 재개',
     dismiss: '공지 닫기',
     position: '{current} / {total}',
+    prev: '이전 공지',
+    next: '다음 공지',
+    goTo: '{total}개 중 {index}번째 공지 보기',
   },
   fr: {
     regionLabel: 'Annonces du site',
@@ -262,6 +277,9 @@ export const BLOG_NOTICE_LOCALES: AkariLocaleBundle<BlogNoticeMessages> = {
     resume: 'Reprendre les annonces',
     dismiss: "Fermer l'annonce",
     position: '{current} / {total}',
+    prev: 'Annonce précédente',
+    next: 'Annonce suivante',
+    goTo: "Afficher l'annonce {index} sur {total}",
   },
   ar: {
     regionLabel: 'إعلانات الموقع',
@@ -269,6 +287,9 @@ export const BLOG_NOTICE_LOCALES: AkariLocaleBundle<BlogNoticeMessages> = {
     resume: 'استئناف الإعلانات',
     dismiss: 'إغلاق الإعلان',
     position: '{current} / {total}',
+    prev: 'الإعلان السابق',
+    next: 'الإعلان التالي',
+    goTo: 'عرض الإعلان {index} من {total}',
   },
 }
 
