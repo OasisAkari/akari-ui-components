@@ -244,6 +244,8 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
   --akari-light-opacity: inherit;
+  --akari-light-bleed: inherit;
+  --akari-light-bleed-mix: inherit;
   position: absolute;
   inset: 0;
   z-index: 1;

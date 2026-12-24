@@ -12,6 +12,7 @@ import {
   usePointerLight,
   useTabIndicator,
 } from '../../src/motion'
+import { parseCssColorToOklab } from '../../src/motion/usePointerLight'
 
 const cleanups: Array<() => void> = []
 
@@ -504,6 +505,154 @@ describe('usePointerLight', () => {
     expect(outerBefore).toBeGreaterThan(0.2)
     expect(Math.abs(outerAfter - outerBefore)).toBeLessThan(0.02)
     expect(Math.abs(innerAfter - innerBefore)).toBeLessThan(0.02)
+  })
+
+  it('parses CSS color formats into perceptual OKLab coordinates', () => {
+    const hex = parseCssColorToOklab('#d0bcff')
+    const rgb = parseCssColorToOklab('rgb(208, 188, 255)')
+    const srgb = parseCssColorToOklab('color(srgb 0.8157 0.7373 1)')
+    const oklab = parseCssColorToOklab('oklab(0.75 -0.1 0.05)')
+    const oklch = parseCssColorToOklab('oklch(75% 0.12 180deg)')
+    const withNone = parseCssColorToOklab('oklab(0.7 none 0.08)')
+    const srgbNone = parseCssColorToOklab('color(srgb none 0.5 1)')
+
+    expect(hex).not.toBeNull()
+    expect(rgb).not.toBeNull()
+    expect(srgb).not.toBeNull()
+    expect(hex!.L).toBeCloseTo(rgb!.L, 3)
+    expect(hex!.a).toBeCloseTo(rgb!.a, 3)
+    expect(hex!.b).toBeCloseTo(rgb!.b, 3)
+    expect(hex!.L).toBeCloseTo(srgb!.L, 3)
+    expect(oklab).toEqual({ L: 0.75, a: -0.1, b: 0.05 })
+    expect(oklch!.L).toBeCloseTo(0.75, 3)
+    expect(oklch!.a).toBeCloseTo(-0.12, 3)
+    expect(oklch!.b).toBeCloseTo(0, 3)
+    expect(withNone).toEqual({ L: 0.7, a: 0, b: 0.08 })
+    expect(srgbNone).not.toBeNull()
+    expect(parseCssColorToOklab('')).toBeNull()
+    expect(parseCssColorToOklab('not-a-color')).toBeNull()
+  })
+
+  it('blends distinct adjacent surface colors via OKLab and caches computed color reads', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const cardA = ref<HTMLElement | null>(null)
+    const cardB = ref<HTMLElement | null>(null)
+    const cardSame = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () =>
+            h('div', { ref: surface }, [
+              h('div', { ref: cardA, 'data-akari-lit': 'custom' }),
+              h('div', { ref: cardB, 'data-akari-lit': 'custom' }),
+              h('div', { ref: cardSame, 'data-akari-lit': 'custom' }),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    cardA.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 150, right: 200, bottom: 150 }) as DOMRect
+    cardB.value!.getBoundingClientRect = () =>
+      ({ left: 220, top: 0, width: 200, height: 150, right: 420, bottom: 150 }) as DOMRect
+    cardSame.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 1000, width: 200, height: 150, right: 200, bottom: 1150 }) as DOMRect
+
+    cardA.value!.style.setProperty('--akari-energy-source', '#d0bcff')
+    cardB.value!.style.setProperty('--akari-energy-source', '#4fd8eb')
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // Sit in the 20px gap between distinct-color Card A & Card B -> mutual ~48% bleed
+    surface.value!.dispatchEvent(makeMove(210, 75))
+    rafCallbacks.shift()!(16)
+
+    const mixA = Number.parseInt(cardA.value!.style.getPropertyValue('--akari-light-bleed-mix'), 10)
+    const mixB = Number.parseInt(cardB.value!.style.getPropertyValue('--akari-light-bleed-mix'), 10)
+    expect(mixA).toBeGreaterThanOrEqual(40)
+    expect(mixA).toBeLessThanOrEqual(54)
+    expect(mixB).toBeGreaterThanOrEqual(40)
+    expect(mixB).toBeLessThanOrEqual(54)
+    expect(cardA.value!.style.getPropertyValue('--akari-light-bleed')).toMatch(/^oklab\(/)
+    expect(cardB.value!.style.getPropertyValue('--akari-light-bleed')).toMatch(/^oklab\(/)
+    expect(cardA.value!.style.getPropertyValue('--akari-light-bleed')).not.toBe(
+      cardB.value!.style.getPropertyValue('--akari-light-bleed'),
+    )
+
+    // Move far inside Card A (> 112px from Card B) -> bleed resets cleanly to 0%
+    cardA.value!.dispatchEvent(makeMove(40, 75))
+    rafCallbacks.shift()!(32)
+    expect(cardA.value!.style.getPropertyValue('--akari-light-bleed-mix')).toBe('0%')
+
+    // Same-color neighbors perform zero bleed writes (separate mount to start with fresh color cache)
+    const host2 = document.createElement('div')
+    document.body.appendChild(host2)
+    const surface2 = ref<HTMLElement | null>(null)
+    const sameA = ref<HTMLElement | null>(null)
+    const sameB = ref<HTMLElement | null>(null)
+    const app2 = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface2)
+          return () =>
+            h('div', { ref: surface2 }, [
+              h('div', { ref: sameA, 'data-akari-lit': 'custom' }),
+              h('div', { ref: sameB, 'data-akari-lit': 'custom' }),
+            ])
+        },
+      }),
+    )
+    app2.mount(host2)
+    await nextTick()
+    cleanups.push(() => {
+      app2.unmount()
+      host2.remove()
+    })
+
+    sameA.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 150, right: 200, bottom: 150 }) as DOMRect
+    sameB.value!.getBoundingClientRect = () =>
+      ({ left: 220, top: 0, width: 200, height: 150, right: 420, bottom: 150 }) as DOMRect
+
+    const computedMock = vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          getPropertyValue: (prop: string) => (prop === '--akari-energy-probe' ? '#d0bcff' : ''),
+        }) as CSSStyleDeclaration,
+    )
+
+    surface2.value!.dispatchEvent(makeMove(209, 75))
+    rafCallbacks.shift()!(48)
+    const callsAfterFirst = computedMock.mock.calls.length
+    expect(callsAfterFirst).toBe(2)
+    expect(sameA.value!.style.getPropertyValue('--akari-light-bleed-mix')).toBe('')
+    expect(sameB.value!.style.getPropertyValue('--akari-light-bleed-mix')).toBe('')
+
+    // Subsequent frame reuses color cache (zero extra getComputedStyle calls)
+    surface2.value!.dispatchEvent(makeMove(211, 75))
+    rafCallbacks.shift()!(64)
+    expect(computedMock.mock.calls.length).toBe(callsAfterFirst)
   })
 })
 

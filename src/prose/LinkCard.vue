@@ -425,12 +425,26 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   --akari-light-alpha: inherit;
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
+  --akari-light-bleed: inherit;
+  --akari-light-bleed-mix: inherit;
 }
 
 .link-card--surface-luminous.link-card--type-cover[data-akari-lit-hover] .link-card__media--cover::before {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   --akari-light-soft: inherit;
+  --akari-light-bleed: inherit;
+  --akari-light-bleed-mix: inherit;
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
   content: '';
   position: absolute;
   inset: 0;
@@ -438,8 +452,9 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   pointer-events: none;
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 5%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 2.2%), transparent) 48%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.2%), transparent) 70%,
       transparent 100%
     ) calc(var(--akari-light-x, -999px) - 210px)
       calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
@@ -450,8 +465,9 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   .link-card__media--cover::before {
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 7%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 3%), transparent) 48%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.8%), transparent) 70%,
       transparent 100%
     ) calc(var(--akari-light-x, -999px) - 210px)
       calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
@@ -465,6 +481,28 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   --akari-light-alpha: inherit;
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
+  --akari-light-bleed: inherit;
+  --akari-light-bleed-mix: inherit;
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 54%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    var(--_lit-shift)
+  );
   content: '';
   position: absolute;
   inset: 0;
@@ -482,10 +520,10 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   mask-composite: exclude;
   background: radial-gradient(
       ellipse closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-bevel-shoulder, var(--akari-energy-shift)) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
-      color-mix(in oklab, var(--akari-energy-shift) var(--akari-light-mid, 0%), transparent) 48%,
-      color-mix(in oklab, var(--akari-energy-spark) var(--akari-light-sheen, 0%), transparent) 74%,
+      color-mix(in oklab, var(--_lit-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
+      color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
+      color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
       transparent 100%
     ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
       calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /

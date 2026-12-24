@@ -28,7 +28,160 @@ export const DEFAULT_LIGHT_PROXIMITY_PX = 88
 export const DEFAULT_SOFT_RADIUS_PX = 210
 
 const RECT_CACHE_MAX_AGE_MS = 200
+const COLOR_CACHE_MAX_AGE_MS = 2000
 const VT_CAPTURING_ATTRIBUTE = 'data-akari-vt-capturing'
+
+export interface OklabColor {
+  L: number
+  a: number
+  b: number
+}
+
+function srgbToLinear(c: number): number {
+  const sign = c < 0 ? -1 : 1
+  const abs = Math.abs(c)
+  return sign * (abs <= 0.04045 ? abs / 12.92 : Math.pow((abs + 0.055) / 1.055, 2.4))
+}
+
+function linearSrgbToOklab(r: number, g: number, b: number): OklabColor {
+  const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+  const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+  const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+  const l_ = Math.cbrt(l)
+  const m_ = Math.cbrt(m)
+  const s_ = Math.cbrt(s)
+  return {
+    L: 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_,
+    a: 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_,
+    b: 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_,
+  }
+}
+
+function parseChannel(token: string, percentScale = 1): number | null {
+  const t = token.trim().toLowerCase()
+  if (t === 'none') return 0
+  if (t.endsWith('%')) {
+    const n = Number.parseFloat(t.slice(0, -1))
+    return Number.isFinite(n) ? (n / 100) * percentScale : null
+  }
+  const n = Number.parseFloat(t)
+  return Number.isFinite(n) ? n : null
+}
+
+function parseAngleRad(token: string): number | null {
+  const t = token.trim().toLowerCase()
+  if (t === 'none') return 0
+  if (t.endsWith('rad')) {
+    const n = Number.parseFloat(t.slice(0, -3))
+    return Number.isFinite(n) ? n : null
+  }
+  if (t.endsWith('turn')) {
+    const n = Number.parseFloat(t.slice(0, -4))
+    return Number.isFinite(n) ? n * Math.PI * 2 : null
+  }
+  if (t.endsWith('grad')) {
+    const n = Number.parseFloat(t.slice(0, -4))
+    return Number.isFinite(n) ? (n * Math.PI) / 200 : null
+  }
+  const deg = t.endsWith('deg') ? Number.parseFloat(t.slice(0, -3)) : Number.parseFloat(t)
+  return Number.isFinite(deg) ? (deg * Math.PI) / 180 : null
+}
+
+/**
+ * Parses common CSS color serializations (`#hex`, `rgb()/rgba()`, `color(srgb|srgb-linear|display-p3 ...)`,
+ * `oklab()`, `oklch()`) into perceptual OKLab coordinates for neighbor edge blending.
+ */
+export function parseCssColorToOklab(raw: string): OklabColor | null {
+  const value = raw.trim().toLowerCase()
+  if (!value) return null
+
+  if (value.startsWith('#')) {
+    const hex = value.slice(1)
+    let r: number
+    let g: number
+    let b: number
+    if (hex.length === 3 || hex.length === 4) {
+      r = Number.parseInt(hex[0]! + hex[0]!, 16)
+      g = Number.parseInt(hex[1]! + hex[1]!, 16)
+      b = Number.parseInt(hex[2]! + hex[2]!, 16)
+    } else if (hex.length === 6 || hex.length === 8) {
+      r = Number.parseInt(hex.slice(0, 2), 16)
+      g = Number.parseInt(hex.slice(2, 4), 16)
+      b = Number.parseInt(hex.slice(4, 6), 16)
+    } else {
+      return null
+    }
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return null
+    return linearSrgbToOklab(srgbToLinear(r / 255), srgbToLinear(g / 255), srgbToLinear(b / 255))
+  }
+
+  const fnMatch = /^([a-z0-9-]+)\(([^)]+)\)$/.exec(value)
+  if (!fnMatch) return null
+  const fn = fnMatch[1]!
+  const body = fnMatch[2]!.split('/')[0]!.trim()
+
+  if (fn === 'rgb' || fn === 'rgba') {
+    const parts = body.split(/[\s,]+/).filter(Boolean)
+    if (parts.length < 3) return null
+    const rRaw = parseChannel(parts[0]!, 255)
+    const gRaw = parseChannel(parts[1]!, 255)
+    const bRaw = parseChannel(parts[2]!, 255)
+    if (rRaw === null || gRaw === null || bRaw === null) return null
+    return linearSrgbToOklab(
+      srgbToLinear(rRaw / 255),
+      srgbToLinear(gRaw / 255),
+      srgbToLinear(bRaw / 255),
+    )
+  }
+
+  if (fn === 'color') {
+    const parts = body.split(/\s+/).filter(Boolean)
+    if (parts.length < 4) return null
+    const space = parts[0]!
+    const c1 = parseChannel(parts[1]!, 1)
+    const c2 = parseChannel(parts[2]!, 1)
+    const c3 = parseChannel(parts[3]!, 1)
+    if (c1 === null || c2 === null || c3 === null) return null
+    if (space === 'srgb') {
+      return linearSrgbToOklab(srgbToLinear(c1), srgbToLinear(c2), srgbToLinear(c3))
+    }
+    if (space === 'srgb-linear') {
+      return linearSrgbToOklab(c1, c2, c3)
+    }
+    if (space === 'display-p3') {
+      const pr = srgbToLinear(c1)
+      const pg = srgbToLinear(c2)
+      const pb = srgbToLinear(c3)
+      const r = 1.2249401 * pr - 0.2249401 * pg
+      const g = -0.0420569 * pr + 1.0420569 * pg
+      const b = -0.0196376 * pr - 0.0786361 * pg + 1.0982735 * pb
+      return linearSrgbToOklab(r, g, b)
+    }
+    return null
+  }
+
+  if (fn === 'oklab') {
+    const parts = body.split(/\s+/).filter(Boolean)
+    if (parts.length < 3) return null
+    const L = parseChannel(parts[0]!, 1)
+    const a = parseChannel(parts[1]!, 0.4)
+    const b = parseChannel(parts[2]!, 0.4)
+    if (L === null || a === null || b === null) return null
+    return { L, a, b }
+  }
+
+  if (fn === 'oklch') {
+    const parts = body.split(/\s+/).filter(Boolean)
+    if (parts.length < 3) return null
+    const L = parseChannel(parts[0]!, 1)
+    const c = parseChannel(parts[1]!, 0.4)
+    const h = parseAngleRad(parts[2]!)
+    if (L === null || c === null || h === null) return null
+    return { L, a: c * Math.cos(h), b: c * Math.sin(h) }
+  }
+
+  return null
+}
 
 export interface PointerLightOptions {
   /** CSS selector matching lit surfaces inside the container. Defaults to `'[data-akari-lit]'`. */
@@ -53,6 +206,8 @@ interface WrittenLight {
   mid?: number
   sheen?: number
   opacity?: number
+  bleed?: string
+  bleedMix?: number
 }
 
 function isVtCapturing(): boolean {
@@ -86,16 +241,52 @@ export function usePointerLight(
   let lastHoverState: boolean | null = null
   const tracked = new Set<HTMLElement>()
   const rectCache = new Map<HTMLElement, DOMRect>()
+  const colorCache = new Map<HTMLElement, { color: OklabColor | null; readAt: number }>()
   const litSet = new Set<HTMLElement>()
   const hoveredSet = new Set<HTMLElement>()
   const lastWritten = new WeakMap<HTMLElement, WrittenLight>()
   let rectsDirty = true
   let lastRectReadAt = 0
   let mutationObserver: MutationObserver | null = null
+  let rootObserver: MutationObserver | null = null
   let resizeObserver: ResizeObserver | null = null
 
   function markRectsDirty(): void {
     rectsDirty = true
+  }
+
+  function resolveCandidateColor(element: HTMLElement, now: number): OklabColor | null {
+    const cached = colorCache.get(element)
+    if (cached && now - cached.readAt <= COLOR_CACHE_MAX_AGE_MS) {
+      return cached.color
+    }
+    let color: OklabColor | null = null
+    const inlineRaw =
+      element.style.getPropertyValue('--akari-energy-probe') ||
+      element.style.getPropertyValue('--akari-energy-shift') ||
+      element.style.getPropertyValue('--akari-energy-source')
+    if (inlineRaw) {
+      color = parseCssColorToOklab(inlineRaw)
+    }
+    if (!color && typeof getComputedStyle === 'function') {
+      const computed = getComputedStyle(element)
+      for (const prop of [
+        '--akari-energy-probe',
+        '--akari-energy-shift',
+        '--akari-energy-base',
+        '--akari-energy-source',
+      ]) {
+        const raw = computed.getPropertyValue(prop)
+        if (!raw) continue
+        const parsed = parseCssColorToOklab(raw)
+        if (parsed) {
+          color = parsed
+          break
+        }
+      }
+    }
+    colorCache.set(element, { color, readAt: now })
+    return color
   }
 
   function resetRimIntensity(element: HTMLElement): void {
@@ -110,6 +301,7 @@ export function usePointerLight(
     resetRimIntensity(element)
     element.removeAttribute(LIT_HOVER_ATTRIBUTE)
     element.style.setProperty('--akari-light-soft', '0')
+    element.style.setProperty('--akari-light-bleed-mix', '0%')
     lastWritten.delete(element)
   }
 
@@ -125,6 +317,7 @@ export function usePointerLight(
   function rebuildTracked(): void {
     tracked.clear()
     rectCache.clear()
+    colorCache.clear()
     rectsDirty = true
     if (!attached) return
     if (attached.matches(selector)) {
@@ -138,6 +331,8 @@ export function usePointerLight(
   function detachObservers(): void {
     mutationObserver?.disconnect()
     mutationObserver = null
+    rootObserver?.disconnect()
+    rootObserver = null
     resizeObserver?.disconnect()
     resizeObserver = null
   }
@@ -155,6 +350,16 @@ export function usePointerLight(
         attributes: true,
         attributeFilter: simpleAttr ? [simpleAttr] : ['class', 'data-akari-lit'],
       })
+      if (typeof document !== 'undefined') {
+        rootObserver = new MutationObserver(() => {
+          colorCache.clear()
+        })
+        rootObserver.observe(document.documentElement, {
+          subtree: false,
+          attributes: true,
+          attributeFilter: ['class', 'style', 'scheme', 'data-theme'],
+        })
+      }
     }
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
@@ -229,6 +434,8 @@ export function usePointerLight(
       vLen: number
       rawEdge: number
       soft: number
+      emit: number
+      color: OklabColor | null
     }
 
     const candidates: LightCandidate[] = []
@@ -338,6 +545,16 @@ export function usePointerLight(
         continue
       }
 
+      const bleedReach = Math.min(112, Math.max(48, Math.round(minAxis * 1.25)))
+      let emit = 0
+      if (outDist === 0) {
+        emit = 1
+      } else if (outDist < bleedReach) {
+        const bu = outDist / bleedReach
+        const bc = 1 - bu * bu
+        emit = bc * bc
+      }
+
       candidates.push({
         element,
         lx,
@@ -354,6 +571,8 @@ export function usePointerLight(
         vLen,
         rawEdge,
         soft,
+        emit,
+        color: resolveCandidateColor(element, now),
       })
       if (rawEdge > 0.004) {
         totalEdge += rawEdge
@@ -375,6 +594,46 @@ export function usePointerLight(
       if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
 
       const edgeEased = rawEdge * edgeScale
+
+      // Blend adjacent surfaces' distinct OKLab colors across narrow gaps with zero extra CSS layers.
+      let bleedMix = 0
+      let bleed = prev.bleed
+      const selfColor = candidate.color
+      if (selfColor && candidates.length > 1 && (soft > 0.004 || edgeEased > 0.004)) {
+        let wOther = 0
+        let lSum = 0
+        let aSum = 0
+        let bSum = 0
+        for (const other of candidates) {
+          if (other === candidate || other.emit <= 0.005 || !other.color) continue
+          const diff = Math.hypot(
+            other.color.L - selfColor.L,
+            other.color.a - selfColor.a,
+            other.color.b - selfColor.b,
+          )
+          if (diff < 0.015) continue
+          wOther += other.emit
+          lSum += other.emit * other.color.L
+          aSum += other.emit * other.color.a
+          bSum += other.emit * other.color.b
+        }
+        if (wOther > 0.005) {
+          const ratio = wOther / (Math.max(0.15, candidate.emit) + wOther)
+          bleedMix = Math.round(Math.min(54, ratio * 96))
+          if (bleedMix > 0) {
+            const lAvg = Math.round((lSum / wOther) * 1000) / 1000
+            const aAvg = Math.round((aSum / wOther) * 1000) / 1000
+            const bAvg = Math.round((bSum / wOther) * 1000) / 1000
+            bleed = `oklab(${lAvg} ${aAvg} ${bAvg})`
+          }
+        }
+      }
+      if (bleedMix > 0 && bleed) {
+        if (prev.bleed !== bleed) style.setProperty('--akari-light-bleed', bleed)
+        if (prev.bleedMix !== bleedMix) style.setProperty('--akari-light-bleed-mix', `${bleedMix}%`)
+      } else if ((prev.bleedMix ?? 0) !== 0) {
+        style.setProperty('--akari-light-bleed-mix', '0%')
+      }
 
       if (soft > 0.004) {
         if (prev.soft !== soft) style.setProperty('--akari-light-soft', `${soft}`)
@@ -399,6 +658,8 @@ export function usePointerLight(
           mid: 0,
           sheen: 0,
           opacity: 0,
+          bleed,
+          bleedMix,
         })
         continue
       }
@@ -438,6 +699,8 @@ export function usePointerLight(
         mid,
         sheen,
         opacity,
+        bleed,
+        bleedMix,
       })
       nextLit.add(element)
     }
@@ -540,6 +803,7 @@ export function usePointerLight(
     attached = null
     tracked.clear()
     rectCache.clear()
+    colorCache.clear()
     clearLit()
     lastHoverState = null
     if (typeof window !== 'undefined') {
