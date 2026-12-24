@@ -580,7 +580,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 .akari-article-header__body {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 12px;

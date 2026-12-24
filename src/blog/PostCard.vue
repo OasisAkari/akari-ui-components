@@ -565,6 +565,7 @@ function onCategoryClick(category: string): void {
 }
 
 .akari-post-card__body {
+  z-index: 2;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -585,7 +586,6 @@ function onCategoryClick(category: string): void {
 }
 
 .akari-post-card--cover-overlay .akari-post-card__body {
-  position: relative;
   z-index: 2;
   flex: 0 1 auto;
   color: #fff;

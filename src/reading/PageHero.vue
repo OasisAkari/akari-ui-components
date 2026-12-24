@@ -426,6 +426,7 @@ watch([src, darkSrc], async () => {
 }
 
 .akari-page-hero__text {
+  z-index: 2;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -611,6 +612,7 @@ watch([src, darkSrc], async () => {
 }
 
 .akari-page-hero__media {
+  z-index: 1;
   overflow: hidden;
   background-color: var(
     --_background,

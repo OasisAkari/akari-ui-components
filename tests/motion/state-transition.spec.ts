@@ -374,8 +374,8 @@ describe('useSharedAnchor & view-transition driver', () => {
     expect(styleText).toContain('::view-transition-new(akari-vt-subtitle):only-child')
     expect(styleText).toContain('akari-vt-enter-up')
     expect(styleText).toContain('::view-transition-old(akari-vt-title)')
-    expect(styleText).toContain('akari-vt-fade-out 120ms')
-    expect(styleText).toContain('akari-vt-fade-in 240ms cubic-bezier(0, 0, 0.2, 1) 50ms')
+    expect(styleText).toContain('akari-vt-fade-out 210ms cubic-bezier(0.3, 0, 0.8, 1)')
+    expect(styleText).toContain('akari-vt-fade-in 260ms cubic-bezier(0.2, 0, 0, 1) both')
     expect(registry.getById('hero-1').find((e) => e.slot === 'title')?.element.hasAttribute('data-akari-vt-role')).toBe(false)
 
     resolveFinished()
@@ -515,6 +515,102 @@ describe('useSharedAnchor & view-transition driver', () => {
     resolveFinished()
     await runPromise
   })
+
+  it('enforces explicit VT z-index hierarchy so entering hero-plate and cover never occlude title or chips', async () => {
+    const registry = createSharedAnchorRegistry()
+    const expanded = ref(false)
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        const updateCallbackDone = Promise.resolve().then(() => callback())
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const Outgoing = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'z-1', slot: 'surface', kind: 'box' })
+        const cover = useSharedAnchor({ id: 'z-1', slot: 'cover', kind: 'media' })
+        const title = useSharedAnchor({ id: 'z-1', slot: 'title', kind: 'text' })
+        const categories = useSharedAnchor({ id: 'z-1', slot: 'categories', kind: 'text' })
+        return () =>
+          h('div', [
+            h('div', { ref: (el) => { surface.anchorRef.value = el as HTMLElement | null } }),
+            h('div', { ref: (el) => { cover.anchorRef.value = el as HTMLElement | null } }),
+            h('span', { ref: (el) => { title.anchorRef.value = el as HTMLElement | null } }, 'Title'),
+            h('div', { ref: (el) => { categories.anchorRef.value = el as HTMLElement | null } }, 'Chips'),
+          ])
+      },
+    })
+
+    const Incoming = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'z-1', slot: 'surface', kind: 'box' })
+        const heroPlate = useSharedAnchor({ id: 'z-1', slot: 'hero-plate', kind: 'box' })
+        const cover = useSharedAnchor({ id: 'z-1', slot: 'cover', kind: 'media' })
+        const subtitle = useSharedAnchor({ id: 'z-1', slot: 'subtitle', kind: 'content' })
+        const title = useSharedAnchor({ id: 'z-1', slot: 'title', kind: 'text' })
+        const categories = useSharedAnchor({ id: 'z-1', slot: 'categories', kind: 'text' })
+        return () =>
+          h('div', [
+            h('div', { ref: (el) => { surface.anchorRef.value = el as HTMLElement | null } }),
+            h('div', { ref: (el) => { heroPlate.anchorRef.value = el as HTMLElement | null } }),
+            h('div', { ref: (el) => { cover.anchorRef.value = el as HTMLElement | null } }),
+            h('p', { ref: (el) => { subtitle.anchorRef.value = el as HTMLElement | null } }, 'Sub'),
+            h('h1', { ref: (el) => { title.anchorRef.value = el as HTMLElement | null } }, 'Title'),
+            h('div', { ref: (el) => { categories.anchorRef.value = el as HTMLElement | null } }, 'Chips'),
+          ])
+      },
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => (expanded.value ? h(Incoming) : h(Outgoing))
+        },
+      }),
+    )
+
+    await nextTick()
+    const runPromise = transitionApi.run({
+      driver: 'view-transition',
+      sharedId: 'z-1',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 500 },
+      mutate: () => {
+        expanded.value = true
+      },
+    })
+
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
+    expect(styleText).toMatch(/::view-transition-group\(akari-vt-surface\)\s*\{\s*z-index:\s*10;/)
+    expect(styleText).toMatch(/::view-transition-group\(akari-vt-hero-plate\)\s*\{\s*z-index:\s*20;/)
+    expect(styleText).toMatch(/::view-transition-group\(akari-vt-cover\)\s*\{\s*z-index:\s*25;/)
+    expect(styleText).toMatch(/::view-transition-group\(akari-vt-subtitle\)\s*\{\s*z-index:\s*40;/)
+    expect(styleText).toMatch(/::view-transition-group\(akari-vt-title\)\s*\{\s*z-index:\s*50;/)
+    expect(styleText).toMatch(/::view-transition-group\(akari-vt-categories\)\s*\{\s*z-index:\s*50;/)
+
+    resolveFinished()
+    await runPromise
+  })
 })
 
 describe('FLIP driver, non-stretching text, interruption & reduced motion', () => {
@@ -643,7 +739,7 @@ describe('FLIP driver, non-stretching text, interruption & reduced motion', () =
 
     const contentCall = animateCalls.find((c) => c.el === content && c.keyframes[0]?.opacity === 0)
     expect(contentCall?.keyframes[1]?.opacity).toBe(1)
-    expect(contentCall?.options.delay).toBe(90)
+    expect(contentCall?.options.delay).toBe(0)
   })
 
   it('FLIP driver applies uniform fontSize scale on text when font sizes differ', async () => {

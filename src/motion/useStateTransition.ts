@@ -67,11 +67,21 @@ interface CarrierPair {
 
 interface SlotMetaEntry {
   groupId: string
+  slot: string
   kind: SharedAnchorKind
   fromMetrics?: VisualMetrics
   toMetrics?: VisualMetrics
   fromRect?: DOMRect
   toRect?: DOMRect
+}
+
+function resolveVtZIndex(slot: string, kind: SharedAnchorKind): number {
+  if (kind === 'box') {
+    return slot.trim().toLowerCase() === 'surface' ? 10 : 20
+  }
+  if (kind === 'media') return 25
+  if (kind === 'content') return 40
+  return 50
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -487,8 +497,9 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
 
           const metrics = readVisualMetrics(entry.element)
           const rect = entry.element.getBoundingClientRect()
-          const existing = slotMeta.get(name) ?? { groupId, kind: entry.kind }
+          const existing = slotMeta.get(name) ?? { groupId, slot: entry.slot, kind: entry.kind }
           existing.groupId = groupId
+          existing.slot = entry.slot
           existing.kind = entry.kind
           if (phase === 'from') {
             existing.fromMetrics = metrics
@@ -526,12 +537,10 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         const enterDelayMs = Math.round(spatial.durationMs * 0.14)
         const enterMs = Math.max(120, Math.round(spatial.durationMs * 0.56))
         const exitMs = Math.max(80, Math.round(spatial.durationMs * 0.24))
-        const fadeOutMs = Math.max(80, Math.round(spatial.durationMs * 0.24))
-        const fadeInMs = Math.max(130, Math.round(spatial.durationMs * 0.56))
-        const fadeInDelayMs = Math.round(spatial.durationMs * 0.18)
-        const textOutMs = Math.max(75, Math.round(spatial.durationMs * 0.24))
-        const textInDelayMs = Math.round(spatial.durationMs * 0.1)
-        const textInMs = Math.max(120, Math.round(spatial.durationMs * 0.48))
+        const fadeOutMs = Math.max(110, Math.round(spatial.durationMs * 0.4))
+        const fadeInMs = Math.max(150, Math.round(spatial.durationMs * 0.56))
+        const textOutMs = Math.max(110, Math.round(spatial.durationMs * 0.42))
+        const textInMs = Math.max(140, Math.round(spatial.durationMs * 0.52))
 
         const rules: string[] = [
           `@keyframes akari-vt-fade-out { from { opacity: 1; } to { opacity: 0; } }`,
@@ -549,13 +558,14 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         }
 
         for (const [name, meta] of slotMeta) {
+          const zIndex = resolveVtZIndex(meta.slot, meta.kind)
           const isEnteringOnly = !meta.fromMetrics && Boolean(meta.toMetrics)
           const isExitingOnly = Boolean(meta.fromMetrics) && !meta.toMetrics
 
           if (isEnteringOnly) {
             const carrier = getCarrier(meta.groupId)
             rules.push(
-              `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
+              `::view-transition-group(${name}) { z-index: ${zIndex}; animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
             )
             if (carrier && meta.toRect && (meta.toRect.width > 0 || meta.toRect.height > 0)) {
               const mapped = mapRectIntoCarrier(meta.toRect, carrier.toRect, carrier.fromRect)
@@ -579,7 +589,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           if (isExitingOnly) {
             const carrier = getCarrier(meta.groupId)
             rules.push(
-              `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
+              `::view-transition-group(${name}) { z-index: ${zIndex}; animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
             )
             if (carrier && meta.fromRect && (meta.fromRect.width > 0 || meta.fromRect.height > 0)) {
               const mapped = mapRectIntoCarrier(meta.fromRect, carrier.fromRect, carrier.toRect)
@@ -598,19 +608,19 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
 
           if (meta.kind === 'content') {
             rules.push(
-              `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; overflow: clip; }`,
+              `::view-transition-group(${name}) { z-index: ${zIndex}; animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; overflow: clip; }`,
             )
             rules.push(
-              `::view-transition-old(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-out ${fadeOutMs}ms cubic-bezier(0.4, 0, 1, 1) both; }`,
+              `::view-transition-old(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-out ${fadeOutMs}ms cubic-bezier(0.3, 0, 0.8, 1) both; }`,
             )
             rules.push(
-              `::view-transition-new(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-in ${fadeInMs}ms cubic-bezier(0, 0, 0.2, 1) ${fadeInDelayMs}ms both; }`,
+              `::view-transition-new(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-in ${fadeInMs}ms cubic-bezier(0.2, 0, 0, 1) both; }`,
             )
             continue
           }
 
           rules.push(
-            `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
+            `::view-transition-group(${name}) { z-index: ${zIndex}; animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
           )
 
           if (meta.kind === 'box' || meta.kind === 'media') {
@@ -631,10 +641,10 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             )
           } else {
             rules.push(
-              `::view-transition-old(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-out ${textOutMs}ms cubic-bezier(0.4, 0, 1, 1) both; }`,
+              `::view-transition-old(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-out ${textOutMs}ms cubic-bezier(0.3, 0, 0.8, 1) both; }`,
             )
             rules.push(
-              `::view-transition-new(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-in ${textInMs}ms cubic-bezier(0, 0, 0.2, 1) ${textInDelayMs}ms both; }`,
+              `::view-transition-new(${name}) { mix-blend-mode: normal; block-size: auto; animation: akari-vt-fade-in ${textInMs}ms cubic-bezier(0.2, 0, 0, 1) both; }`,
             )
           }
         }
@@ -759,7 +769,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
 
       if (!first || last.kind === 'content') {
         const fadeInMs = Math.max(130, Math.round(spatial.durationMs * 0.56))
-        const fadeInDelayMs = Math.round(spatial.durationMs * 0.18)
+        const fadeInDelayMs = first ? 0 : Math.round(spatial.durationMs * 0.12)
         const flipCarrier = getFlipCarrier(last.groupId)
 
         if (!first && flipCarrier && (last.rect.width > 0 || last.rect.height > 0)) {
