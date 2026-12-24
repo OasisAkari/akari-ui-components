@@ -22,7 +22,7 @@ export const LIT_HOVER_ATTRIBUTE = 'data-akari-lit-hover'
 export const DEFAULT_LIT_SELECTOR = '[data-akari-lit]'
 
 /** Default distance in CSS pixels outside a surface that still excites its edge sweep. */
-export const DEFAULT_LIGHT_PROXIMITY_PX = 72
+export const DEFAULT_LIGHT_PROXIMITY_PX = 88
 
 /** Default outer radius of the continuous world-space soft glow field (`420×420`). */
 export const DEFAULT_SOFT_RADIUS_PX = 210
@@ -35,7 +35,7 @@ export interface PointerLightOptions {
   selector?: string
   /** Root attribute toggled for mouse/pen hover input. Defaults to `'data-akari-hover'`. */
   hoverAttribute?: string
-  /** Distance outside a lit surface that excites its edge rim sweep. Defaults to `72`. */
+  /** Distance outside a lit surface that excites its edge rim sweep. Defaults to `88`. */
   proximityPx?: number
   /** Outer radius in CSS pixels for the world-space soft surface glow field. Defaults to `210`. */
   softRadiusPx?: number
@@ -287,11 +287,11 @@ export function usePointerLight(
       // Scale rim ellipse axes and trigger distances proportionally to container size.
       const W = Math.max(1, box.width)
       const H = Math.max(1, box.height)
-      const rx = Math.round(Math.min(110, Math.max(28, W * 0.82)))
-      const ry = Math.round(Math.min(110, Math.max(28, H * 0.82)))
+      const rx = Math.round(Math.min(136, Math.max(38, W * 0.9)))
+      const ry = Math.round(Math.min(136, Math.max(38, H * 0.9)))
       const minAxis = Math.min(rx, ry)
       const outerReach =
-        proximityPx > 0 ? Math.min(proximityPx, Math.max(24, minAxis * 0.92)) : 0
+        proximityPx > 0 ? Math.min(proximityPx, Math.max(32, Math.round(minAxis * 1.05))) : 0
       const innerReach = Math.max(proximityPx, minAxis)
       const rCorner = Math.min(20, W * 0.5, H * 0.5)
       const qx = Math.abs(rawLx - W * 0.5) - (W * 0.5 - rCorner)
@@ -312,17 +312,17 @@ export function usePointerLight(
 
       let rawEdge = 0
       if (outDist <= outerReach) {
-        const edgeT =
+        const norm =
           outDist > 0
             ? outerReach > 0
-              ? Math.max(0, 1 - outDist / outerReach)
-              : 0
+              ? outDist / outerReach
+              : 1
             : innerReach > 0
-              ? Math.max(0, 1 - inDepth / innerReach)
-              : 0
-        rawEdge = edgeT * edgeT * (3 - 2 * edgeT)
-        if (ancestorRank !== undefined && ancestorRank > 0) {
-          rawEdge *= 0.45
+              ? inDepth / innerReach
+              : 1
+        if (norm < 1) {
+          const crest = 1 - norm * norm
+          rawEdge = crest * crest
         }
       }
 
@@ -409,8 +409,8 @@ export function usePointerLight(
       const cyCard = Math.min(Math.max(rawLy, rCorner), H - rCorner)
       const ex = Math.round((cxCard + nx * rCorner) * 2) / 2
       const ey = Math.round((cyCard + ny * rCorner) * 2) / 2
-      const alpha = Math.round(edgeEased * 34)
-      const mid = Math.round(edgeEased * 19)
+      const alpha = Math.round(edgeEased * 28)
+      const mid = Math.round(edgeEased * 18)
       const sheen = Math.round(edgeEased * 75) / 10
       const opacity = Math.round(edgeEased * 100) / 100
 

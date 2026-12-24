@@ -391,11 +391,11 @@ describe('usePointerLight', () => {
       return ev
     }
 
-    // Top edge -> proportional elliptical axes (rx=110, ry=36) and full opacity
+    // Top edge -> proportional elliptical axes (rx=136, ry=40) and full opacity
     strip.value!.dispatchEvent(makeMove(420, 0))
     rafCallbacks.shift()!(16)
-    expect(strip.value!.style.getPropertyValue('--akari-light-rx')).toBe('110px')
-    expect(strip.value!.style.getPropertyValue('--akari-light-ry')).toBe('36px')
+    expect(strip.value!.style.getPropertyValue('--akari-light-rx')).toBe('136px')
+    expect(strip.value!.style.getPropertyValue('--akari-light-ry')).toBe('40px')
     expect(strip.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     expect(strip.value!.style.getPropertyValue('--akari-light-opacity')).toBe('1')
 
@@ -410,10 +410,100 @@ describe('usePointerLight', () => {
     expect(strip.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     expect(Number.parseFloat(strip.value!.style.getPropertyValue('--akari-light-opacity'))).toBeGreaterThanOrEqual(0.75)
 
-    // 45px above top edge (> proportional outerReach ~33px) -> rim sweep turns off
+    // 45px above top edge (> proportional outerReach 42px) -> rim sweep turns off
     surface.value!.dispatchEvent(makeMove(420, -45))
     rafCallbacks.shift()!(64)
     expect(strip.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+  })
+
+  it('ramps rim sweep smoothly without sudden jumps near edges or across nested child borders', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const outer = ref<HTMLElement | null>(null)
+    const inner = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () =>
+            h('div', { ref: surface }, [
+              h('div', { ref: outer, 'data-akari-lit': 'custom' }, [
+                h('div', { ref: inner, 'data-akari-lit': 'custom' }),
+              ]),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // 1. Single-surface 8-stop approach & interior traverse
+    outer.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 320, right: 600, bottom: 320 }) as DOMRect
+    inner.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 1000, width: 0, height: 0, right: 0, bottom: 1000 }) as DOMRect
+
+    const ys = [-80, -60, -40, -24, -10, 0, 10, 24]
+    const opacities: number[] = []
+    ys.forEach((y, idx) => {
+      const target = y >= 0 ? outer.value! : surface.value!
+      target.dispatchEvent(makeMove(300, y))
+      rafCallbacks.shift()!((idx + 1) * 16)
+      opacities.push(Number.parseFloat(outer.value!.style.getPropertyValue('--akari-light-opacity')))
+    })
+
+    // Monotonic approach from -80 -> 0
+    for (let i = 1; i <= 5; i += 1) {
+      expect(opacities[i]!).toBeGreaterThanOrEqual(opacities[i - 1]!)
+    }
+    // Bounded step delta across adjacent stops (max analytical delta of (1-x^2)^2 over 20/88 is ~0.35)
+    for (let i = 1; i < opacities.length; i += 1) {
+      expect(Math.abs(opacities[i]! - opacities[i - 1]!)).toBeLessThanOrEqual(0.35)
+    }
+    // Flat Gaussian crest around border (-10 -> 0 -> +10)
+    expect(Math.abs(opacities[5]! - opacities[4]!)).toBeLessThanOrEqual(0.035)
+    expect(Math.abs(opacities[6]! - opacities[5]!)).toBeLessThanOrEqual(0.035)
+
+    // 2. Crossing 1px over a nested child border produces no DOM-target step jump
+    outer.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400 }) as DOMRect
+    inner.value!.getBoundingClientRect = () =>
+      ({ left: 40, top: 40, width: 520, height: 160, right: 560, bottom: 200 }) as DOMRect
+    window.dispatchEvent(new Event('resize'))
+
+    outer.value!.dispatchEvent(makeMove(300, 39.5))
+    rafCallbacks.shift()!(200)
+    const outerBefore = Number.parseFloat(outer.value!.style.getPropertyValue('--akari-light-opacity'))
+    const innerBefore = Number.parseFloat(inner.value!.style.getPropertyValue('--akari-light-opacity'))
+
+    inner.value!.dispatchEvent(makeMove(300, 40.5))
+    rafCallbacks.shift()!(216)
+    const outerAfter = Number.parseFloat(outer.value!.style.getPropertyValue('--akari-light-opacity'))
+    const innerAfter = Number.parseFloat(inner.value!.style.getPropertyValue('--akari-light-opacity'))
+
+    expect(innerBefore).toBeGreaterThan(0.2)
+    expect(outerBefore).toBeGreaterThan(0.2)
+    expect(Math.abs(outerAfter - outerBefore)).toBeLessThan(0.02)
+    expect(Math.abs(innerAfter - innerBefore)).toBeLessThan(0.02)
   })
 })
 

@@ -565,12 +565,13 @@ function onCategoryClick(category: string): void {
   background: radial-gradient(
       ellipse closest-side,
       color-mix(in oklab, var(--akari-energy-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) var(--akari-light-mid, 0%), transparent) 42%,
-      color-mix(in oklab, var(--akari-energy-spark) var(--akari-light-sheen, 0%), transparent) 72%,
+      color-mix(in oklab, var(--akari-energy-bevel-shoulder, var(--akari-energy-shift)) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
+      color-mix(in oklab, var(--akari-energy-shift) var(--akari-light-mid, 0%), transparent) 48%,
+      color-mix(in oklab, var(--akari-energy-spark) var(--akari-light-sheen, 0%), transparent) 74%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 110px))
-      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 110px)) /
-      calc(var(--akari-light-rx, 110px) * 2) calc(var(--akari-light-ry, 110px) * 2) no-repeat;
+    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+      calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3) no-repeat;
 }
 
 .akari-post-card--type-luminous:is(
