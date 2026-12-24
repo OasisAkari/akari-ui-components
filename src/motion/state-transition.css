@@ -2,10 +2,19 @@
   inline-size: fit-content;
 }
 
+::view-transition-old(.akari-vt-box),
+::view-transition-new(.akari-vt-box) {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+}
+
 ::view-transition-old(.akari-vt-media),
 ::view-transition-new(.akari-vt-media) {
-  height: 100%;
+  inline-size: 100%;
+  block-size: 100%;
   object-fit: cover;
+  border-radius: inherit;
 }
 
 .akari-state-morph {

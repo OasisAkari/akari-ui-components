@@ -29,10 +29,11 @@ import '@m3e/icons/outlined/schedule'
 import '@m3e/icons/outlined/visibility'
 import '@m3e/icons/outlined/tag'
 
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { isExternalUrl, isSafeUrl, useComponentI18n, useUiContext, useUiVariant } from '../core'
 import { useSharedAnchor } from '../motion'
 import { useLazyMedia } from '../primitives'
+import { AKARI_ARTICLE_SURFACE_KEY } from './context'
 import { BLOG_ARTICLE_HEADER_LOCALES } from './i18n'
 
 const props = withDefaults(defineProps<ArticleHeaderProps>(), {
@@ -115,14 +116,21 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   return Object.keys(style).length ? style : undefined
 })
 
-const anchorId = computed(() => props.sharedId || uiContext.value.pagePath)
-const anchorsEnabled = computed(() => Boolean(props.sharedTransition && anchorId.value))
+const surfaceContext = inject(AKARI_ARTICLE_SURFACE_KEY, null)
+const isEmbedded = computed(() => Boolean(surfaceContext?.value))
+
+const anchorId = computed(
+  () => props.sharedId || surfaceContext?.value.sharedId || uiContext.value.pagePath,
+)
+const anchorsEnabled = computed(() =>
+  Boolean((props.sharedTransition || surfaceContext?.value.sharedTransition) && anchorId.value),
+)
 
 const surfaceAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'surface',
   kind: 'box',
-  enabled: anchorsEnabled,
+  enabled: () => Boolean(anchorsEnabled.value && !isEmbedded.value),
 })
 const coverAnchor = useSharedAnchor({
   id: anchorId,
@@ -139,7 +147,7 @@ const titleAnchor = useSharedAnchor({
 const metaAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'meta',
-  kind: 'box',
+  kind: 'text',
   enabled: anchorsEnabled,
 })
 
@@ -153,16 +161,25 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 <template>
   <header
-    :ref="(el) => setAnchor(surfaceAnchor, el)"
     class="akari-article-header"
     :class="[
       `akari-article-header--type-${resolvedType}`,
-      { 'akari-article-header--has-cover': hasCover && resolvedType !== 'minimal' },
+      {
+        'akari-article-header--has-cover': hasCover && resolvedType !== 'minimal',
+        'akari-article-header--embedded': isEmbedded,
+      },
     ]"
     :style="accentStyle"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-embedded="isEmbedded ? 'true' : undefined"
   >
+    <div
+      v-if="!isEmbedded"
+      :ref="(el) => setAnchor(surfaceAnchor, el)"
+      class="akari-article-header__surface"
+      aria-hidden="true"
+    ></div>
     <div
       v-if="hasCover && resolvedType !== 'minimal'"
       :ref="(el) => setAnchor(coverAnchor, el)"
@@ -245,6 +262,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 <style scoped>
 .akari-article-header {
   --_accent: var(--akari-article-accent, var(--md-sys-color-primary, #6750a4));
+  position: relative;
   margin-block: 0 28px;
   border-radius: var(--md-sys-shape-corner-extra-large, 28px);
   color: var(--md-sys-color-on-surface, #1d1b20);
@@ -257,18 +275,46 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   );
 }
 
-.akari-article-header--type-cover {
-  overflow: hidden;
+.akari-article-header__surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.akari-article-header--type-cover .akari-article-header__surface {
   background: color-mix(in srgb, var(--_accent) 7%, var(--md-sys-color-surface-container-low, #f7f2fa));
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header--type-cover {
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header--type-cover
+  .akari-article-header__surface {
   background: color-mix(in srgb, var(--_accent) 10%, var(--md-sys-color-surface-container-low, #1d1b20));
+}
+
+.akari-article-header--type-cover {
+  overflow: hidden;
+}
+
+.akari-article-header--embedded {
+  margin-block: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .akari-article-header--type-cover .akari-article-header__body {
   padding: 24px 28px;
+}
+
+.akari-article-header--embedded.akari-article-header--type-cover .akari-article-header__body {
+  padding-block-end: 8px;
+}
+
+.akari-article-header--embedded.akari-article-header--type-editorial .akari-article-header__body,
+.akari-article-header--embedded.akari-article-header--type-minimal .akari-article-header__body {
+  padding: 24px 28px 8px;
 }
 
 .akari-article-header--type-editorial {
@@ -290,6 +336,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 .akari-article-header__media {
   position: relative;
+  z-index: 1;
   overflow: hidden;
   aspect-ratio: 21 / 9;
   background: var(--md-sys-color-surface-container-high, #ece6f0);
@@ -322,6 +369,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header__body {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 12px;

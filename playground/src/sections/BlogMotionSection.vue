@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import {
   ArticleHeader,
+  ArticleSurface,
   DownloadCard,
   LicenseCard,
   LinkCardGrid,
@@ -519,13 +520,23 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
       </div>
     </section>
 
-    <section class="wb-card">
+    <section
+      class="wb-card bm-morph-stage"
+      :class="{ 'bm-morph-stage--detail': Boolean(selectedPost) }"
+      :style="
+        selectedPost
+          ? { '--bm-stage-accent': selectedPost.accentColor }
+          : undefined
+      "
+    >
       <div class="bm-section-head">
         <div>
           <h2 class="wb-card__title">Card Grid ↔ Article Detail Morph</h2>
           <p class="wb-card__desc">
-            Click any <code>PostCard</code> to morph via <code>useSharedAnchor</code> +
-            <code>useStateTransition</code>, or filter/shuffle using <code>StateTransitionGroup</code>.
+            Click any <code>PostCard</code> to morph its background plate, cover, and title into a
+            unified <code>ArticleSurface</code> via <code>useSharedAnchor</code> +
+            <code>useStateTransition</code>, or filter/shuffle using
+            <code>StateTransitionGroup</code>.
           </p>
         </div>
         <m3e-button v-if="selectedPost" variant="tonal" size="small" @click="closePost">
@@ -535,33 +546,57 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
       </div>
 
       <div v-if="selectedPost" ref="articleHeaderRef" class="bm-detail-view">
-        <ArticleHeader
-          :title="selectedPost.title"
-          :subtitle="selectedPost.subtitle"
-          :date="selectedPost.date"
-          :formatted-date="selectedPost.formattedDate"
-          :last-updated="selectedPost.lastUpdated"
-          :formatted-last-updated="selectedPost.lastUpdated"
-          :categories="selectedPost.categories"
-          :cover="selectedPost.cover"
-          :cover-dark="selectedPost.coverDark"
+        <ArticleSurface
+          :shared-id="selectedPost.id"
           :accent-color="selectedPost.accentColor"
           :accent-color-dark="selectedPost.accentColorDark"
-          :views="selectedPost.views"
-          :reading-time="selectedPost.readingTime"
-          :author="selectedPost.author"
-          :shared-id="selectedPost.id"
+          :type="postCardType"
           shared-transition
-          @select-category="onSelectCategory"
-        />
-        <LicenseCard
-          license-name="CC BY-SA 4.0"
-          license-url="https://example.com/licenses/by-sa-4.0"
-          :author="selectedPost.author"
-          :permalink="`https://example.com/posts/${selectedPost.id}`"
-          :title="selectedPost.title"
-          :type="licenseType"
-        />
+        >
+          <template #header>
+            <ArticleHeader
+              :title="selectedPost.title"
+              :subtitle="selectedPost.subtitle"
+              :date="selectedPost.date"
+              :formatted-date="selectedPost.formattedDate"
+              :last-updated="selectedPost.lastUpdated"
+              :formatted-last-updated="selectedPost.lastUpdated"
+              :categories="selectedPost.categories"
+              :cover="selectedPost.cover"
+              :cover-dark="selectedPost.coverDark"
+              :accent-color="selectedPost.accentColor"
+              :accent-color-dark="selectedPost.accentColorDark"
+              :views="selectedPost.views"
+              :reading-time="selectedPost.readingTime"
+              :author="selectedPost.author"
+              :shared-id="selectedPost.id"
+              shared-transition
+              @select-category="onSelectCategory"
+            />
+          </template>
+
+          <p class="bm-article-para">
+            {{ selectedPost.excerpt }} Dedicated background plates keep text layers sharp during
+            the spatial morph while corner radius and surface tint interpolate continuously on the
+            same curve as the cover and heading.
+          </p>
+          <p class="bm-article-para">
+            Try switching between <code>auto</code> (View Transition), <code>flip</code>, and
+            different spring presets above to compare how the card surface expands seamlessly into
+            the full article sheet and returns to the grid.
+          </p>
+
+          <template #footer>
+            <LicenseCard
+              license-name="CC BY-SA 4.0"
+              license-url="https://example.com/licenses/by-sa-4.0"
+              :author="selectedPost.author"
+              :permalink="`https://example.com/posts/${selectedPost.id}`"
+              :title="selectedPost.title"
+              :type="licenseType"
+            />
+          </template>
+        </ArticleSurface>
       </div>
 
       <template v-else>
@@ -857,6 +892,33 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.bm-morph-stage {
+  position: relative;
+  transition:
+    background-color var(--md-sys-motion-spring-slow-effects, 360ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-default-effects, 240ms cubic-bezier(0.34, 0.8, 0.34, 1));
+}
+
+.bm-morph-stage--detail {
+  background: color-mix(
+    in srgb,
+    var(--bm-stage-accent, var(--wb-primary)) 8%,
+    var(--wb-surface)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--bm-stage-accent, var(--wb-primary)) 26%,
+    var(--wb-outline-variant)
+  );
+}
+
+.bm-article-para {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.72;
+  color: var(--wb-on-surface-variant);
 }
 
 .bm-workbench-controls {

@@ -11,7 +11,7 @@ import {
   type Ref,
 } from 'vue'
 
-export type SharedAnchorKind = 'box' | 'media' | 'text'
+export type SharedAnchorKind = 'box' | 'media' | 'text' | 'content'
 
 export interface SharedAnchorEntry {
   id: string

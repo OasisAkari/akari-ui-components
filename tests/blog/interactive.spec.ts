@@ -185,9 +185,35 @@ describe('PostCard', () => {
 
     const entries = registry.getById('/posts/shared')
     expect(entries.map((e) => e.slot).sort()).toEqual(['cover', 'meta', 'surface', 'title'])
+    const surfaceEntry = entries.find((e) => e.slot === 'surface')
+    expect(surfaceEntry?.element.classList.contains('akari-post-card__surface')).toBe(true)
+    expect(surfaceEntry?.element.contains(entries.find((e) => e.slot === 'title')!.element)).toBe(
+      false,
+    )
     expect(container.querySelector('.akari-post-card__link')?.getAttribute('href')).toBe(
       '/posts/shared',
     )
+
+    // With excerpt/categories present, PostCard also registers a fade-through content anchor.
+    const withContentRegistry = createSharedAnchorRegistry()
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(withContentRegistry)
+          return () =>
+            h(PostCard, {
+              title: 'Content Card',
+              url: '/posts/content',
+              excerpt: 'Summary paragraph',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    await nextTick()
+    expect(
+      withContentRegistry.getById('/posts/content').some((e) => e.slot === 'content' && e.kind === 'content'),
+    ).toBe(true)
 
     const unsafe = mountApp(
       defineComponent({

@@ -47,6 +47,11 @@ export interface AkariComponentVariants {
   }
   PaginationBar?: { type?: 'pill' | 'minimal'; [key: string]: unknown }
   ArticleHeader?: { type?: 'cover' | 'editorial' | 'minimal'; [key: string]: unknown }
+  ArticleSurface?: {
+    type?: 'elevated' | 'filled' | 'outlined'
+    ambient?: boolean
+    [key: string]: unknown
+  }
   LicenseCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
   SiteNotice?: { type?: 'floating' | 'inline'; [key: string]: unknown }
   DownloadCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }

@@ -167,7 +167,108 @@ describe('useSharedAnchor & view-transition driver', () => {
     expect(result.interrupted).toBe(false)
     expect(detailEl!.style.viewTransitionName).toBe('')
     expect(document.head.querySelector('style[data-akari-state-vt]')).toBeNull()
+    expect(document.documentElement.hasAttribute('data-akari-vt-capturing')).toBe(false)
     expect(document.activeElement).toBe(closeBtnEl)
+  })
+
+  it('synchronizes root cross-fade duration, injects box class/radius keyframes, and applies content fade-through rules', async () => {
+    const registry = createSharedAnchorRegistry()
+    const expanded = ref(false)
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        const updateCallbackDone = Promise.resolve().then(() => callback())
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const Outgoing = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'card-bg', slot: 'surface', kind: 'box' })
+        const content = useSharedAnchor({ id: 'card-bg', slot: 'content', kind: 'content' })
+        return () =>
+          h('div', [
+            h('div', {
+              ref: (el) => { surface.anchorRef.value = el as HTMLElement | null },
+              style: { borderRadius: '20px', backgroundColor: 'rgb(240, 240, 245)' },
+            }),
+            h('div', {
+              ref: (el) => { content.anchorRef.value = el as HTMLElement | null },
+            }, 'Excerpt'),
+          ])
+      },
+    })
+
+    const Incoming = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'card-bg', slot: 'surface', kind: 'box' })
+        const content = useSharedAnchor({ id: 'card-bg', slot: 'content', kind: 'content' })
+        return () =>
+          h('div', [
+            h('div', {
+              ref: (el) => { surface.anchorRef.value = el as HTMLElement | null },
+              style: { borderRadius: '28px', backgroundColor: 'rgb(230, 224, 248)' },
+            }),
+            h('div', {
+              ref: (el) => { content.anchorRef.value = el as HTMLElement | null },
+            }, 'Article body'),
+          ])
+      },
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => (expanded.value ? h(Incoming) : h(Outgoing))
+        },
+      }),
+    )
+
+    await nextTick()
+    const runPromise = transitionApi.run({
+      driver: 'view-transition',
+      sharedId: 'card-bg',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 500 },
+      mutate: () => {
+        expanded.value = true
+      },
+    })
+
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
+    // Root cross-fade must follow ~0.88 * spatial (440ms), not premature 200ms effects default.
+    expect(styleText).toContain('::view-transition-old(root), ::view-transition-new(root)')
+    expect(styleText).toContain('animation-duration: 440ms')
+    expect(styleText).toContain('@keyframes akari-vt-radius-akari-vt-surface')
+    expect(styleText).toContain('border-radius: 20px')
+    expect(styleText).toContain('border-radius: 28px')
+    expect(styleText).toContain('::view-transition-old(akari-vt-content)')
+    expect(styleText).toContain('akari-vt-fade-out')
+    expect(styleText).toContain('akari-vt-fade-in')
+
+    const incomingSurface = registry.getById('card-bg').find((e) => e.slot === 'surface')?.element
+    expect(incomingSurface?.style.getPropertyValue('view-transition-class')).toBe('akari-vt-box')
+
+    resolveFinished()
+    await runPromise
   })
 })
 
@@ -241,6 +342,63 @@ describe('FLIP driver, non-stretching text, interruption & reduced motion', () =
     })
     expect(result2.interrupted).toBe(true)
     expect(boxTransform?.cancel).toHaveBeenCalled()
+  })
+
+  it('FLIP driver interpolates box backgroundColor, counter-scales borderRadius, and fades in content', async () => {
+    const animateCalls: Array<{
+      el: HTMLElement
+      keyframes: Keyframe[]
+      options: KeyframeAnimationOptions
+    }> = []
+
+    const surface = document.createElement('div')
+    const content = document.createElement('div')
+    surface.style.backgroundColor = 'rgb(240, 240, 245)'
+    surface.style.borderRadius = '20px'
+    document.body.append(surface, content)
+
+    const install = (el: HTMLElement) => {
+      el.animate = vi.fn((keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) => {
+        animateCalls.push({
+          el,
+          keyframes: Array.isArray(keyframes) ? keyframes : [],
+          options: (typeof options === 'number' ? { duration: options } : options) ?? {},
+        })
+        return { finished: Promise.resolve(), cancel: vi.fn() } as unknown as Animation
+      })
+    }
+    install(surface)
+    install(content)
+    mockRect(surface, 0, 0, 150, 100)
+    mockRect(content, 0, 0, 150, 60)
+
+    const transition = useStateTransition()
+    await transition.run({
+      driver: 'flip',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 500 },
+      targets: () => [
+        { element: surface, slot: 'surface', kind: 'box' },
+        { element: content, slot: 'content', kind: 'content' },
+      ],
+      mutate: () => {
+        surface.style.backgroundColor = 'rgb(230, 224, 248)'
+        surface.style.borderRadius = '28px'
+        mockRect(surface, 0, 0, 300, 200)
+        mockRect(content, 0, 0, 300, 160)
+      },
+    })
+
+    const bgCall = animateCalls.find((c) => c.el === surface && c.keyframes[0]?.backgroundColor)
+    expect(bgCall?.keyframes[0]?.backgroundColor).toBe('rgb(240, 240, 245)')
+    expect(bgCall?.keyframes[1]?.backgroundColor).toBe('rgb(230, 224, 248)')
+
+    const radiusCall = animateCalls.find((c) => c.el === surface && c.keyframes[0]?.borderRadius)
+    expect(radiusCall?.keyframes[0]?.borderRadius).toBe('40.00px / 40.00px')
+    expect(radiusCall?.keyframes[1]?.borderRadius).toBe('28px')
+
+    const contentCall = animateCalls.find((c) => c.el === content && c.keyframes[0]?.opacity === 0)
+    expect(contentCall?.keyframes[1]?.opacity).toBe(1)
+    expect(contentCall?.options.delay).toBe(90)
   })
 
   it('returns driverUsed: "none" under reduced motion or curve: "none" and routes focus', async () => {

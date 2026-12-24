@@ -22,6 +22,7 @@ import {
 } from '../../src/blog/i18n'
 import { clampPage, parsePageCommit, sanitizePageInput } from '../../src/blog/pagination'
 import ArticleHeader from '../../src/blog/ArticleHeader.vue'
+import ArticleSurface from '../../src/blog/ArticleSurface.vue'
 import LicenseCard from '../../src/blog/LicenseCard.vue'
 import LinkCardGrid from '../../src/blog/LinkCardGrid.vue'
 import PaginationBar from '../../src/blog/PaginationBar.vue'
@@ -308,8 +309,60 @@ describe('ArticleHeader', () => {
       { registry: withCoverRegistry },
     )
     await nextTick()
-    const coverSlots = withCoverRegistry.getById('post-42').map((entry) => entry.slot).sort()
-    expect(coverSlots).toEqual(['cover', 'meta', 'surface', 'title'])
+    expect(withCoverRegistry.getById('post-42').map((entry) => entry.slot).sort()).toEqual([
+      'cover',
+      'meta',
+      'surface',
+      'title',
+    ])
+    expect(el.querySelector('.akari-article-header__surface')).not.toBeNull()
+  })
+
+  it('deduplicates surface anchor when ArticleHeader is embedded in ArticleSurface', async () => {
+    const registry = createSharedAnchorRegistry()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          return () =>
+            h(
+              ArticleSurface,
+              {
+                sharedId: 'post-unified',
+                sharedTransition: true,
+                type: 'filled',
+                accentColor: '#6750A4',
+              },
+              {
+                header: () =>
+                  h(ArticleHeader, {
+                    title: 'Unified Article',
+                    date: '2026-12-01',
+                    cover: '/cover.png',
+                    sharedTransition: true,
+                  }),
+                default: () => h('p', 'Article body copy.'),
+              },
+            )
+        },
+      }),
+    )
+    app.mount(container)
+    cleanups.push(() => app.unmount())
+    await nextTick()
+
+    const header = container.querySelector('header.akari-article-header')
+    expect(header?.getAttribute('data-embedded')).toBe('true')
+    expect(container.querySelector('.akari-article-header__surface')).toBeNull()
+    expect(container.querySelector('.akari-article-surface__plate')).not.toBeNull()
+
+    const entries = registry.getById('post-unified')
+    const surfaceEntries = entries.filter((e) => e.slot === 'surface')
+    expect(surfaceEntries).toHaveLength(1)
+    expect(surfaceEntries[0]?.element.classList.contains('akari-article-surface__plate')).toBe(true)
+    expect(entries.some((e) => e.slot === 'content' && e.kind === 'content')).toBe(true)
   })
 })
 

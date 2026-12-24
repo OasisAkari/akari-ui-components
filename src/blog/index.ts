@@ -18,6 +18,11 @@ export {
   type ArticleHeaderProps,
 } from './ArticleHeader.vue'
 export {
+  default as ArticleSurface,
+  type ArticleSurfaceType,
+  type ArticleSurfaceProps,
+} from './ArticleSurface.vue'
+export {
   default as LicenseCard,
   type LicenseCardType,
   type LicenseCardProps,
