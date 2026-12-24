@@ -53,9 +53,107 @@ type StartViewTransitionFn = (callback: () => void | Promise<void>) => ViewTrans
 interface VisualMetrics {
   borderRadius: string
   borderRadiusPx: number
+  cornersPx: readonly [number, number, number, number]
   backgroundColor: string
   borderColor: string
   fontSizePx: number
+}
+
+interface CarrierPair {
+  fromRect: DOMRect
+  toRect: DOMRect
+}
+
+interface SlotMetaEntry {
+  kind: SharedAnchorKind
+  fromMetrics?: VisualMetrics
+  toMetrics?: VisualMetrics
+  fromRect?: DOMRect
+  toRect?: DOMRect
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, max === min ? min : value))
+}
+
+function formatFourCornersPx(corners: readonly [number, number, number, number]): string {
+  return `${corners[0]}px ${corners[1]}px ${corners[2]}px ${corners[3]}px`
+}
+
+function formatBorderRadiusFromCorners(corners: readonly [number, number, number, number]): string {
+  const [tl, tr, br, bl] = corners
+  if (tl === tr && tr === br && br === bl) return `${tl}px`
+  return `${tl}px ${tr}px ${br}px ${bl}px`
+}
+
+function isRectUsable(rect: DOMRect | undefined): rect is DOMRect {
+  return Boolean(rect && rect.width > 0 && rect.height > 0)
+}
+
+function unionRects(rects: DOMRect[]): DOMRect {
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  for (const r of rects) {
+    if (r.left < left) left = r.left
+    if (r.top < top) top = r.top
+    if (r.right > right) right = r.right
+    if (r.bottom > bottom) bottom = r.bottom
+  }
+  const width = Math.max(0, right - left)
+  const height = Math.max(0, bottom - top)
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    right,
+    bottom,
+    width,
+    height,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+function resolveCarrierPair(
+  entries: Iterable<{ kind: SharedAnchorKind; fromRect?: DOMRect; toRect?: DOMRect }>,
+): CarrierPair | null {
+  const paired: Array<{ kind: SharedAnchorKind; fromRect: DOMRect; toRect: DOMRect }> = []
+  for (const entry of entries) {
+    if (isRectUsable(entry.fromRect) && isRectUsable(entry.toRect)) {
+      paired.push({
+        kind: entry.kind,
+        fromRect: entry.fromRect,
+        toRect: entry.toRect,
+      })
+    }
+  }
+  if (paired.length === 0) return null
+  const preferredBox = paired.find((item) => item.kind === 'box')
+  if (preferredBox) {
+    return { fromRect: preferredBox.fromRect, toRect: preferredBox.toRect }
+  }
+  return {
+    fromRect: unionRects(paired.map((p) => p.fromRect)),
+    toRect: unionRects(paired.map((p) => p.toRect)),
+  }
+}
+
+function mapRectIntoCarrier(
+  rect: DOMRect,
+  sourceCarrier: DOMRect,
+  targetCarrier: DOMRect,
+): { dx: number; dy: number; scale: number } {
+  const u = clamp((rect.left - sourceCarrier.left) / sourceCarrier.width, 0, 1)
+  const v = clamp((rect.top - sourceCarrier.top) / sourceCarrier.height, 0, 1)
+  const mappedX = targetCarrier.left + u * targetCarrier.width
+  const mappedY = targetCarrier.top + v * targetCarrier.height
+  return {
+    dx: mappedX - rect.left,
+    dy: mappedY - rect.top,
+    scale: clamp(targetCarrier.width / sourceCarrier.width, 0.32, 2.5),
+  }
 }
 
 interface FlipSnapshot {
@@ -88,23 +186,35 @@ function parseOpacity(element: HTMLElement): number {
   return Number.isFinite(value) ? value : 1
 }
 
+function parseCornerPx(raw: string): number {
+  const value = Number.parseFloat(raw)
+  return Number.isFinite(value) && value >= 0 ? value : 0
+}
+
 function readVisualMetrics(element: HTMLElement): VisualMetrics {
   if (typeof getComputedStyle !== 'function') {
     return {
       borderRadius: '0px',
       borderRadiusPx: 0,
+      cornersPx: [0, 0, 0, 0],
       backgroundColor: '',
       borderColor: '',
       fontSizePx: 0,
     }
   }
   const cs = getComputedStyle(element)
-  const rawRadius = cs.borderTopLeftRadius || cs.borderRadius || '0px'
-  const borderRadiusPx = Number.parseFloat(rawRadius)
+  const fallbackCorner = parseCornerPx(cs.borderTopLeftRadius || cs.borderRadius || '0px')
+  const cornersPx: readonly [number, number, number, number] = [
+    cs.borderTopLeftRadius ? parseCornerPx(cs.borderTopLeftRadius) : fallbackCorner,
+    cs.borderTopRightRadius ? parseCornerPx(cs.borderTopRightRadius) : fallbackCorner,
+    cs.borderBottomRightRadius ? parseCornerPx(cs.borderBottomRightRadius) : fallbackCorner,
+    cs.borderBottomLeftRadius ? parseCornerPx(cs.borderBottomLeftRadius) : fallbackCorner,
+  ]
   const fontSizePx = Number.parseFloat(cs.fontSize || '0')
   return {
-    borderRadius: rawRadius || '0px',
-    borderRadiusPx: Number.isFinite(borderRadiusPx) ? borderRadiusPx : 0,
+    borderRadius: formatBorderRadiusFromCorners(cornersPx),
+    borderRadiusPx: cornersPx[0],
+    cornersPx,
     backgroundColor: cs.backgroundColor || '',
     borderColor: cs.borderTopColor || cs.borderColor || '',
     fontSizePx: Number.isFinite(fontSizePx) ? fontSizePx : 0,
@@ -328,14 +438,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       document.documentElement.setAttribute('data-akari-vt-capturing', '')
 
       const restoreNames: ActiveVtCleanup['restoreNames'] = []
-      const slotMeta = new Map<
-        string,
-        {
-          kind: SharedAnchorKind
-          fromMetrics?: VisualMetrics
-          toMetrics?: VisualMetrics
-        }
-      >()
+      const slotMeta = new Map<string, SlotMetaEntry>()
 
       const assignNames = (
         entries: ReturnType<SharedAnchorRegistry['getById']>,
@@ -352,12 +455,15 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           localUsed.add(name)
 
           const metrics = readVisualMetrics(entry.element)
+          const rect = entry.element.getBoundingClientRect()
           const existing = slotMeta.get(name) ?? { kind: entry.kind }
           existing.kind = entry.kind
           if (phase === 'from') {
             existing.fromMetrics = metrics
+            existing.fromRect = rect
           } else {
             existing.toMetrics = metrics
+            existing.toRect = rect
           }
           slotMeta.set(name, existing)
 
@@ -401,6 +507,8 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           `::view-transition-old(root), ::view-transition-new(root) { animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
         ]
 
+        const carrier = resolveCarrierPair(slotMeta.values())
+
         for (const [name, meta] of slotMeta) {
           const isEnteringOnly = !meta.fromMetrics && Boolean(meta.toMetrics)
           const isExitingOnly = Boolean(meta.fromMetrics) && !meta.toMetrics
@@ -409,9 +517,22 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             rules.push(
               `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
             )
-            rules.push(
-              `::view-transition-new(${name}):only-child { mix-blend-mode: normal; animation: akari-vt-enter-up ${enterMs}ms cubic-bezier(0.05, 0.7, 0.1, 1) ${enterDelayMs}ms both; }`,
-            )
+            if (carrier && meta.toRect && (meta.toRect.width > 0 || meta.toRect.height > 0)) {
+              const mapped = mapRectIntoCarrier(meta.toRect, carrier.toRect, carrier.fromRect)
+              rules.push(
+                `@keyframes akari-vt-travel-in-${name} { from { transform: translate3d(${mapped.dx.toFixed(2)}px, ${mapped.dy.toFixed(2)}px, 0) scale(${mapped.scale.toFixed(4)}); } to { transform: translate3d(0, 0, 0) scale(1); } }`,
+              )
+              rules.push(
+                `::view-transition-image-pair(${name}) { transform-origin: top left; animation: akari-vt-travel-in-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
+              )
+              rules.push(
+                `::view-transition-new(${name}):only-child { mix-blend-mode: normal; animation: akari-vt-fade-in ${enterMs}ms cubic-bezier(0, 0, 0.2, 1) ${enterDelayMs}ms both; }`,
+              )
+            } else {
+              rules.push(
+                `::view-transition-new(${name}):only-child { mix-blend-mode: normal; animation: akari-vt-enter-up ${enterMs}ms cubic-bezier(0.05, 0.7, 0.1, 1) ${enterDelayMs}ms both; }`,
+              )
+            }
             continue
           }
 
@@ -419,6 +540,15 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             rules.push(
               `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
             )
+            if (carrier && meta.fromRect && (meta.fromRect.width > 0 || meta.fromRect.height > 0)) {
+              const mapped = mapRectIntoCarrier(meta.fromRect, carrier.fromRect, carrier.toRect)
+              rules.push(
+                `@keyframes akari-vt-travel-out-${name} { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(${mapped.dx.toFixed(2)}px, ${mapped.dy.toFixed(2)}px, 0) scale(${mapped.scale.toFixed(4)}); } }`,
+              )
+              rules.push(
+                `::view-transition-image-pair(${name}) { transform-origin: top left; animation: akari-vt-travel-out-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
+              )
+            }
             rules.push(
               `::view-transition-old(${name}):only-child { mix-blend-mode: normal; animation: akari-vt-fade-out ${exitMs}ms cubic-bezier(0.4, 0, 1, 1) both; }`,
             )
@@ -443,16 +573,20 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           )
 
           if (meta.kind === 'box' || meta.kind === 'media') {
-            const fromRadius = meta.fromMetrics?.borderRadius || meta.toMetrics?.borderRadius || '0px'
-            const toRadius = meta.toMetrics?.borderRadius || meta.fromMetrics?.borderRadius || '0px'
+            const fromCorners = meta.fromMetrics?.cornersPx ?? meta.toMetrics?.cornersPx ?? [0, 0, 0, 0]
+            const toCorners = meta.toMetrics?.cornersPx ?? meta.fromMetrics?.cornersPx ?? [0, 0, 0, 0]
+            const fromRadius = formatBorderRadiusFromCorners(fromCorners)
+            const toRadius = formatBorderRadiusFromCorners(toCorners)
+            const fromCorners4 = formatFourCornersPx(fromCorners)
+            const toCorners4 = formatFourCornersPx(toCorners)
             rules.push(
-              `@keyframes akari-vt-radius-${name} { from { border-radius: ${fromRadius}; } to { border-radius: ${toRadius}; } }`,
+              `@keyframes akari-vt-radius-${name} { from { border-radius: ${fromRadius}; clip-path: inset(0px round ${fromCorners4}); } to { border-radius: ${toRadius}; clip-path: inset(0px round ${toCorners4}); } }`,
             )
             rules.push(
-              `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; animation: akari-vt-radius-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
+              `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; clip-path: inset(0px round ${toCorners4}); animation: akari-vt-radius-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
             )
             rules.push(
-              `::view-transition-old(${name}), ::view-transition-new(${name}) { inline-size: 100%; block-size: 100%; animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
+              `::view-transition-old(${name}), ::view-transition-new(${name}) { inline-size: 100%; block-size: 100%; border-radius: inherit; animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
             )
           } else {
             rules.push(
@@ -562,12 +696,64 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       }
     }
 
+    const flipCarrier = resolveCarrierPair(
+      lastSnapshots.map((last) => ({
+        kind: last.kind,
+        fromRect: firstBySlot.get(last.slot)?.rect,
+        toRect: last.rect,
+      })),
+    )
+
     for (const last of lastSnapshots) {
       const first = firstBySlot.get(last.slot)
 
       if (!first || last.kind === 'content') {
         const fadeInMs = Math.max(130, Math.round(spatial.durationMs * 0.56))
         const fadeInDelayMs = Math.round(spatial.durationMs * 0.18)
+
+        if (!first && flipCarrier && (last.rect.width > 0 || last.rect.height > 0)) {
+          const mapped = mapRectIntoCarrier(last.rect, flipCarrier.toRect, flipCarrier.fromRect)
+          const prevOrigin = last.element.style.transformOrigin
+          last.element.style.transformOrigin = 'top left'
+          const spatialAnim = safeAnimate(
+            last.element,
+            [
+              {
+                transform: `translate3d(${mapped.dx.toFixed(2)}px, ${mapped.dy.toFixed(2)}px, 0) scale(${mapped.scale.toFixed(4)})`,
+              },
+              { transform: 'translate3d(0, 0, 0) scale(1)' },
+            ],
+            {
+              duration: spatial.durationMs,
+              easing: spatial.cssEasing,
+            },
+            spatial.fallbackEasing,
+          )
+          trackAnimation(spatialAnim, () => {
+            last.element.style.transformOrigin = prevOrigin
+          })
+
+          const fadeAnim = safeAnimate(
+            last.element,
+            [{ opacity: 0 }, { opacity: last.opacity }],
+            {
+              duration: fadeInMs,
+              delay: fadeInDelayMs,
+              easing: effects.cssEasing,
+              fill: 'both',
+            },
+            effects.fallbackEasing,
+          )
+          trackAnimation(fadeAnim, () => {
+            try {
+              fadeAnim?.cancel()
+            } catch {
+              // Ignore finished animation cleanup errors.
+            }
+          })
+          continue
+        }
+
         const contentAnim = safeAnimate(
           last.element,
           [
@@ -629,8 +815,12 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         const sx = last.rect.width > 0 ? first.rect.width / last.rect.width : 1
         const sy = last.rect.height > 0 ? first.rect.height / last.rect.height : 1
         const hasScale = Math.abs(sx - 1) > 0.005 || Math.abs(sy - 1) > 0.005
-        const hasRadiusChange =
-          Math.abs(first.metrics.borderRadiusPx - last.metrics.borderRadiusPx) > 0.5
+        const hasRadiusChange = first.metrics.cornersPx.some(
+          (r, idx) => Math.abs(r - last.metrics.cornersPx[idx]!) > 0.5,
+        )
+        const hasAnyRadius =
+          first.metrics.cornersPx.some((r) => r > 0) ||
+          last.metrics.cornersPx.some((r) => r > 0)
 
         if (hasMove || hasScale || hasRadiusChange) {
           const prevOrigin = last.element.style.transformOrigin
@@ -641,11 +831,24 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           const toKeyframe: Keyframe = {
             transform: 'translate3d(0, 0, 0) scale(1, 1)',
           }
-          if (sx > 0 && sy > 0 && (first.metrics.borderRadiusPx > 0 || last.metrics.borderRadiusPx > 0)) {
-            const rx = (first.metrics.borderRadiusPx / sx).toFixed(2)
-            const ry = (first.metrics.borderRadiusPx / sy).toFixed(2)
-            fromKeyframe.borderRadius = `${rx}px / ${ry}px`
-            toKeyframe.borderRadius = `${last.metrics.borderRadiusPx}px`
+          if (sx > 0 && sy > 0 && hasAnyRadius) {
+            const firstUniform = first.metrics.cornersPx.every(
+              (r) => r === first.metrics.cornersPx[0],
+            )
+            const lastUniform = last.metrics.cornersPx.every(
+              (r) => r === last.metrics.cornersPx[0],
+            )
+            if (firstUniform && lastUniform) {
+              const rx = (first.metrics.cornersPx[0] / sx).toFixed(2)
+              const ry = (first.metrics.cornersPx[0] / sy).toFixed(2)
+              fromKeyframe.borderRadius = `${rx}px / ${ry}px`
+              toKeyframe.borderRadius = `${last.metrics.cornersPx[0]}px`
+            } else {
+              const rx = first.metrics.cornersPx.map((r) => `${(r / sx).toFixed(2)}px`).join(' ')
+              const ry = first.metrics.cornersPx.map((r) => `${(r / sy).toFixed(2)}px`).join(' ')
+              fromKeyframe.borderRadius = `${rx} / ${ry}`
+              toKeyframe.borderRadius = formatFourCornersPx(last.metrics.cornersPx)
+            }
           }
           const anim = safeAnimate(
             last.element,

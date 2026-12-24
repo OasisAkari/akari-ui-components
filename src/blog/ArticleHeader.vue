@@ -334,6 +334,16 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   background: transparent;
 }
 
+.akari-article-header--type-cover .akari-article-header__media {
+  border-start-start-radius: calc(var(--md-sys-shape-corner-extra-large, 28px) - 1px);
+  border-start-end-radius: calc(var(--md-sys-shape-corner-extra-large, 28px) - 1px);
+}
+
+.akari-article-header--embedded.akari-article-header--type-cover .akari-article-header__media {
+  border-start-start-radius: var(--akari-article-surface-radius, var(--md-sys-shape-corner-extra-large, 28px));
+  border-start-end-radius: var(--akari-article-surface-radius, var(--md-sys-shape-corner-extra-large, 28px));
+}
+
 .akari-article-header--type-cover .akari-article-header__body {
   padding: 24px 28px;
 }

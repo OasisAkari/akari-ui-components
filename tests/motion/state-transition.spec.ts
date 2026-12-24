@@ -381,6 +381,140 @@ describe('useSharedAnchor & view-transition driver', () => {
     resolveFinished()
     await runPromise
   })
+
+  it('masks asymmetric 4-corner radii with clip-path and flies unpaired entering subtitle along the paired carrier', async () => {
+    const registry = createSharedAnchorRegistry()
+    const expanded = ref(false)
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        const updateCallbackDone = Promise.resolve().then(() => callback())
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const Outgoing = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'carrier-1', slot: 'surface', kind: 'box' })
+        const cover = useSharedAnchor({ id: 'carrier-1', slot: 'cover', kind: 'media' })
+        return () =>
+          h('div', [
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  mockRect(el as Element, 620, 480, 280, 320)
+                  surface.anchorRef.value = el as HTMLElement
+                }
+              },
+              style: { borderRadius: '20px' },
+            }),
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  mockRect(el as Element, 620, 480, 280, 157)
+                  cover.anchorRef.value = el as HTMLElement
+                }
+              },
+              style: {
+                borderTopLeftRadius: '19px',
+                borderTopRightRadius: '19px',
+                borderBottomRightRadius: '0px',
+                borderBottomLeftRadius: '0px',
+              },
+            }),
+          ])
+      },
+    })
+
+    const Incoming = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'carrier-1', slot: 'surface', kind: 'box' })
+        const cover = useSharedAnchor({ id: 'carrier-1', slot: 'cover', kind: 'media' })
+        const subtitle = useSharedAnchor({ id: 'carrier-1', slot: 'subtitle', kind: 'content' })
+        return () =>
+          h('div', [
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  mockRect(el as Element, 300, 480, 840, 720)
+                  surface.anchorRef.value = el as HTMLElement
+                }
+              },
+              style: { borderRadius: '28px' },
+            }),
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  mockRect(el as Element, 300, 480, 840, 360)
+                  cover.anchorRef.value = el as HTMLElement
+                }
+              },
+              style: {
+                borderTopLeftRadius: '28px',
+                borderTopRightRadius: '28px',
+                borderBottomRightRadius: '0px',
+                borderBottomLeftRadius: '0px',
+              },
+            }),
+            h('p', {
+              ref: (el) => {
+                if (el) {
+                  mockRect(el as Element, 328, 920, 700, 24)
+                  subtitle.anchorRef.value = el as HTMLElement
+                }
+              },
+            }, 'One-line subtitle'),
+          ])
+      },
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => (expanded.value ? h(Incoming) : h(Outgoing))
+        },
+      }),
+    )
+
+    await nextTick()
+    const runPromise = transitionApi.run({
+      driver: 'view-transition',
+      sharedId: 'carrier-1',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 600 },
+      mutate: () => {
+        expanded.value = true
+      },
+    })
+
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
+    expect(styleText).toContain('clip-path: inset(0px round 19px 19px 0px 0px)')
+    expect(styleText).toContain('clip-path: inset(0px round 28px 28px 0px 0px)')
+    expect(styleText).toContain('@keyframes akari-vt-travel-in-akari-vt-subtitle')
+    expect(styleText).toContain('scale(0.3333)')
+    expect(styleText).toContain('::view-transition-image-pair(akari-vt-subtitle)')
+
+    resolveFinished()
+    await runPromise
+  })
 })
 
 describe('FLIP driver, non-stretching text, interruption & reduced motion', () => {
