@@ -8,6 +8,7 @@ import {
   provideSharedAnchors,
 } from '../../src/motion'
 import PostCard, { type PostCardNavigatePayload } from '../../src/blog/PostCard.vue'
+import PostCardGrid, { type PostCardGridItem } from '../../src/blog/PostCardGrid.vue'
 import SiteNotice from '../../src/blog/SiteNotice.vue'
 import DownloadCard, { type DownloadSourceItem } from '../../src/blog/DownloadCard.vue'
 
@@ -76,7 +77,7 @@ afterEach(() => {
 describe('PostCard', () => {
   it('supports type and coverPosition variants via props and presets', () => {
     const types = ['elevated', 'filled', 'outlined'] as const
-    const positions = ['top', 'side', 'overlay'] as const
+    const positions = ['top', 'side', 'end', 'overlay'] as const
     for (const type of types) {
       for (const coverPosition of positions) {
         const { container } = mountApp(
@@ -234,6 +235,126 @@ describe('PostCard', () => {
     )
     expect(unsafe.container.querySelector('a')).toBeNull()
     expect(unsafe.container.querySelector('img')).toBeNull()
+  })
+})
+
+describe('PostCardGrid', () => {
+  function makeItems(count: number): PostCardGridItem[] {
+    return Array.from({ length: count }, (_, i) => ({
+      id: `post-${i + 1}`,
+      title: `Post ${i + 1}`,
+      url: `/posts/${i + 1}`,
+      cover: `/img/${i + 1}.png`,
+      excerpt: `Excerpt ${i + 1}`,
+      categories: ['Motion'],
+    }))
+  }
+
+  it('renders all 5 layout types with expected roles, auto covers, and zero orphan spans for 1..5 items', () => {
+    const layouts = ['grid', 'bento', 'magazine', 'list', 'compact'] as const
+    for (const type of layouts) {
+      const { container } = mountApp(
+        defineComponent({
+          setup() {
+            return () => h(PostCardGrid, { items: makeItems(4), type })
+          },
+        }),
+      )
+      expect(container.querySelector('.akari-post-grid')?.getAttribute('data-type')).toBe(type)
+      expect(container.querySelectorAll('.akari-post-grid__slot')).toHaveLength(4)
+    }
+
+    // Bento spans for 1..5 items
+    for (const count of [1, 2, 3, 4, 5]) {
+      const { container } = mountApp(
+        defineComponent({
+          setup() {
+            return () => h(PostCardGrid, { items: makeItems(count), type: 'bento' })
+          },
+        }),
+      )
+      const slots = Array.from(container.querySelectorAll('.akari-post-grid__slot'))
+      const spans = slots.map((s) => Number(s.getAttribute('data-span')))
+      if (count === 1) expect(spans).toEqual([6])
+      if (count === 2) expect(spans).toEqual([4, 2])
+      if (count === 3) expect(spans).toEqual([4, 2, 6])
+      if (count === 4) expect(spans).toEqual([4, 2, 3, 3])
+      if (count === 5) expect(spans).toEqual([4, 2, 3, 3, 6])
+      const cards = container.querySelectorAll('.akari-post-card')
+      if (count === 1) {
+        expect(cards[0]?.getAttribute('data-cover-position')).toBe('side')
+      } else {
+        expect(cards[0]?.getAttribute('data-cover-position')).toBe('overlay')
+      }
+    }
+
+    // Magazine spans for 1..5 items (lead 6 + flush sub-rows)
+    for (const count of [1, 2, 3, 4, 5, 6]) {
+      const { container } = mountApp(
+        defineComponent({
+          setup() {
+            return () => h(PostCardGrid, { items: makeItems(count), type: 'magazine' })
+          },
+        }),
+      )
+      const spans = Array.from(container.querySelectorAll('.akari-post-grid__slot')).map((s) =>
+        Number(s.getAttribute('data-span')),
+      )
+      if (count === 1) expect(spans).toEqual([6])
+      if (count === 2) expect(spans).toEqual([6, 6])
+      if (count === 3) expect(spans).toEqual([6, 3, 3])
+      if (count === 4) expect(spans).toEqual([6, 2, 2, 2])
+      if (count === 5) expect(spans).toEqual([6, 3, 3, 3, 3])
+      if (count === 6) expect(spans).toEqual([6, 2, 2, 2, 3, 3])
+    }
+
+    // Compact defaults to inline-end cover position
+    const compact = mountApp(
+      defineComponent({
+        setup() {
+          return () => h(PostCardGrid, { items: makeItems(2), type: 'compact', columns: 2 })
+        },
+      }),
+    )
+    expect(compact.container.querySelector('.akari-post-grid')?.getAttribute('data-columns')).toBe('2')
+    expect(compact.container.querySelector('.akari-post-card')?.getAttribute('data-cover-position')).toBe('end')
+  })
+
+  it('inherits PostCardGrid presets and forwards navigate/selectCategory events', async () => {
+    const navigated: string[] = []
+    const categories: string[] = []
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          provideUiVariants({
+            PostCardGrid: { type: 'list', cardType: 'outlined' },
+          })
+          return () =>
+            h(PostCardGrid, {
+              items: makeItems(2),
+              onNavigate: (payload) => {
+                payload.event.preventDefault()
+                navigated.push(payload.sharedId)
+              },
+              onSelectCategory: (cat) => categories.push(cat),
+            })
+        },
+      }),
+    )
+
+    expect(container.querySelector('.akari-post-grid')?.getAttribute('data-type')).toBe('list')
+    const firstCard = container.querySelector('.akari-post-card')!
+    expect(firstCard.getAttribute('data-type')).toBe('outlined')
+    expect(firstCard.getAttribute('data-cover-position')).toBe('side')
+
+    const link = container.querySelector('.akari-post-card__link') as HTMLAnchorElement
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    expect(navigated).toEqual(['post-1'])
+
+    const chip = container.querySelector('.akari-post-card__chip') as HTMLButtonElement
+    chip.click()
+    await nextTick()
+    expect(categories).toEqual(['Motion'])
   })
 })
 

@@ -7,7 +7,7 @@ import {
   LicenseCard,
   LinkCardGrid,
   PaginationBar,
-  PostCard,
+  PostCardGrid,
   SiteNotice,
   type ArticleHeaderType,
   type DownloadCardType,
@@ -16,7 +16,9 @@ import {
   type LinkCardGridType,
   type LinkDirectoryItem,
   type PaginationBarType,
-  type PostCardCoverPosition,
+  type PostCardGridColumns,
+  type PostCardGridCoverPosition,
+  type PostCardGridType,
   type PostCardNavigatePayload,
   type PostCardType,
   type SiteNoticeItem,
@@ -27,7 +29,6 @@ import {
   resolveMotionCurve,
   safeAnimate,
   StateMorph,
-  StateTransitionGroup,
   useStateTransition,
   type MotionCurve,
   type StateTransitionDriver,
@@ -324,6 +325,47 @@ const DETAIL_HERO_TYPES = [
 ] as const
 const HERO_PATTERN_OPTIONS = ['dots', 'grid', 'plus', 'diagonal', 'waves', 'none'] as const
 
+const POST_GRID_TYPES = [
+  { value: 'grid', label: 'grid' },
+  { value: 'bento', label: 'bento' },
+  { value: 'magazine', label: 'magazine' },
+  { value: 'list', label: 'list' },
+  { value: 'compact', label: 'compact' },
+] as const
+const POST_GRID_TYPE_VALUES = ['grid', 'bento', 'magazine', 'list', 'compact'] as const
+const POST_GRID_COLUMNS_OPTIONS = ['auto', '1', '2', '3'] as const
+
+const postGridType = ref<PostCardGridType>('grid')
+const postGridColumns = ref<PostCardGridColumns>('auto')
+const postGridColumnsStr = computed({
+  get: () => String(postGridColumns.value),
+  set: (v: string) => {
+    if (v === 'auto') {
+      postGridColumns.value = 'auto'
+      return
+    }
+    const n = Number(v)
+    if (n === 1 || n === 2 || n === 3) postGridColumns.value = n
+  },
+})
+
+async function switchGridType(nextType: PostCardGridType): Promise<void> {
+  if (nextType === postGridType.value) return
+  if (selectedPost.value) {
+    postGridType.value = nextType
+    return
+  }
+  const result = await runTransition({
+    sharedIds: filteredPosts.value.map((p) => p.id),
+    driver: driver.value,
+    curve: activeCurve.value,
+    mutate: () => {
+      postGridType.value = nextType
+    },
+  })
+  activeDriver.value = result.driverUsed
+}
+
 const detailHeroType = ref<ArticleHeaderType>('split')
 const detailHeroPattern = ref<AkariHeroPattern>('dots')
 
@@ -396,7 +438,7 @@ function shufflePosts(): void {
 
 // 4. Blog Primitives workbench controls
 const postCardType = ref<PostCardType>('elevated')
-const postCoverPos = ref<PostCardCoverPosition>('top')
+const postCoverPos = ref<PostCardGridCoverPosition>('auto')
 const paginationType = ref<PaginationBarType>('pill')
 const currentPage = ref(2)
 const pagerWrapRef = ref<HTMLElement | null>(null)
@@ -447,7 +489,7 @@ async function triggerInvalidPageShake(): Promise<void> {
 }
 
 const POST_CARD_TYPES = ['elevated', 'filled', 'outlined'] as const
-const COVER_POSITIONS = ['top', 'side', 'overlay'] as const
+const COVER_POSITIONS = ['auto', 'top', 'side', 'end', 'overlay'] as const
 const PAGINATION_TYPES = ['pill', 'minimal'] as const
 const NOTICE_TYPES = ['inline', 'floating'] as const
 const DOWNLOAD_TYPES = ['tonal', 'outlined'] as const
@@ -574,6 +616,15 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
 
       <div class="bm-hero-bar">
         <div class="bm-hero-bar__group">
+          <span class="bm-hero-bar__label">Card grid</span>
+          <WbSegmented
+            :model-value="postGridType"
+            :options="POST_GRID_TYPES"
+            aria-label="Card grid style"
+            @update:model-value="switchGridType($event as PostCardGridType)"
+          />
+        </div>
+        <div class="bm-hero-bar__group">
           <span class="bm-hero-bar__label">Detail hero</span>
           <WbSegmented
             :model-value="detailHeroType"
@@ -667,36 +718,17 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
           </m3e-button>
         </div>
 
-        <StateTransitionGroup :curve="activeCurve" class="bm-post-grid">
-          <div
-            v-for="post in filteredPosts"
-            :key="post.id"
-            :data-flip-key="post.id"
-            class="bm-post-slot"
-          >
-            <PostCard
-              :title="post.title"
-              :url="`/blog/${post.id}`"
-              :excerpt="post.excerpt"
-              :date="post.date"
-              :formatted-date="post.formattedDate"
-              :categories="post.categories"
-              :cover="post.cover"
-              :cover-dark="post.coverDark"
-              :accent-color="post.accentColor"
-              :accent-color-dark="post.accentColorDark"
-              :views="post.views"
-              :reading-time="post.readingTime"
-              :pinned="post.pinned"
-              :shared-id="post.id"
-              shared-transition
-              :type="postCardType"
-              :cover-position="postCoverPos"
-              @navigate="openPost"
-              @select-category="onSelectCategory"
-            />
-          </div>
-        </StateTransitionGroup>
+        <PostCardGrid
+          :items="filteredPosts"
+          :type="postGridType"
+          :columns="postGridColumns"
+          :card-type="postCardType"
+          :cover-position="postCoverPos"
+          :curve="activeCurve"
+          shared-transition
+          @navigate="openPost"
+          @select-category="onSelectCategory"
+        />
       </template>
     </section>
 
@@ -709,6 +741,8 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
       </p>
 
       <div class="bm-workbench-controls">
+        <WbSelect v-model="postGridType" label="PostCardGrid" :options="POST_GRID_TYPE_VALUES" />
+        <WbSelect v-model="postGridColumnsStr" label="Post grid cols" :options="POST_GRID_COLUMNS_OPTIONS" />
         <WbSelect v-model="postCardType" label="PostCard type" :options="POST_CARD_TYPES" />
         <WbSelect v-model="postCoverPos" label="Cover position" :options="COVER_POSITIONS" />
         <WbSelect v-model="paginationType" label="PaginationBar" :options="PAGINATION_TYPES" />

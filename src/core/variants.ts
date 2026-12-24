@@ -42,7 +42,14 @@ export interface AkariComponentVariants {
   PageHero?: { type?: 'split' | 'banner' | 'minimal'; [key: string]: unknown }
   PostCard?: {
     type?: 'elevated' | 'filled' | 'outlined'
-    coverPosition?: 'top' | 'side' | 'overlay'
+    coverPosition?: 'top' | 'side' | 'end' | 'overlay'
+    [key: string]: unknown
+  }
+  PostCardGrid?: {
+    type?: 'grid' | 'bento' | 'magazine' | 'list' | 'compact'
+    columns?: 'auto' | 1 | 2 | 3
+    cardType?: 'auto' | 'elevated' | 'filled' | 'outlined'
+    coverPosition?: 'auto' | 'top' | 'side' | 'end' | 'overlay'
     [key: string]: unknown
   }
   PaginationBar?: { type?: 'pill' | 'minimal'; [key: string]: unknown }

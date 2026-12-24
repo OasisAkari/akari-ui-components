@@ -21,6 +21,7 @@ export interface RunStateTransitionOptions {
   curve?: MotionCurve
   effectsCurve?: MotionCurve
   sharedId?: string
+  sharedIds?: readonly string[]
   targets?: () => StateTransitionTarget[]
   focusTarget?: () => HTMLElement | null
   scope?: HTMLElement | null
@@ -65,6 +66,7 @@ interface CarrierPair {
 }
 
 interface SlotMetaEntry {
+  groupId: string
   kind: SharedAnchorKind
   fromMetrics?: VisualMetrics
   toMetrics?: VisualMetrics
@@ -156,9 +158,20 @@ function mapRectIntoCarrier(
   }
 }
 
+function resolveCarrierForGroup(
+  entries: Iterable<{ groupId: string; kind: SharedAnchorKind; fromRect?: DOMRect; toRect?: DOMRect }>,
+  groupId: string,
+): CarrierPair | null {
+  const all = Array.from(entries)
+  const scoped = all.filter((entry) => entry.groupId === groupId)
+  return resolveCarrierPair(scoped) ?? resolveCarrierPair(all)
+}
+
 interface FlipSnapshot {
   element: HTMLElement
+  groupId: string
   slot: string
+  key: string
   kind: SharedAnchorKind
   rect: DOMRect
   opacity: number
@@ -312,19 +325,30 @@ export function safeAnimate(
   }
 }
 
+function resolveSharedIds(options: RunStateTransitionOptions): string[] {
+  if (options.sharedIds && options.sharedIds.length > 0) {
+    return Array.from(new Set(options.sharedIds.filter(Boolean)))
+  }
+  return options.sharedId ? [options.sharedId] : []
+}
+
 function captureTargets(
   options: RunStateTransitionOptions,
   registry: SharedAnchorRegistry,
+  sharedIds: readonly string[],
 ): FlipSnapshot[] {
   const seen = new Set<HTMLElement>()
   const snapshots: FlipSnapshot[] = []
+  const multi = sharedIds.length > 1
 
-  const add = (element: HTMLElement, slot: string, kind: SharedAnchorKind) => {
+  const add = (element: HTMLElement, groupId: string, slot: string, key: string, kind: SharedAnchorKind) => {
     if (seen.has(element)) return
     seen.add(element)
     snapshots.push({
       element,
+      groupId,
       slot,
+      key,
       kind,
       rect: element.getBoundingClientRect(),
       opacity: parseOpacity(element),
@@ -334,12 +358,14 @@ function captureTargets(
 
   if (options.targets) {
     for (const target of options.targets()) {
-      add(target.element, target.slot, target.kind ?? 'box')
+      add(target.element, '__targets__', target.slot, target.slot, target.kind ?? 'box')
     }
   }
-  if (options.sharedId) {
-    for (const entry of registry.getById(options.sharedId)) {
-      add(entry.element, entry.slot, entry.kind)
+  for (let groupIdx = 0; groupIdx < sharedIds.length; groupIdx += 1) {
+    const id = sharedIds[groupIdx]!
+    for (const entry of registry.getById(id)) {
+      const key = multi ? `g${groupIdx}:${entry.slot}` : entry.slot
+      add(entry.element, id, entry.slot, key, entry.kind)
     }
   }
 
@@ -424,11 +450,13 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       return { driverUsed: 'none', interrupted }
     }
 
+    const sharedIds = resolveSharedIds(options)
+    const isMulti = sharedIds.length > 1
     const startVt = getStartViewTransition(options.scope)
     const shouldUseVt =
       requestedDriver === 'view-transition'
         ? startVt !== null
-        : requestedDriver === 'auto' && Boolean(options.sharedId) && startVt !== null
+        : requestedDriver === 'auto' && sharedIds.length > 0 && startVt !== null
 
     const blendDurationMs = Math.max(effects.durationMs, Math.round(spatial.durationMs * 0.88))
 
@@ -441,22 +469,26 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       const slotMeta = new Map<string, SlotMetaEntry>()
 
       const assignNames = (
+        groupId: string,
+        prefix: string,
         entries: ReturnType<SharedAnchorRegistry['getById']>,
         phase: 'from' | 'to',
       ) => {
         const localUsed = new Set<string>()
         for (const entry of entries) {
-          let name = sanitizeVtName(entry.slot)
+          const baseName = sanitizeVtName(prefix ? `${prefix}-${entry.slot}` : entry.slot)
+          let name = baseName
           let suffix = 1
           while (localUsed.has(name)) {
             suffix += 1
-            name = `${sanitizeVtName(entry.slot)}-${suffix}`
+            name = `${baseName}-${suffix}`
           }
           localUsed.add(name)
 
           const metrics = readVisualMetrics(entry.element)
           const rect = entry.element.getBoundingClientRect()
-          const existing = slotMeta.get(name) ?? { kind: entry.kind }
+          const existing = slotMeta.get(name) ?? { groupId, kind: entry.kind }
+          existing.groupId = groupId
           existing.kind = entry.kind
           if (phase === 'from') {
             existing.fromMetrics = metrics
@@ -482,8 +514,9 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         }
       }
 
-      if (options.sharedId) {
-        assignNames(registry.getById(options.sharedId), 'from')
+      for (let groupIdx = 0; groupIdx < sharedIds.length; groupIdx += 1) {
+        const id = sharedIds[groupIdx]!
+        assignNames(id, isMulti ? `g${groupIdx}` : '', registry.getById(id), 'from')
       }
 
       let styleEl: HTMLStyleElement | null = null
@@ -507,13 +540,20 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           `::view-transition-old(root), ::view-transition-new(root) { animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
         ]
 
-        const carrier = resolveCarrierPair(slotMeta.values())
+        const carrierCache = new Map<string, CarrierPair | null>()
+        const getCarrier = (groupId: string) => {
+          if (!carrierCache.has(groupId)) {
+            carrierCache.set(groupId, resolveCarrierForGroup(slotMeta.values(), groupId))
+          }
+          return carrierCache.get(groupId) ?? null
+        }
 
         for (const [name, meta] of slotMeta) {
           const isEnteringOnly = !meta.fromMetrics && Boolean(meta.toMetrics)
           const isExitingOnly = Boolean(meta.fromMetrics) && !meta.toMetrics
 
           if (isEnteringOnly) {
+            const carrier = getCarrier(meta.groupId)
             rules.push(
               `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
             )
@@ -537,6 +577,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           }
 
           if (isExitingOnly) {
+            const carrier = getCarrier(meta.groupId)
             rules.push(
               `::view-transition-group(${name}) { animation-duration: ${spatial.durationMs}ms; animation-timing-function: ${spatial.cssEasing}; }`,
             )
@@ -627,8 +668,11 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           const root = options.scope ?? document.body
           if (root) void root.offsetHeight
         }
-        if (options.sharedId) {
-          assignNames(registry.getById(options.sharedId), 'to')
+        if (sharedIds.length > 0) {
+          for (let groupIdx = 0; groupIdx < sharedIds.length; groupIdx += 1) {
+            const id = sharedIds[groupIdx]!
+            assignNames(id, isMulti ? `g${groupIdx}` : '', registry.getById(id), 'to')
+          }
           injectVtStyle()
         }
       })
@@ -661,12 +705,12 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-akari-vt-capturing', '')
     }
-    const firstSnapshots = captureTargets(options, registry)
+    const firstSnapshots = captureTargets(options, registry, sharedIds)
     if (cancelActiveAnimations()) interrupted = true
 
-    const firstBySlot = new Map<string, FlipSnapshot>()
+    const firstByKey = new Map<string, FlipSnapshot>()
     for (const snap of firstSnapshots) {
-      if (!firstBySlot.has(snap.slot)) firstBySlot.set(snap.slot, snap)
+      if (!firstByKey.has(snap.key)) firstByKey.set(snap.key, snap)
     }
 
     await options.mutate()
@@ -676,7 +720,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       await settlePending(pendingFlipSettles, options.scope)
     }
 
-    const lastSnapshots = captureTargets(options, registry)
+    const lastSnapshots = captureTargets(options, registry, sharedIds)
     if (typeof document !== 'undefined') {
       document.documentElement.removeAttribute('data-akari-vt-capturing')
     }
@@ -696,20 +740,27 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       }
     }
 
-    const flipCarrier = resolveCarrierPair(
-      lastSnapshots.map((last) => ({
-        kind: last.kind,
-        fromRect: firstBySlot.get(last.slot)?.rect,
-        toRect: last.rect,
-      })),
-    )
+    const flipCarrierEntries = lastSnapshots.map((last) => ({
+      groupId: last.groupId,
+      kind: last.kind,
+      fromRect: firstByKey.get(last.key)?.rect,
+      toRect: last.rect,
+    }))
+    const flipCarrierCache = new Map<string, CarrierPair | null>()
+    const getFlipCarrier = (groupId: string) => {
+      if (!flipCarrierCache.has(groupId)) {
+        flipCarrierCache.set(groupId, resolveCarrierForGroup(flipCarrierEntries, groupId))
+      }
+      return flipCarrierCache.get(groupId) ?? null
+    }
 
     for (const last of lastSnapshots) {
-      const first = firstBySlot.get(last.slot)
+      const first = firstByKey.get(last.key)
 
       if (!first || last.kind === 'content') {
         const fadeInMs = Math.max(130, Math.round(spatial.durationMs * 0.56))
         const fadeInDelayMs = Math.round(spatial.durationMs * 0.18)
+        const flipCarrier = getFlipCarrier(last.groupId)
 
         if (!first && flipCarrier && (last.rect.width > 0 || last.rect.height > 0)) {
           const mapped = mapRectIntoCarrier(last.rect, flipCarrier.toRect, flipCarrier.fromRect)

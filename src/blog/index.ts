@@ -8,6 +8,15 @@ export {
   type PostCardProps,
 } from './PostCard.vue'
 export {
+  default as PostCardGrid,
+  type PostCardGridType,
+  type PostCardGridColumns,
+  type PostCardGridCardType,
+  type PostCardGridCoverPosition,
+  type PostCardGridItem,
+  type PostCardGridProps,
+} from './PostCardGrid.vue'
+export {
   default as PaginationBar,
   type PaginationBarType,
   type PaginationBarProps,

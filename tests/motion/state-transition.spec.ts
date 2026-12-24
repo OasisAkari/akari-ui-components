@@ -852,4 +852,222 @@ describe('StateMorph & StateTransitionGroup components', () => {
       HTMLElement.prototype.getBoundingClientRect = origGetRect
     }
   })
+
+  it('supports multi-card sharedIds in View Transition with unique scoped names and per-group carriers', async () => {
+    const registry = createSharedAnchorRegistry()
+    const showExcerpt = ref(false)
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+
+    const assignedNames: Record<string, string> = {}
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        const updateCallbackDone = Promise.resolve().then(async () => {
+          await callback()
+          for (const id of ['card-a', 'card-b']) {
+            for (const entry of registry.getById(id)) {
+              assignedNames[`${id}:${entry.slot}`] = entry.element.style.viewTransitionName
+            }
+          }
+        })
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const MultiCards = defineComponent({
+      setup() {
+        const aSurface = useSharedAnchor({ id: 'card-a', slot: 'surface', kind: 'box' })
+        const bSurface = useSharedAnchor({ id: 'card-b', slot: 'surface', kind: 'box' })
+        const bContent = useSharedAnchor({
+          id: 'card-b',
+          slot: 'content',
+          kind: 'content',
+          enabled: () => showExcerpt.value,
+        })
+        return () =>
+          h('div', [
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  mockRect(el as Element, 0, 0, showExcerpt.value ? 300 : 200, 100)
+                  aSurface.anchorRef.value = el as HTMLElement
+                }
+              },
+            }),
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  mockRect(el as Element, 400, 0, showExcerpt.value ? 600 : 300, 200)
+                  bSurface.anchorRef.value = el as HTMLElement
+                }
+              },
+            }),
+            showExcerpt.value
+              ? h('p', {
+                  ref: (el) => {
+                    if (el) {
+                      mockRect(el as Element, 420, 40, 500, 24)
+                      bContent.anchorRef.value = el as HTMLElement
+                    }
+                  },
+                }, 'Entering B')
+              : null,
+          ])
+      },
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => h(MultiCards)
+        },
+      }),
+    )
+    await nextTick()
+
+    const runPromise = transitionApi.run({
+      driver: 'view-transition',
+      sharedIds: ['card-a', 'card-b'],
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 500 },
+      mutate: () => {
+        showExcerpt.value = true
+      },
+    })
+
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(assignedNames['card-a:surface']).toBe('akari-vt-g0-surface')
+    expect(assignedNames['card-b:surface']).toBe('akari-vt-g1-surface')
+    expect(assignedNames['card-b:content']).toBe('akari-vt-g1-content')
+    const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
+    // card-b entering content must scale from card-b's carrier (300/600 = 0.5000), not card-a's (200/300 = 0.6667)
+    expect(styleText).toContain('@keyframes akari-vt-travel-in-akari-vt-g1-content')
+    expect(styleText).toContain('scale(0.5000)')
+
+    resolveFinished()
+    await runPromise
+  })
+
+  it('StateTransitionGroup skips capture while data-akari-vt-capturing is active', async () => {
+    const items = ref(['a', 'b'])
+    const animSpy = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }) as unknown as Animation)
+    const origAnimate = HTMLElement.prototype.animate
+    HTMLElement.prototype.animate = animSpy
+
+    try {
+      mountApp(
+        defineComponent({
+          setup() {
+            return () =>
+              h(
+                StateTransitionGroup,
+                { curve: 'm3-expressive' },
+                {
+                  default: () => items.value.map((k) => h('div', { key: k, 'data-flip-key': k }, k)),
+                },
+              )
+          },
+        }),
+      )
+      await nextTick()
+      document.documentElement.setAttribute('data-akari-vt-capturing', '')
+      items.value = ['b', 'a']
+      await nextTick()
+      await nextTick()
+      expect(animSpy).not.toHaveBeenCalled()
+    } finally {
+      document.documentElement.removeAttribute('data-akari-vt-capturing')
+      HTMLElement.prototype.animate = origAnimate
+    }
+  })
+
+  it('supports multi-card sharedIds in FLIP driver without slot collisions', async () => {
+    const registry = createSharedAnchorRegistry()
+    const moved = ref(false)
+    const animCalls = new Map<HTMLElement, Keyframe[][]>()
+    const origAnimate = HTMLElement.prototype.animate
+    HTMLElement.prototype.animate = vi.fn(function (
+      this: HTMLElement,
+      kf: Keyframe[] | PropertyIndexedKeyframes | null,
+    ) {
+      const list = animCalls.get(this) ?? []
+      if (Array.isArray(kf)) list.push(kf)
+      animCalls.set(this, list)
+      return { finished: Promise.resolve(), cancel: vi.fn() } as unknown as Animation
+    })
+
+    let aEl!: HTMLElement
+    let bEl!: HTMLElement
+    const MultiFlip = defineComponent({
+      setup() {
+        const aSurface = useSharedAnchor({ id: 'flip-a', slot: 'surface', kind: 'box' })
+        const bSurface = useSharedAnchor({ id: 'flip-b', slot: 'surface', kind: 'box' })
+        return () =>
+          h('div', [
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  aEl = el as HTMLElement
+                  mockRect(aEl, moved.value ? 100 : 0, 0, 200, 100)
+                  aSurface.anchorRef.value = aEl
+                }
+              },
+            }),
+            h('div', {
+              ref: (el) => {
+                if (el) {
+                  bEl = el as HTMLElement
+                  mockRect(bEl, moved.value ? 500 : 300, 0, 200, 100)
+                  bSurface.anchorRef.value = bEl
+                }
+              },
+            }),
+          ])
+      },
+    })
+
+    try {
+      let transitionApi!: ReturnType<typeof useStateTransition>
+      mountApp(
+        defineComponent({
+          setup() {
+            provideSharedAnchors(registry)
+            transitionApi = useStateTransition({ registry })
+            return () => h(MultiFlip)
+          },
+        }),
+      )
+      await nextTick()
+
+      const res = await transitionApi.run({
+        driver: 'flip',
+        sharedIds: ['flip-a', 'flip-b'],
+        curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 400 },
+        mutate: () => {
+          moved.value = true
+        },
+      })
+
+      expect(res.driverUsed).toBe('flip')
+      expect(String(animCalls.get(aEl)?.[0]?.[0]?.transform)).toContain('translate3d(-100px, 0px, 0)')
+      expect(String(animCalls.get(bEl)?.[0]?.[0]?.transform)).toContain('translate3d(-200px, 0px, 0)')
+    } finally {
+      HTMLElement.prototype.animate = origAnimate
+    }
+  })
 })

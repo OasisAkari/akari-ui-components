@@ -1,6 +1,6 @@
 <script lang="ts">
 export type PostCardType = 'elevated' | 'filled' | 'outlined'
-export type PostCardCoverPosition = 'top' | 'side' | 'overlay'
+export type PostCardCoverPosition = 'top' | 'side' | 'end' | 'overlay'
 
 export interface PostCardNavigatePayload {
   url: string
@@ -29,7 +29,7 @@ export type PostCardProps = {
 }
 
 const POST_CARD_TYPES = ['elevated', 'filled', 'outlined'] as const
-const POST_CARD_COVER_POSITIONS = ['top', 'side', 'overlay'] as const
+const POST_CARD_COVER_POSITIONS = ['top', 'side', 'end', 'overlay'] as const
 </script>
 
 <script setup lang="ts">
@@ -345,6 +345,11 @@ function onCategoryClick(category: string): void {
 .akari-post-card {
   --akari-post-card-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large, 20px));
   --akari-post-card-accent: var(--akari-post-accent, var(--md-sys-color-primary, #6750a4));
+  --akari-post-card-side-width: clamp(180px, 34%, 300px);
+  --akari-post-card-side-aspect: 4 / 3;
+  --akari-post-card-title-size: 19px;
+  --akari-post-card-body-padding: 18px 20px;
+  --akari-post-card-excerpt-lines: 3;
   --_media-inset: var(--akari-post-card-media-inset, 8px);
   --_media-radius: max(12px, calc(var(--akari-post-card-radius) - var(--_media-inset)));
   position: relative;
@@ -472,6 +477,11 @@ function onCategoryClick(category: string): void {
   align-items: stretch;
 }
 
+.akari-post-card--cover-end.akari-post-card--has-cover {
+  flex-direction: row-reverse;
+  align-items: stretch;
+}
+
 .akari-post-card__media {
   position: relative;
   z-index: 0;
@@ -484,9 +494,18 @@ function onCategoryClick(category: string): void {
 }
 
 .akari-post-card--cover-side .akari-post-card__media {
-  inline-size: clamp(180px, 34%, 300px);
-  aspect-ratio: 4 / 3;
-  margin: var(--_media-inset) 0 var(--_media-inset) var(--_media-inset);
+  inline-size: var(--akari-post-card-side-width);
+  aspect-ratio: var(--akari-post-card-side-aspect);
+  margin-block: var(--_media-inset);
+  margin-inline: var(--_media-inset) 0;
+  border-radius: var(--_media-radius);
+}
+
+.akari-post-card--cover-end .akari-post-card__media {
+  inline-size: var(--akari-post-card-side-width);
+  aspect-ratio: var(--akari-post-card-side-aspect);
+  margin-block: var(--_media-inset);
+  margin-inline: 0 var(--_media-inset);
   border-radius: var(--_media-radius);
 }
 
@@ -551,7 +570,7 @@ function onCategoryClick(category: string): void {
   flex-direction: column;
   gap: 10px;
   min-inline-size: 0;
-  padding: 18px 20px;
+  padding: var(--akari-post-card-body-padding);
 }
 
 .akari-post-card--cover-top.akari-post-card--has-cover .akari-post-card__body {
@@ -614,7 +633,7 @@ function onCategoryClick(category: string): void {
 
 .akari-post-card__title {
   margin: 0;
-  font-size: 19px;
+  font-size: var(--akari-post-card-title-size);
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
@@ -651,7 +670,7 @@ function onCategoryClick(category: string): void {
   line-height: 1.6;
   color: var(--md-sys-color-on-surface-variant, #49454f);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: var(--akari-post-card-excerpt-lines);
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -723,11 +742,13 @@ function onCategoryClick(category: string): void {
 }
 
 @media (max-width: 640px) {
-  .akari-post-card--cover-side.akari-post-card--has-cover {
+  .akari-post-card--cover-side.akari-post-card--has-cover,
+  .akari-post-card--cover-end.akari-post-card--has-cover {
     flex-direction: column;
   }
 
-  .akari-post-card--cover-side .akari-post-card__media {
+  .akari-post-card--cover-side .akari-post-card__media,
+  .akari-post-card--cover-end .akari-post-card__media {
     inline-size: auto;
     aspect-ratio: 16 / 9;
     margin: var(--_media-inset) var(--_media-inset) 0;

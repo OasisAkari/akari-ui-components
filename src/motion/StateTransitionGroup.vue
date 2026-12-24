@@ -30,7 +30,11 @@ const activeAnims = new Set<Animation>()
 const capture = () => {
   const root = rootRef.value
   const next = new Map<string, DOMRect>()
-  if (!root || props.disabled) {
+  if (
+    !root ||
+    props.disabled ||
+    (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-akari-vt-capturing'))
+  ) {
     snapshot = next
     return
   }

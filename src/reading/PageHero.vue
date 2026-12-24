@@ -401,6 +401,7 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-type='minimal'] .akari-page-hero__text {
   min-height: 0;
   padding: 0;
+  border-radius: 0;
 }
 
 .akari-page-hero[data-type='minimal'] .akari-page-hero__text-plate {
@@ -422,7 +423,6 @@ watch([src, darkSrc], async () => {
   min-width: 0;
   border-radius: calc(var(--_radius) - var(--_inset));
   isolation: isolate;
-  overflow: hidden;
 }
 
 .akari-page-hero__text {
@@ -432,6 +432,7 @@ watch([src, darkSrc], async () => {
   box-sizing: border-box;
   min-height: clamp(240px, 32cqi, 400px);
   padding: clamp(24px, 4.5cqi, 56px);
+  overflow: visible;
   background-color: transparent;
   color: var(--md-sys-color-on-surface, #1d1b20);
 }
@@ -610,6 +611,7 @@ watch([src, darkSrc], async () => {
 }
 
 .akari-page-hero__media {
+  overflow: hidden;
   background-color: var(
     --_background,
     var(
