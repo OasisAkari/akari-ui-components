@@ -488,9 +488,12 @@ function onCategoryClick(category: string): void {
 .akari-post-card--type-luminous .akari-post-card__surface {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-edge-x: inherit;
+  --akari-light-edge-y: inherit;
   --akari-light-alpha: inherit;
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
+  --akari-light-opacity: inherit;
   position: absolute;
   inset: 0;
   z-index: -1;

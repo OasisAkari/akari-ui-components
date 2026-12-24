@@ -4,6 +4,7 @@ import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_LIT_SELECTOR,
+  LIT_ACTIVE_ATTRIBUTE,
   POINTER_HOVER_ATTRIBUTE,
   useContainerTransform,
   usePointerLight,
@@ -82,6 +83,7 @@ describe('useTabIndicator', () => {
 describe('usePointerLight', () => {
   it('is SSR-safe and exposes default constants', async () => {
     expect(POINTER_HOVER_ATTRIBUTE).toBe('data-akari-hover')
+    expect(LIT_ACTIVE_ATTRIBUTE).toBe('data-akari-lit-active')
     expect(DEFAULT_LIT_SELECTOR).toBe('[data-akari-lit]')
 
     const App = defineComponent({
@@ -128,10 +130,14 @@ describe('usePointerLight', () => {
     app.mount(host)
     await nextTick()
 
-    outer.value!.getBoundingClientRect = () =>
-      ({ left: 10, top: 20, width: 200, height: 100, right: 210, bottom: 120 }) as DOMRect
-    inner.value!.getBoundingClientRect = () =>
-      ({ left: 50, top: 60, width: 100, height: 40, right: 150, bottom: 100 }) as DOMRect
+    const outerRectSpy = vi.fn(
+      () => ({ left: 10, top: 20, width: 200, height: 100, right: 210, bottom: 120 }) as DOMRect,
+    )
+    const innerRectSpy = vi.fn(
+      () => ({ left: 50, top: 60, width: 100, height: 40, right: 150, bottom: 100 }) as DOMRect,
+    )
+    outer.value!.getBoundingClientRect = outerRectSpy
+    inner.value!.getBoundingClientRect = innerRectSpy
 
     // Touch input clears hover attribute and does not schedule rAF
     const makePointerEvent = (type: string, pointerType: string, x: number, y: number) => {
@@ -158,15 +164,38 @@ describe('usePointerLight', () => {
 
     expect(inner.value!.style.getPropertyValue('--akari-light-x')).toBe('50px')
     expect(inner.value!.style.getPropertyValue('--akari-light-y')).toBe('30px')
+    expect(inner.value!.style.getPropertyValue('--akari-light-edge-x')).toBe('50px')
+    expect(inner.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('30px')
     expect(outer.value!.style.getPropertyValue('--akari-light-x')).toBe('90px')
     expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('70px')
     expect(inner.value!.style.getPropertyValue('--akari-light-alpha')).toBe('92%')
     expect(outer.value!.style.getPropertyValue('--akari-light-alpha')).toBe('92%')
+    expect(inner.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(outer.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(outerRectSpy).toHaveBeenCalledTimes(1)
+    expect(innerRectSpy).toHaveBeenCalledTimes(1)
+
+    // Subsequent frame outside outer clamps edge coordinates while preserving signed offset and reusing cached rects
+    surface.value!.dispatchEvent(makePointerEvent('pointermove', 'mouse', -10, 40))
+    expect(rafCallbacks.length).toBe(1)
+    rafCallbacks.shift()!(32)
+
+    expect(outer.value!.style.getPropertyValue('--akari-light-x')).toBe('-20px')
+    expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('20px')
+    expect(outer.value!.style.getPropertyValue('--akari-light-edge-x')).toBe('0px')
+    expect(outer.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('20px')
+    expect(inner.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(outer.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(outerRectSpy).toHaveBeenCalledTimes(1)
+    expect(innerRectSpy).toHaveBeenCalledTimes(1)
 
     // Proximity outside outer resets cleanly on pointerleave
     surface.value!.dispatchEvent(new Event('pointerleave'))
     expect(inner.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
     expect(outer.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
+    expect(inner.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
+    expect(inner.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(outer.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
 
     // Pending rAF is cancelled and hover attribute removed on unmount
     inner.value!.dispatchEvent(makePointerEvent('pointermove', 'mouse', 120, 80))

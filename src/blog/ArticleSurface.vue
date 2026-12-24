@@ -227,23 +227,25 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 }
 
 .akari-article-surface--type-luminous .akari-article-surface__ambient {
-  inset: -32px;
-  border-radius: 44px;
-  filter: blur(18px);
+  inset: -36px;
+  border-radius: 48px;
   background:
     radial-gradient(
       ellipse 56% 52% at 16% 14%,
-      color-mix(in oklab, var(--akari-energy-base) 24%, transparent) 0%,
-      transparent 72%
+      color-mix(in oklab, var(--akari-energy-base) 20%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-base) 6%, transparent) 38%,
+      transparent 70%
     ),
     radial-gradient(
       ellipse 54% 48% at 86% 18%,
-      color-mix(in oklab, var(--akari-energy-shift) 24%, transparent) 0%,
-      transparent 72%
+      color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-shift) 6%, transparent) 38%,
+      transparent 70%
     ),
     radial-gradient(
       ellipse 48% 42% at 50% 6%,
-      color-mix(in oklab, var(--akari-energy-spark) 18%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 15%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 4%, transparent) 40%,
       transparent 70%
     );
 }
@@ -254,17 +256,20 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   background:
     radial-gradient(
       ellipse 56% 52% at 16% 14%,
-      color-mix(in oklab, var(--akari-energy-base) 30%, transparent) 0%,
-      transparent 72%
+      color-mix(in oklab, var(--akari-energy-base) 26%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-base) 8%, transparent) 38%,
+      transparent 70%
     ),
     radial-gradient(
       ellipse 54% 48% at 86% 18%,
-      color-mix(in oklab, var(--akari-energy-shift) 28%, transparent) 0%,
-      transparent 72%
+      color-mix(in oklab, var(--akari-energy-shift) 24%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-shift) 8%, transparent) 38%,
+      transparent 70%
     ),
     radial-gradient(
       ellipse 48% 42% at 50% 6%,
-      color-mix(in oklab, var(--akari-energy-spark) 24%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 20%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 6%, transparent) 40%,
       transparent 70%
     );
 }
@@ -272,9 +277,12 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 .akari-article-surface--type-luminous .akari-article-surface__plate {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-edge-x: inherit;
+  --akari-light-edge-y: inherit;
   --akari-light-alpha: inherit;
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
+  --akari-light-opacity: inherit;
   position: absolute;
   inset: 0;
   z-index: 1;
