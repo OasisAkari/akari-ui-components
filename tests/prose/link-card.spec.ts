@@ -268,4 +268,23 @@ describe('LinkCard', () => {
     )
     expect(invalidIgnored).not.toContain('link-card__img--fit-')
   })
+
+  it('binds accentColor / accentColorDark CSS variables and renders tags in cover and compact variants', async () => {
+    for (const type of ['cover', 'compact'] as const) {
+      const html = await renderLinkCard({
+        title: 'Themed Resource',
+        url: 'https://example.com/themed',
+        image: '/cover.png',
+        tags: ['tokens', 'm3e'],
+        accentColor: '#006874',
+        accentColorDark: '#4FD8EB',
+        type,
+      })
+      expect(html).toContain('--akari-link-accent:#006874')
+      expect(html).toContain('--akari-link-accent-dark:#4FD8EB')
+      expect(html).toContain('link-card__tags')
+      expect(html).toContain('tokens')
+      expect(html).toContain('m3e')
+    }
+  })
 })

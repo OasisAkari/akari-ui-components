@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { LinkCardImageFit } from '../prose'
 
-export type LinkCardGridType = 'compact' | 'cover'
+export type LinkCardGridType = 'compact' | 'cover' | 'post'
 
 export interface LinkDirectoryItem {
   title: string
@@ -10,6 +10,8 @@ export interface LinkDirectoryItem {
   avatar?: string
   domain?: string
   tags?: readonly string[]
+  accentColor?: string
+  accentColorDark?: string
 }
 
 export interface LinkCardGridProps {
@@ -31,7 +33,7 @@ const props = withDefaults(defineProps<LinkCardGridProps>(), {
   imageFit: undefined,
 })
 
-const LINK_GRID_TYPES: readonly LinkCardGridType[] = ['compact', 'cover']
+const LINK_GRID_TYPES: readonly LinkCardGridType[] = ['compact', 'cover', 'post']
 const LINK_GRID_COLUMNS: readonly (1 | 2 | 3)[] = [1, 2, 3]
 
 const variant = useUiVariant(
@@ -77,7 +79,9 @@ const gridStyle = computed<Record<string, string>>(() => ({
         :image="item.avatar"
         :domain="item.domain"
         :tags="item.tags"
-        :image-fit="props.imageFit"
+        :accent-color="item.accentColor"
+        :accent-color-dark="item.accentColorDark"
+        :image-fit="props.imageFit ?? 'cover'"
         :type="resolvedType"
       />
     </div>
@@ -107,6 +111,7 @@ const gridStyle = computed<Record<string, string>>(() => ({
 .akari-link-card-grid__items :deep(.link-card-wrap),
 .akari-link-card-grid__items :deep(.link-card) {
   margin: 0;
+  block-size: 100%;
 }
 
 @media (max-width: 720px) {

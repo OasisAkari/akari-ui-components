@@ -67,7 +67,7 @@ export interface AkariComponentVariants {
   SiteNotice?: { type?: 'floating' | 'inline'; [key: string]: unknown }
   DownloadCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
   LinkCardGrid?: {
-    type?: 'compact' | 'cover'
+    type?: 'compact' | 'cover' | 'post'
     columns?: 1 | 2 | 3
     [key: string]: unknown
   }

@@ -8,6 +8,8 @@ export interface LinkCardProps {
   url?: string
   image?: string
   imageFit?: LinkCardImageFit
+  accentColor?: string
+  accentColorDark?: string
   domain?: string
   date?: string
   tags?: readonly string[]
@@ -36,6 +38,8 @@ const props = withDefaults(defineProps<LinkCardProps>(), {
   url: '',
   image: '',
   imageFit: undefined,
+  accentColor: '',
+  accentColorDark: '',
   domain: '',
   date: '',
   tags: () => [],
@@ -109,6 +113,12 @@ const readingTimeLabel = computed(() => {
 
 const hasMeta = computed(() => Boolean(slots.meta || props.date || readingTimeLabel.value))
 const hasFooter = computed(() => Boolean(slots.footer || host.value))
+const accentStyle = computed<Record<string, string> | undefined>(() => {
+  const style: Record<string, string> = {}
+  if (props.accentColor) style['--akari-link-accent'] = props.accentColor
+  if (props.accentColorDark) style['--akari-link-accent-dark'] = props.accentColorDark
+  return Object.keys(style).length ? style : undefined
+})
 const rootTag = computed(() => {
   if (resolvedHref.value) {
     return 'a'
@@ -122,6 +132,7 @@ const rootTag = computed(() => {
     :is="rootTag"
     class="link-card"
     :class="`link-card--type-${resolvedType}`"
+    :style="accentStyle"
     :href="resolvedHref"
     :target="external ? '_blank' : undefined"
     :rel="external ? 'noreferrer noopener' : undefined"
@@ -145,6 +156,15 @@ const rootTag = computed(() => {
       <span class="link-card__content">
         <span class="link-card__title">{{ props.title }}</span>
         <span v-if="props.description" class="link-card__description">{{ props.description }}</span>
+        <ul v-if="props.tags.length" class="link-card__tags">
+          <li v-for="tag in props.tags" :key="tag" class="link-card__tag">{{ tag }}</li>
+        </ul>
+      </span>
+      <span v-if="hasFooter" class="link-card__footer">
+        <slot name="footer">
+          <m3e-icon :name="external ? 'open_in_new' : 'link'" aria-hidden="true"></m3e-icon>
+          <span class="link-card__host">{{ host }}</span>
+        </slot>
       </span>
     </template>
 
@@ -168,6 +188,12 @@ const rootTag = computed(() => {
           <ul v-if="props.tags.length" class="link-card__tags">
             <li v-for="tag in props.tags" :key="tag" class="link-card__tag">{{ tag }}</li>
           </ul>
+          <span v-if="hasFooter" class="link-card__footer">
+            <slot name="footer">
+              <m3e-icon :name="external ? 'open_in_new' : 'link'" aria-hidden="true"></m3e-icon>
+              <span class="link-card__host">{{ host }}</span>
+            </slot>
+          </span>
         </div>
         <div
           v-if="resolvedImage"
@@ -189,6 +215,15 @@ const rootTag = computed(() => {
         <span class="link-card__copy">
           <span class="link-card__title">{{ props.title }}</span>
           <span v-if="props.description" class="link-card__description">{{ props.description }}</span>
+          <ul v-if="props.tags.length" class="link-card__tags">
+            <li v-for="tag in props.tags" :key="tag" class="link-card__tag">{{ tag }}</li>
+          </ul>
+          <span v-if="hasFooter" class="link-card__footer">
+            <slot name="footer">
+              <m3e-icon :name="external ? 'open_in_new' : 'link'" aria-hidden="true"></m3e-icon>
+              <span class="link-card__host">{{ host }}</span>
+            </slot>
+          </span>
         </span>
         <span
           v-if="resolvedImage"
@@ -205,41 +240,55 @@ const rootTag = computed(() => {
         </span>
       </span>
     </template>
-
-    <span v-if="hasFooter" class="link-card__footer">
-      <slot name="footer">
-        <m3e-icon :name="external ? 'open_in_new' : 'link'" aria-hidden="true"></m3e-icon>
-        <span class="link-card__host">{{ host }}</span>
-      </slot>
-    </span>
   </component>
 </template>
 
 <style scoped>
 .link-card {
-  --link-card-radius: var(--akari-ui-link-card-radius, var(--md-sys-shape-corner-large, 16px));
-  --link-card-border: var(--md-sys-color-outline-variant, #cac4d0);
-  --link-card-bg: var(--md-sys-color-surface-container-lowest, #fff);
+  --link-card-radius: var(
+    --akari-ui-link-card-radius,
+    var(--md-sys-shape-corner-large-increased, 20px)
+  );
+  --_link-accent: var(--akari-link-accent, var(--md-sys-color-primary, #6750a4));
+  --link-card-bg: color-mix(
+    in srgb,
+    var(--_link-accent) 5%,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
   --link-card-fg: var(--md-sys-color-on-surface, #1d1b20);
   --link-card-muted: var(--md-sys-color-on-surface-variant, #49454f);
   position: relative;
-  display: block;
+  display: flex;
+  flex-direction: column;
   margin: 16px 0;
-  padding: 14px;
-  border: 1px solid var(--link-card-border);
+  padding: 0;
+  border: none;
   border-radius: var(--link-card-radius);
   background: var(--link-card-bg);
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
   color: var(--link-card-fg);
   text-decoration: none;
   overflow: visible;
   transition:
-    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .link-card {
-  --link-card-bg: var(--md-sys-color-surface-container-low, #1d1b20);
+  --_link-accent: var(
+    --akari-link-accent-dark,
+    var(--akari-link-accent, var(--md-sys-color-primary, #d0bcff))
+  );
+  --link-card-bg: color-mix(
+    in srgb,
+    var(--_link-accent) 7%,
+    var(--md-sys-color-surface-container, #211f26)
+  );
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 18%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
 }
 
 a.link-card::after {
@@ -250,29 +299,44 @@ a.link-card::after {
   pointer-events: none;
   opacity: 0;
   box-shadow:
-    0 4px 14px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent),
-    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+    0 14px 32px -8px color-mix(
+      in srgb,
+      var(--_link-accent) 20%,
+      color-mix(in srgb, var(--md-sys-color-shadow, #000) 16%, transparent)
+    ),
+    0 6px 14px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent);
   transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) a.link-card::after {
   box-shadow:
-    0 4px 16px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 40%, transparent),
-    0 2px 6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
+    0 16px 36px -8px color-mix(in srgb, var(--md-sys-color-shadow, #000) 52%, transparent),
+    0 6px 16px -4px color-mix(
+      in srgb,
+      var(--_link-accent) 22%,
+      color-mix(in srgb, var(--md-sys-color-shadow, #000) 34%, transparent)
+    );
 }
 
-a.link-card:hover {
-  border-color: var(--md-sys-color-primary, #6750a4);
-  background: var(--md-sys-color-surface-container-low, #f7f2fa);
+a.link-card:is(:hover, :focus-visible) {
+  background: color-mix(
+    in srgb,
+    var(--_link-accent) 16%,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
   transform: translateY(-2px);
 }
 
-a.link-card:hover::after {
+a.link-card:is(:hover, :focus-visible)::after {
   opacity: 1;
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:hover {
-  background: var(--md-sys-color-surface-container, #211f26);
+:is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:is(:hover, :focus-visible) {
+  background: color-mix(
+    in srgb,
+    var(--_link-accent) 22%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
 }
 
 a.link-card:active {
@@ -280,14 +344,15 @@ a.link-card:active {
 }
 
 a.link-card:focus-visible {
-  outline: 3px solid var(--md-sys-color-primary, #6750a4);
+  outline: 3px solid var(--_link-accent);
   outline-offset: 2px;
 }
 
 .link-card__main {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
+  flex: 1;
+  gap: 0;
+  align-items: stretch;
 }
 
 .link-card__copy,
@@ -295,8 +360,12 @@ a.link-card:focus-visible {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-inline-size: 0;
+}
+
+.link-card__copy {
+  padding: 14px 16px;
 }
 
 .link-card__title {
@@ -326,24 +395,30 @@ a.link-card:focus-visible {
   inline-size: 100%;
   block-size: 100%;
   margin: 0;
-  transition: transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
-}
-
-a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
-  transform: scale(1.03);
 }
 
 /* compact */
 .link-card__media--compact {
   flex: none;
-  inline-size: 76px;
-  block-size: 76px;
-  border-radius: 8px;
-  background: var(--akari-ui-link-card-media-bg, transparent);
+  inline-size: clamp(92px, 28%, 124px);
+  block-size: auto;
+  min-block-size: 88px;
+  margin: 0;
+  border-radius: var(--link-card-radius);
+  background: color-mix(
+    in srgb,
+    var(--_link-accent) 9%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
 }
 
 .link-card__media--compact img {
   object-fit: var(--akari-ui-link-card-image-fit, contain);
+}
+
+.link-card__media--compact img:not(.link-card__img--fit-cover) {
+  box-sizing: border-box;
+  padding: 14px;
 }
 
 .link-card__media img.link-card__img--fit-contain {
@@ -352,6 +427,7 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
 
 .link-card__media img.link-card__img--fit-cover {
   object-fit: cover;
+  padding: 0;
 }
 
 .link-card__media img.link-card__img--fit-pixelated {
@@ -360,16 +436,11 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
 }
 
 /* cover */
-.link-card--type-cover {
-  padding: 0;
-}
-
 .link-card__media--cover {
   inline-size: 100%;
   aspect-ratio: 16 / 9;
-  border-start-start-radius: calc(var(--link-card-radius) - 1px);
-  border-start-end-radius: calc(var(--link-card-radius) - 1px);
-  border-block-end: 1px solid var(--link-card-border);
+  margin: 0;
+  border-radius: var(--link-card-radius);
 }
 
 .link-card__media--cover img {
@@ -377,23 +448,20 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
 }
 
 .link-card--type-cover .link-card__content {
-  padding: 14px 16px 0;
+  padding: 16px 18px 0;
 }
 
 .link-card--type-cover .link-card__footer {
-  margin-block-start: 12px;
-  padding: 10px 16px 14px;
+  margin-block-start: auto;
+  padding: 12px 18px 16px;
 }
 
 /* post */
-.link-card--type-post {
-  padding: 18px 20px;
-}
-
 .link-card__post-layout {
   display: flex;
-  gap: 18px;
-  align-items: flex-start;
+  flex: 1;
+  gap: 0;
+  align-items: stretch;
   justify-content: space-between;
 }
 
@@ -403,6 +471,7 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
   flex-direction: column;
   gap: 8px;
   min-inline-size: 0;
+  padding: 18px 20px;
 }
 
 .link-card__meta {
@@ -437,17 +506,19 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
 .link-card__tag {
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--md-sys-color-secondary-container, #e8def8);
-  color: var(--md-sys-color-on-secondary-container, #1d192b);
+  background: color-mix(in srgb, var(--_link-accent) 11%, transparent);
+  color: var(--_link-accent);
   font-size: 12px;
+  font-weight: 500;
   line-height: 18px;
 }
 
 .link-card__media--post {
   flex: none;
-  inline-size: 168px;
+  inline-size: clamp(148px, 34%, 220px);
   aspect-ratio: 4 / 3;
-  border-radius: 12px;
+  margin: 0;
+  border-radius: var(--link-card-radius);
 }
 
 .link-card__media--post img {
@@ -459,9 +530,9 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
   display: flex;
   gap: 6px;
   align-items: center;
-  margin-block-start: 12px;
-  padding-block-start: 10px;
-  border-block-start: 1px solid var(--link-card-border);
+  margin-block-start: auto;
+  padding-block-start: 6px;
+  border: none;
   color: var(--link-card-muted);
   font-size: 12px;
   line-height: 18px;
@@ -470,14 +541,11 @@ a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated) {
 .link-card__footer :deep(m3e-icon) {
   --m3e-icon-size: 14px;
   flex: none;
-  transition:
-    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
-    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+  transition: color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 a.link-card:hover .link-card__footer :deep(m3e-icon) {
-  color: var(--md-sys-color-primary, #6750a4);
-  transform: scale(1.1);
+  color: var(--_link-accent);
 }
 
 .link-card__host {
@@ -486,42 +554,42 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
 }
 
 @media (max-width: 640px) {
-  .link-card {
-    padding: 12px;
-  }
-
-  .link-card--type-cover {
-    padding: 0;
+  .link-card__copy {
+    padding: 12px 14px;
   }
 
   .link-card__media--compact {
-    inline-size: 64px;
-    block-size: 64px;
+    inline-size: 88px;
+  }
+
+  .link-card__media--compact img:not(.link-card__img--fit-cover) {
+    padding: 10px;
   }
 
   .link-card__post-layout {
     flex-direction: column-reverse;
-    gap: 12px;
+  }
+
+  .link-card__post-copy {
+    padding: 16px 18px;
   }
 
   .link-card__media--post {
     inline-size: 100%;
     aspect-ratio: 16 / 9;
+    border-radius: var(--link-card-radius);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .link-card,
   a.link-card::after,
-  .link-card__media img,
   .link-card__footer :deep(m3e-icon) {
     transition: none;
   }
 
   a.link-card:hover,
-  a.link-card:active,
-  a.link-card:hover .link-card__media img:not(.link-card__img--fit-pixelated),
-  a.link-card:hover .link-card__footer :deep(m3e-icon) {
+  a.link-card:active {
     transform: none;
   }
 }

@@ -160,6 +160,8 @@ const SAMPLE_LINKS: ReadonlyArray<LinkDirectoryItem> = [
     url: 'https://example.com/tokens',
     description: 'Color roles, typography scales, and elevation layers for M3E themes.',
     avatar: '/covers/spring-curves.svg',
+    accentColor: '#6750A4',
+    accentColorDark: '#D0BCFF',
     domain: 'example.com',
     tags: ['design', 'tokens'],
   },
@@ -168,6 +170,8 @@ const SAMPLE_LINKS: ReadonlyArray<LinkDirectoryItem> = [
     url: 'https://example.com/motion',
     description: 'Damped spring math, overshoot bounds, and reduced-motion ergonomics.',
     avatar: '/covers/shared-anchors.svg',
+    accentColor: '#006874',
+    accentColorDark: '#4FD8EB',
     domain: 'example.com',
     tags: ['motion', 'springs'],
   },
@@ -176,6 +180,8 @@ const SAMPLE_LINKS: ReadonlyArray<LinkDirectoryItem> = [
     url: 'https://example.com/specs',
     description: 'Accessible contracts for editorial headers, cards, and interactive menus.',
     avatar: '/covers/mirrors.svg',
+    accentColor: '#386A20',
+    accentColorDark: '#9CD67E',
     domain: 'example.com',
     tags: ['a11y', 'vue3'],
   },
@@ -502,7 +508,7 @@ const NOTICE_TYPES = ['inline', 'floating'] as const
 const DOWNLOAD_TYPES = ['tonal', 'outlined'] as const
 const REGION_OPTIONS = ['auto', 'APAC', 'EU'] as const
 const LICENSE_TYPES = ['tonal', 'outlined'] as const
-const LINK_GRID_TYPES = ['compact', 'cover'] as const
+const LINK_GRID_TYPES = ['cover', 'compact', 'post'] as const
 const LINK_COL_OPTIONS = ['1', '2', '3'] as const
 </script>
 

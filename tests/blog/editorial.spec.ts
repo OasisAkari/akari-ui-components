@@ -570,5 +570,25 @@ describe('LinkCardGrid', () => {
     expect(html).toContain('src="https://example.com/avatar.png"')
     expect(html).toContain('example.com')
     expect(html).toContain('link-card__img--fit-cover')
+
+    const postGridHtml = await renderWith(LinkCardGrid, {
+      heading: 'Articles',
+      columns: 2,
+      type: 'post',
+      items: [
+        {
+          title: 'Accent Resource',
+          url: 'https://example.com/post',
+          avatar: 'https://example.com/pic.png',
+          accentColor: '#6750A4',
+          accentColorDark: '#D0BCFF',
+          tags: ['ui'],
+        },
+      ],
+    })
+    expect(postGridHtml).toContain('data-type="post"')
+    expect(postGridHtml).toContain('--akari-link-accent:#6750A4')
+    expect(postGridHtml).toContain('--akari-link-accent-dark:#D0BCFF')
+    expect(postGridHtml).toContain('link-card__img--fit-cover')
   })
 })
