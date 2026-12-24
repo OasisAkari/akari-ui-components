@@ -385,10 +385,10 @@ a.link-card:focus-visible {
       color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 0%,
       transparent 66%
     ) padding-box,
-    color-mix(
-      in oklab,
-      var(--akari-energy-base) 4%,
-      var(--md-sys-color-surface-container-low, #f7f2fa)
+    linear-gradient(
+      140deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 4%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+      color-mix(in oklab, var(--akari-energy-shift) 5%, var(--md-sys-color-surface-container, #f3edf7))
     ) padding-box,
     linear-gradient(
       135deg var(--akari-in-oklch),
@@ -410,10 +410,10 @@ a.link-card:focus-visible {
       color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 0%,
       transparent 66%
     ) padding-box,
-    color-mix(
-      in oklab,
-      var(--akari-energy-base) 7%,
-      var(--md-sys-color-surface-container, #211f26)
+    linear-gradient(
+      140deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container, #211f26)),
+      color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container-high, #2b2930))
     ) padding-box,
     linear-gradient(
       135deg var(--akari-in-oklch),
@@ -457,10 +457,10 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
       color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
       transparent 66%
     ) padding-box,
-    color-mix(
-      in oklab,
-      var(--akari-energy-base) 9%,
-      var(--md-sys-color-surface-container, #f3edf7)
+    linear-gradient(
+      140deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 9%, var(--md-sys-color-surface-container, #f3edf7)),
+      color-mix(in oklab, var(--akari-energy-shift) 11%, var(--md-sys-color-surface-container-high, #ece6f0))
     ) padding-box,
     linear-gradient(
       135deg var(--akari-in-oklch),
@@ -483,10 +483,10 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
       color-mix(in oklab, var(--akari-energy-shift) 26%, transparent) 0%,
       transparent 66%
     ) padding-box,
-    color-mix(
-      in oklab,
-      var(--akari-energy-base) 13%,
-      var(--md-sys-color-surface-container-high, #2b2930)
+    linear-gradient(
+      140deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 13%, var(--md-sys-color-surface-container-high, #2b2930)),
+      color-mix(in oklab, var(--akari-energy-shift) 15%, var(--md-sys-color-surface-container-high, #2b2930))
     ) padding-box,
     linear-gradient(
       135deg var(--akari-in-oklch),

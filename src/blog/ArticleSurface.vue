@@ -278,7 +278,10 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
       color-mix(in oklab, var(--akari-energy-shift) 10%, transparent) 0%,
       transparent 70%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #f7f2fa),
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) padding-box,
     linear-gradient(
       140deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 64%, transparent),
@@ -305,7 +308,10 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
       color-mix(in oklab, var(--akari-energy-shift) 15%, transparent) 0%,
       transparent 70%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #1d1b20),
+      var(--md-sys-color-surface-container-low, #1d1b20)
+    ) padding-box,
     linear-gradient(
       140deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 74%, transparent),

@@ -256,7 +256,10 @@ function commitDraft(): void {
       color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 0%,
       transparent 68%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #f7f2fa),
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) padding-box,
     linear-gradient(
       120deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
@@ -282,7 +285,10 @@ function commitDraft(): void {
       color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
       transparent 68%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #1d1b20),
+      var(--md-sys-color-surface-container-low, #1d1b20)
+    ) padding-box,
     linear-gradient(
       120deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 78%, transparent),

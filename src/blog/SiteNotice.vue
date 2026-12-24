@@ -702,7 +702,10 @@ onBeforeUnmount(() => clearRotationTimer(false))
       color-mix(in oklab, var(--akari-energy-spark) 14%, transparent) 0%,
       transparent 72%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #f7f2fa),
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) padding-box,
     linear-gradient(
       125deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 74%, transparent),
@@ -732,7 +735,10 @@ onBeforeUnmount(() => clearRotationTimer(false))
       color-mix(in oklab, var(--akari-energy-spark) 20%, transparent) 0%,
       transparent 72%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #1d1b20),
+      var(--md-sys-color-surface-container-low, #1d1b20)
+    ) padding-box,
     linear-gradient(
       125deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 84%, transparent),

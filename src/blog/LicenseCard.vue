@@ -157,7 +157,10 @@ const permalinkIsExternal = computed(
       color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 0%,
       transparent 66%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #f7f2fa),
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) padding-box,
     linear-gradient(
       135deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 58%, transparent),
@@ -181,7 +184,10 @@ const permalinkIsExternal = computed(
       color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 0%,
       transparent 66%
     ) padding-box,
-    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      var(--md-sys-color-surface-container-low, #1d1b20),
+      var(--md-sys-color-surface-container-low, #1d1b20)
+    ) padding-box,
     linear-gradient(
       135deg var(--akari-in-oklch),
       color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
