@@ -439,8 +439,8 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
       color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 0%,
       color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.5%), transparent) 48%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 190px)
-      calc(var(--akari-light-y, -999px) - 190px) / 380px 380px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 210px)
+      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -451,8 +451,8 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
       color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 5%), transparent) 0%,
       color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 2%), transparent) 48%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 190px)
-      calc(var(--akari-light-y, -999px) - 190px) / 380px 380px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 210px)
+      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
 }
 
 .link-card--surface-luminous.link-card--type-cover[data-akari-lit-active] .link-card__media--cover::after {

@@ -4,6 +4,7 @@ import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_LIT_SELECTOR,
+  DEFAULT_SOFT_RADIUS_PX,
   LIT_ACTIVE_ATTRIBUTE,
   LIT_HOVER_ATTRIBUTE,
   POINTER_HOVER_ATTRIBUTE,
@@ -87,6 +88,7 @@ describe('usePointerLight', () => {
     expect(LIT_ACTIVE_ATTRIBUTE).toBe('data-akari-lit-active')
     expect(LIT_HOVER_ATTRIBUTE).toBe('data-akari-lit-hover')
     expect(DEFAULT_LIT_SELECTOR).toBe('[data-akari-lit]')
+    expect(DEFAULT_SOFT_RADIUS_PX).toBe(210)
 
     const App = defineComponent({
       setup() {
@@ -254,17 +256,15 @@ describe('usePointerLight', () => {
       return ev
     }
 
-    // Brush top edge -> complementary handoff: soft glow eases between 0.5 and 1 while rim sweep peaks
+    // Brush top edge -> world-space soft glow stays 1 while rim sweep peaks
     big.value!.dispatchEvent(makeMove(300, 4))
     rafCallbacks.shift()!(16)
     expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
     expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
-    const edgeSoft = Number.parseFloat(big.value!.style.getPropertyValue('--akari-light-soft'))
-    expect(edgeSoft).toBeGreaterThan(0.5)
-    expect(edgeSoft).toBeLessThan(1)
+    expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('1')
     expect(big.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('0px')
 
-    // Move to dead center -> rim sweep turns off cleanly while soft hover glow rises to 1
+    // Move to dead center -> rim sweep turns off cleanly while soft hover glow stays 1
     big.value!.dispatchEvent(makeMove(300, 200))
     rafCallbacks.shift()!(32)
     expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
@@ -272,7 +272,23 @@ describe('usePointerLight', () => {
     expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
     expect(big.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
 
-    // Leave surface -> both soft hover glow and rim sweep reset
+    // Move 20px outside top edge -> soft glow remains 1 for cross-boundary continuity
+    surface.value!.dispatchEvent(makeMove(300, -20))
+    rafCallbacks.shift()!(48)
+    expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('1')
+    expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+
+    // Move 240px outside (> softRadiusPx) -> both channels turn off cleanly
+    surface.value!.dispatchEvent(makeMove(300, -240))
+    rafCallbacks.shift()!(64)
+    expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
+
+    // Re-enter and leave surface -> both soft hover glow and rim sweep reset
+    big.value!.dispatchEvent(makeMove(300, 4))
+    rafCallbacks.shift()!(80)
     surface.value!.dispatchEvent(new Event('pointerleave'))
     expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
     expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
