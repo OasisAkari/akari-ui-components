@@ -1,0 +1,82 @@
+/*
+ * Shared AI-era luminous ("Energy") chromatic derivation tokens.
+ * Built additively on top of Material Design 3 Expressive tokens so components
+ * can opt into hue-shifted gradients, "1 + 1 = 3" additive intersection sparks,
+ * and bioluminescent pointer-reactive rims without breaking existing modes.
+ *
+ * Color-space policy:
+ * - Always use `in oklab` when mixing with neutral surfaces, white, black, or
+ *   `transparent` (avoids Chromium powerless-hue tint shifts in `oklch`).
+ * - Reserve `var(--akari-in-oklch)` strictly for chromatic-to-chromatic stops.
+ */
+:root {
+  --akari-in-oklab: ;
+  --akari-in-oklch: ;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --akari-in-oklab: in oklab;
+    --akari-in-oklch: in oklch;
+  }
+}
+
+[data-akari-energy] {
+  --akari-energy-base: var(
+    --akari-energy-source,
+    var(--md-sys-color-primary, #6750a4)
+  );
+  --akari-energy-shift: color-mix(
+    in oklab,
+    var(--akari-energy-base) 64%,
+    var(--md-sys-color-tertiary, #006874)
+  );
+  --akari-energy-spark: color-mix(
+    in oklab,
+    var(--akari-energy-base) 46%,
+    var(--md-sys-color-tertiary, #d946ef)
+  );
+  --akari-energy-cyan: color-mix(
+    in oklab,
+    var(--akari-energy-base) 56%,
+    #00b8d4
+  );
+}
+
+@supports (color: oklch(from red l c h)) {
+  [data-akari-energy] {
+    --akari-energy-shift: color-mix(
+      in oklab,
+      oklch(
+        from var(--akari-energy-base)
+          clamp(0.54, calc(l + 0.08), 0.82)
+          clamp(0.11, calc(c * 1.15), 0.22)
+          calc(h + 38)
+      )
+      82%,
+      var(--akari-energy-base)
+    );
+    --akari-energy-spark: color-mix(
+      in oklab,
+      oklch(
+        from var(--akari-energy-base)
+          clamp(0.56, calc(l + 0.1), 0.84)
+          clamp(0.12, calc(c * 1.18), 0.23)
+          calc(h - 48)
+      )
+      78%,
+      var(--md-sys-color-tertiary, #7d5260)
+    );
+    --akari-energy-cyan: color-mix(
+      in oklab,
+      oklch(
+        from var(--akari-energy-base)
+          clamp(0.58, calc(l + 0.08), 0.84)
+          clamp(0.11, calc(c * 1.12), 0.21)
+          calc(h + 76)
+      )
+      80%,
+      var(--akari-energy-base)
+    );
+  }
+}

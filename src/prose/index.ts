@@ -9,6 +9,7 @@ export {
   default as LinkCard,
   type LinkCardImageFit,
   type LinkCardProps,
+  type LinkCardSurface,
   type LinkCardType,
 } from './LinkCard.vue'
 

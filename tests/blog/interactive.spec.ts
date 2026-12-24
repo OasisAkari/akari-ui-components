@@ -76,7 +76,7 @@ afterEach(() => {
 
 describe('PostCard', () => {
   it('supports type and coverPosition variants via props and presets', () => {
-    const types = ['elevated', 'filled', 'outlined'] as const
+    const types = ['elevated', 'filled', 'outlined', 'luminous'] as const
     const positions = ['top', 'side', 'end', 'overlay'] as const
     for (const type of types) {
       for (const coverPosition of positions) {
@@ -99,6 +99,10 @@ describe('PostCard', () => {
         expect(card.getAttribute('data-cover-position')).toBe(coverPosition)
         expect(card.classList.contains(`akari-post-card--type-${type}`)).toBe(true)
         expect(card.classList.contains(`akari-post-card--cover-${coverPosition}`)).toBe(true)
+        if (type === 'luminous') {
+          expect(card.hasAttribute('data-akari-energy')).toBe(true)
+          expect(card.getAttribute('data-akari-lit')).toBe('custom')
+        }
       }
     }
 
@@ -355,6 +359,20 @@ describe('PostCardGrid', () => {
     chip.click()
     await nextTick()
     expect(categories).toEqual(['Motion'])
+
+    const lumGrid = mountApp(
+      defineComponent({
+        setup() {
+          provideUiVariants({
+            PostCardGrid: { type: 'bento', cardType: 'luminous' },
+          })
+          return () => h(PostCardGrid, { items: makeItems(2) })
+        },
+      }),
+    )
+    const lumCard = lumGrid.container.querySelector('.akari-post-card')!
+    expect(lumCard.getAttribute('data-type')).toBe('luminous')
+    expect(lumCard.hasAttribute('data-akari-energy')).toBe(true)
   })
 })
 
@@ -460,9 +478,9 @@ describe('SiteNotice', () => {
     expect(container.querySelector('a')).toBeNull()
   })
 
-  it('supports inline, floating, pill, and spotlight variants, kind/badge/title/accentColor, stepper dots, keyboard arrows, and elapsed-time pause/resume', async () => {
+  it('supports inline, floating, pill, spotlight, and aurora variants, kind/badge/title/accentColor, stepper dots, keyboard arrows, and elapsed-time pause/resume', async () => {
     vi.useFakeTimers()
-    for (const type of ['inline', 'floating', 'pill', 'spotlight'] as const) {
+    for (const type of ['inline', 'floating', 'pill', 'spotlight', 'aurora'] as const) {
       const { container } = mountApp(
         defineComponent({
           setup() {
@@ -499,6 +517,12 @@ describe('SiteNotice', () => {
       expect(aside.getAttribute('style')).toContain('--akari-notice-accent: #6750A4')
       if (type === 'spotlight') {
         expect(aside.getAttribute('data-akari-pattern')).toBe('dots')
+        expect(aside.querySelectorAll('.akari-site-notice__step-arrow')).toHaveLength(2)
+      }
+      if (type === 'aurora') {
+        expect(aside.getAttribute('data-akari-pattern')).toBe('waves')
+        expect(aside.hasAttribute('data-akari-energy')).toBe(true)
+        expect(aside.getAttribute('data-akari-lit')).toBe('custom')
         expect(aside.querySelectorAll('.akari-site-notice__step-arrow')).toHaveLength(2)
       }
       if (type === 'floating') {
@@ -619,5 +643,22 @@ describe('DownloadCard', () => {
     expect(arrayMount.container.textContent).toContain('Fast')
     expect(arrayMount.container.textContent).toContain('4.2 MB')
     expect(arrayMount.container.querySelector('code')?.textContent).toBe('abc123')
+
+    const luminousMount = mountApp(
+      defineComponent({
+        setup() {
+          provideUiVariants({ DownloadCard: { type: 'luminous' } })
+          return () =>
+            h(DownloadCard, {
+              filename: 'luminous.tar.gz',
+              sources: [{ label: 'CDN', url: 'https://example.com/luminous.tar.gz' }],
+            })
+        },
+      }),
+    )
+    const lumCard = luminousMount.container.querySelector('.akari-download-card') as HTMLElement
+    expect(lumCard.getAttribute('data-type')).toBe('luminous')
+    expect(lumCard.hasAttribute('data-akari-energy')).toBe(true)
+    expect(lumCard.getAttribute('data-akari-lit')).toBe('custom')
   })
 })

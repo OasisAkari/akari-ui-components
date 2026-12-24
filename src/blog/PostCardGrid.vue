@@ -42,6 +42,7 @@ const POST_CARD_GRID_CARD_TYPES: readonly PostCardGridCardType[] = [
   'elevated',
   'filled',
   'outlined',
+  'luminous',
 ]
 const POST_CARD_GRID_COVER_POSITIONS: readonly PostCardGridCoverPosition[] = [
   'auto',

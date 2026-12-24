@@ -1,5 +1,6 @@
 <script lang="ts">
 export type LinkCardType = 'compact' | 'cover' | 'post'
+export type LinkCardSurface = 'tonal' | 'luminous'
 export type LinkCardImageFit = 'contain' | 'cover' | 'pixelated'
 
 export interface LinkCardProps {
@@ -15,6 +16,7 @@ export interface LinkCardProps {
   tags?: readonly string[]
   readingTime?: string | number
   type?: LinkCardType
+  surface?: LinkCardSurface
 }
 </script>
 
@@ -30,6 +32,7 @@ import { isExternalUrl, isSafeUrl, useComponentI18n, useUiContext, useUiVariant 
 import { LINK_CARD_LOCALES } from './i18n'
 
 const LINK_CARD_TYPES: readonly LinkCardType[] = ['compact', 'cover', 'post']
+const LINK_CARD_SURFACES: readonly LinkCardSurface[] = ['tonal', 'luminous']
 const LINK_CARD_IMAGE_FITS: readonly LinkCardImageFit[] = ['contain', 'cover', 'pixelated']
 type LinkCardImageFitOption = 'auto' | LinkCardImageFit
 
@@ -38,6 +41,7 @@ const props = withDefaults(defineProps<LinkCardProps>(), {
   url: '',
   image: '',
   imageFit: undefined,
+  surface: undefined,
   accentColor: '',
   accentColorDark: '',
   domain: '',
@@ -54,14 +58,26 @@ const variant = useUiVariant(
     get type() {
       return props.type
     },
+    get surface() {
+      return props.surface
+    },
     get imageFit(): LinkCardImageFitOption | undefined {
       return props.imageFit
     },
   },
-  { type: 'compact', imageFit: 'auto' as LinkCardImageFitOption },
-  { type: LINK_CARD_TYPES, imageFit: LINK_CARD_IMAGE_FITS },
+  {
+    type: 'compact',
+    surface: 'tonal' as LinkCardSurface,
+    imageFit: 'auto' as LinkCardImageFitOption,
+  },
+  {
+    type: LINK_CARD_TYPES,
+    surface: LINK_CARD_SURFACES,
+    imageFit: LINK_CARD_IMAGE_FITS,
+  },
 )
 const resolvedType = computed<LinkCardType>(() => variant.value.type)
+const resolvedSurface = computed<LinkCardSurface>(() => variant.value.surface)
 const resolvedImageFit = computed<LinkCardImageFit | undefined>(() =>
   variant.value.imageFit === 'auto' ? undefined : variant.value.imageFit,
 )
@@ -131,13 +147,16 @@ const rootTag = computed(() => {
   <component
     :is="rootTag"
     class="link-card"
-    :class="`link-card--type-${resolvedType}`"
+    :class="[`link-card--type-${resolvedType}`, `link-card--surface-${resolvedSurface}`]"
     :style="accentStyle"
     :href="resolvedHref"
     :target="external ? '_blank' : undefined"
     :rel="external ? 'noreferrer noopener' : undefined"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-surface="resolvedSurface"
+    :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
   >
     <div
       v-if="resolvedImage && resolvedType === 'cover'"
@@ -346,6 +365,159 @@ a.link-card:active {
 a.link-card:focus-visible {
   outline: 3px solid var(--_link-accent);
   outline-offset: 2px;
+}
+
+/* Surface: luminous (AI-era hue-shifted energy) */
+.link-card--surface-luminous {
+  --akari-energy-source: var(--_link-accent);
+  --akari-light-x: 50%;
+  --akari-light-y: 50%;
+  isolation: isolate;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(
+      ellipse 78% 70% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 12%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 68% 64% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 4%,
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 54%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 52%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 44%, transparent)
+    ) border-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .link-card--surface-luminous {
+  background:
+    radial-gradient(
+      ellipse 78% 70% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 18%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 68% 64% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 7%,
+      var(--md-sys-color-surface-container, #211f26)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 62%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 56%, transparent)
+    ) border-box;
+}
+
+.link-card--surface-luminous::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 260px at var(--akari-light-x) var(--akari-light-y),
+    color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-spark) 9%, transparent) 42%,
+    transparent 74%
+  );
+  transition: opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1));
+}
+
+:root[data-akari-hover] a.link-card--surface-luminous:hover::before,
+a.link-card--surface-luminous:focus-visible::before {
+  opacity: 1;
+}
+
+a.link-card--surface-luminous:is(:hover, :focus-visible) {
+  background:
+    radial-gradient(
+      ellipse 80% 72% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 20%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 72% 68% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 9%,
+      var(--md-sys-color-surface-container, #f3edf7)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 82%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 78%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 72%, transparent)
+    ) border-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  a.link-card--surface-luminous:is(:hover, :focus-visible) {
+  background:
+    radial-gradient(
+      ellipse 80% 72% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 26%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 72% 68% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 26%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 13%,
+      var(--md-sys-color-surface-container-high, #2b2930)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 90%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 86%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 78%, transparent)
+    ) border-box;
+}
+
+a.link-card--surface-luminous::after {
+  box-shadow:
+    0 16px 34px -10px color-mix(in oklab, var(--akari-energy-base) 28%, transparent),
+    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+}
+
+.link-card--surface-luminous .link-card__media,
+.link-card--surface-luminous .link-card__content,
+.link-card--surface-luminous .link-card__footer,
+.link-card--surface-luminous .link-card__main,
+.link-card--surface-luminous .link-card__post-layout {
+  position: relative;
+  z-index: 1;
+}
+
+.link-card--surface-luminous .link-card__tag {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 16%, transparent)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 18%, transparent);
 }
 
 .link-card__main {
@@ -583,6 +755,7 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
 
 @media (prefers-reduced-motion: reduce) {
   .link-card,
+  .link-card--surface-luminous::before,
   a.link-card::after,
   .link-card__footer :deep(m3e-icon) {
     transition: none;
@@ -591,6 +764,19 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
   a.link-card:hover,
   a.link-card:active {
     transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .link-card--surface-luminous {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .link-card--surface-luminous::before,
+  a.link-card--surface-luminous::after {
+    display: none;
   }
 }
 </style>

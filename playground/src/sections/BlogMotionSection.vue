@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
   ArticleHeader,
   ArticleSurface,
@@ -13,6 +13,7 @@ import {
   type DownloadCardType,
   type DownloadSourceItem,
   type LicenseCardType,
+  type LinkCardGridSurface,
   type LinkCardGridType,
   type LinkDirectoryItem,
   type PaginationBarType,
@@ -38,6 +39,10 @@ import WbSegmented from '../components/WbSegmented.vue'
 import WbSelect from '../components/WbSelect.vue'
 import WbSlider from '../components/WbSlider.vue'
 import WbSwitch from '../components/WbSwitch.vue'
+
+const props = defineProps<{
+  presetId?: string
+}>()
 
 interface SamplePost {
   id: string
@@ -343,6 +348,7 @@ const DETAIL_HERO_TYPES = [
   { value: 'banner', label: 'banner' },
   { value: 'editorial', label: 'editorial' },
   { value: 'minimal', label: 'minimal' },
+  { value: 'aurora', label: 'aurora' },
 ] as const
 const HERO_PATTERN_OPTIONS = ['dots', 'grid', 'plus', 'diagonal', 'waves', 'none'] as const
 
@@ -477,6 +483,7 @@ const preferredRegion = ref<'auto' | 'APAC' | 'EU'>('auto')
 const lastDownloadLog = ref('Click any mirror to inspect the download event.')
 const licenseType = ref<LicenseCardType>('tonal')
 const linkGridType = ref<LinkCardGridType>('cover')
+const linkGridSurface = ref<LinkCardGridSurface>('tonal')
 const linkGridCols = ref<1 | 2 | 3>(3)
 const linkGridColsStr = computed({
   get: () => String(linkGridCols.value),
@@ -516,21 +523,96 @@ async function triggerInvalidPageShake(): Promise<void> {
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 }
 
-const POST_CARD_TYPES = ['elevated', 'filled', 'outlined'] as const
+const POST_CARD_TYPES = ['elevated', 'filled', 'outlined', 'luminous'] as const
 const COVER_POSITIONS = ['auto', 'top', 'side', 'end', 'overlay'] as const
-const PAGINATION_TYPES = ['pill', 'minimal'] as const
-const NOTICE_TYPES = ['inline', 'floating', 'pill', 'spotlight'] as const
+const PAGINATION_TYPES = ['pill', 'minimal', 'luminous'] as const
+const NOTICE_TYPES = ['inline', 'floating', 'pill', 'spotlight', 'aurora'] as const
 const NOTICE_TYPE_OPTIONS = [
   { value: 'inline', label: 'inline' },
   { value: 'floating', label: 'floating' },
   { value: 'pill', label: 'pill' },
   { value: 'spotlight', label: 'spotlight' },
+  { value: 'aurora', label: 'aurora' },
 ] as const
-const DOWNLOAD_TYPES = ['tonal', 'outlined'] as const
+const DOWNLOAD_TYPES = ['tonal', 'outlined', 'luminous'] as const
 const REGION_OPTIONS = ['auto', 'APAC', 'EU'] as const
-const LICENSE_TYPES = ['tonal', 'outlined'] as const
+const LICENSE_TYPES = ['tonal', 'outlined', 'luminous'] as const
 const LINK_GRID_TYPES = ['cover', 'compact', 'post'] as const
+const LINK_GRID_SURFACES = ['tonal', 'luminous'] as const
 const LINK_COL_OPTIONS = ['1', '2', '3'] as const
+
+function applyPresetDefaults(id?: string): void {
+  if (!id) return
+  if (id === 'ai-energy') {
+    postGridType.value = 'bento'
+    postCardType.value = 'luminous'
+    postCoverPos.value = 'auto'
+    detailHeroType.value = 'aurora'
+    paginationType.value = 'luminous'
+    noticeType.value = 'aurora'
+    downloadType.value = 'luminous'
+    licenseType.value = 'luminous'
+    linkGridType.value = 'cover'
+    linkGridSurface.value = 'luminous'
+    linkGridCols.value = 3
+  } else if (id === 'clean-docs') {
+    postGridType.value = 'compact'
+    postCardType.value = 'outlined'
+    postCoverPos.value = 'auto'
+    detailHeroType.value = 'minimal'
+    paginationType.value = 'minimal'
+    noticeType.value = 'pill'
+    downloadType.value = 'outlined'
+    licenseType.value = 'outlined'
+    linkGridType.value = 'compact'
+    linkGridSurface.value = 'tonal'
+    linkGridCols.value = 2
+  } else if (id === 'expressive') {
+    postGridType.value = 'bento'
+    postCardType.value = 'elevated'
+    postCoverPos.value = 'auto'
+    detailHeroType.value = 'split'
+    paginationType.value = 'pill'
+    noticeType.value = 'spotlight'
+    downloadType.value = 'tonal'
+    licenseType.value = 'tonal'
+    linkGridType.value = 'cover'
+    linkGridSurface.value = 'tonal'
+    linkGridCols.value = 2
+  } else if (id === 'editorial-blog') {
+    postGridType.value = 'magazine'
+    postCardType.value = 'filled'
+    postCoverPos.value = 'auto'
+    detailHeroType.value = 'editorial'
+    paginationType.value = 'pill'
+    noticeType.value = 'floating'
+    downloadType.value = 'tonal'
+    licenseType.value = 'tonal'
+    linkGridType.value = 'cover'
+    linkGridSurface.value = 'tonal'
+    linkGridCols.value = 3
+  } else {
+    postGridType.value = 'grid'
+    postCardType.value = 'elevated'
+    postCoverPos.value = 'auto'
+    detailHeroType.value = 'split'
+    paginationType.value = 'pill'
+    noticeType.value = 'inline'
+    downloadType.value = 'tonal'
+    licenseType.value = 'tonal'
+    linkGridType.value = 'cover'
+    linkGridSurface.value = 'tonal'
+    linkGridCols.value = 3
+  }
+}
+
+watch(
+  () => props.presetId,
+  (next) => {
+    applyPresetDefaults(next)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -667,7 +749,15 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
             @update:model-value="switchDetailHeroType($event as ArticleHeaderType)"
           />
         </div>
-        <div v-if="detailHeroType === 'split' || detailHeroType === 'banner' || detailHeroType === 'minimal'" class="bm-hero-bar__pattern">
+        <div
+          v-if="
+            detailHeroType === 'split' ||
+            detailHeroType === 'banner' ||
+            detailHeroType === 'minimal' ||
+            detailHeroType === 'aurora'
+          "
+          class="bm-hero-bar__pattern"
+        >
           <WbSelect
             v-model="detailHeroPattern"
             label="Hero pattern"
@@ -785,6 +875,7 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
         <WbSelect v-model="preferredRegion" label="Mirror region" :options="REGION_OPTIONS" />
         <WbSelect v-model="licenseType" label="LicenseCard" :options="LICENSE_TYPES" />
         <WbSelect v-model="linkGridType" label="LinkCardGrid" :options="LINK_GRID_TYPES" />
+        <WbSelect v-model="linkGridSurface" label="Link surface" :options="LINK_GRID_SURFACES" />
         <WbSelect v-model="linkGridColsStr" label="Grid columns" :options="LINK_COL_OPTIONS" />
         <WbSwitch v-model="noticeOpen" label="Notice visible" />
       </div>
@@ -845,6 +936,7 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
           heading="Recommended Resources"
           :items="SAMPLE_LINKS"
           :columns="linkGridCols"
+          :surface="linkGridSurface"
           :type="linkGridType"
         />
       </div>

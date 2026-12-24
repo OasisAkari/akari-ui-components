@@ -89,11 +89,15 @@ describe('CalloutBox', () => {
     }
   })
 
-  it('supports tonal, outlined, and accent-bar variants', async () => {
-    for (const type of ['tonal', 'outlined', 'accent-bar'] as CalloutType[]) {
+  it('supports tonal, outlined, accent-bar, and luminous variants', async () => {
+    for (const type of ['tonal', 'outlined', 'accent-bar', 'luminous'] as CalloutType[]) {
       const html = await renderCallout({ type })
       expect(html).toContain(`data-type="${type}"`)
       expect(html).toContain(`callout-box--type-${type}`)
+      if (type === 'luminous') {
+        expect(html).toContain('data-akari-energy')
+        expect(html).toContain('data-akari-lit="custom"')
+      }
     }
   })
 

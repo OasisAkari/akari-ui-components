@@ -1,5 +1,5 @@
 <script lang="ts">
-export type LicenseCardType = 'tonal' | 'outlined'
+export type LicenseCardType = 'tonal' | 'outlined' | 'luminous'
 
 export interface LicenseCardProps {
   licenseName?: string
@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<LicenseCardProps>(), {
   title: '',
 })
 
-const LICENSE_TYPES: readonly LicenseCardType[] = ['tonal', 'outlined']
+const LICENSE_TYPES: readonly LicenseCardType[] = ['tonal', 'outlined', 'luminous']
 const variant = useUiVariant(
   'LicenseCard',
   {
@@ -65,6 +65,7 @@ const permalinkIsExternal = computed(
     :class="`akari-license-card--type-${resolvedType}`"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
   >
     <div class="akari-license-card__header">
       <m3e-icon class="akari-license-card__icon" name="copyright" aria-hidden="true"></m3e-icon>
@@ -139,6 +140,71 @@ const permalinkIsExternal = computed(
 .akari-license-card--type-outlined {
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
   background: transparent;
+}
+
+/* Variant: luminous (AI-era hue-shifted energy) */
+.akari-license-card--type-luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(
+      ellipse 68% 80% at 6% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 13%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 56% 72% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 58%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 56%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 46%, transparent)
+    ) border-box;
+  box-shadow:
+    0 8px 22px -12px color-mix(in oklab, var(--akari-energy-base) 20%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-license-card--type-luminous {
+  background:
+    radial-gradient(
+      ellipse 68% 80% at 6% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 20%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 56% 72% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 64%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 54%, transparent)
+    ) border-box;
+  box-shadow:
+    0 12px 26px -12px color-mix(in oklab, var(--md-sys-color-shadow, #000) 48%, transparent),
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+}
+
+.akari-license-card--type-luminous .akari-license-card__icon {
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 18%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 20%, transparent)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
 }
 
 .akari-license-card__header {
@@ -227,6 +293,14 @@ const permalinkIsExternal = computed(
   .akari-license-card__row {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-license-card--type-luminous {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
   }
 }
 </style>

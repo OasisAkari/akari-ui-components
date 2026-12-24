@@ -12,9 +12,10 @@ import { AKARI_UI_CONTEXT_KEY, AKARI_UI_VARIANTS_KEY } from './symbols'
 export interface AkariComponentVariants {
   DocHint?: { type?: 'pill' | 'badge' | 'icon' | 'underline'; [key: string]: unknown }
   ImagePreview?: { type?: 'tinted' | 'neutral'; [key: string]: unknown }
-  CalloutBox?: { type?: 'tonal' | 'outlined' | 'accent-bar'; [key: string]: unknown }
+  CalloutBox?: { type?: 'tonal' | 'outlined' | 'accent-bar' | 'luminous'; [key: string]: unknown }
   LinkCard?: {
     type?: 'compact' | 'cover' | 'post'
+    surface?: 'tonal' | 'luminous'
     imageFit?: 'contain' | 'cover' | 'pixelated'
     [key: string]: unknown
   }
@@ -38,39 +39,40 @@ export interface AkariComponentVariants {
   }
   WavyDivider?: { type?: 'wavy' | 'hairline'; [key: string]: unknown }
   TocRail?: { type?: 'indicator' | 'minimal'; [key: string]: unknown }
-  PagePager?: { type?: 'cards' | 'minimal'; [key: string]: unknown }
-  PageHero?: { type?: 'split' | 'banner' | 'minimal'; [key: string]: unknown }
+  PagePager?: { type?: 'cards' | 'minimal' | 'luminous'; [key: string]: unknown }
+  PageHero?: { type?: 'split' | 'banner' | 'minimal' | 'aurora'; [key: string]: unknown }
   PostCard?: {
-    type?: 'elevated' | 'filled' | 'outlined'
+    type?: 'elevated' | 'filled' | 'outlined' | 'luminous'
     coverPosition?: 'top' | 'side' | 'end' | 'overlay'
     [key: string]: unknown
   }
   PostCardGrid?: {
     type?: 'grid' | 'bento' | 'magazine' | 'list' | 'compact'
     columns?: 'auto' | 1 | 2 | 3
-    cardType?: 'auto' | 'elevated' | 'filled' | 'outlined'
+    cardType?: 'auto' | 'elevated' | 'filled' | 'outlined' | 'luminous'
     coverPosition?: 'auto' | 'top' | 'side' | 'end' | 'overlay'
     [key: string]: unknown
   }
-  PaginationBar?: { type?: 'pill' | 'minimal'; [key: string]: unknown }
+  PaginationBar?: { type?: 'pill' | 'minimal' | 'luminous'; [key: string]: unknown }
   ArticleHeader?: {
-    type?: 'cover' | 'split' | 'banner' | 'editorial' | 'minimal'
+    type?: 'cover' | 'split' | 'banner' | 'editorial' | 'minimal' | 'aurora'
     pattern?: 'dots' | 'grid' | 'plus' | 'diagonal' | 'waves' | null
     [key: string]: unknown
   }
   ArticleSurface?: {
-    type?: 'elevated' | 'filled' | 'outlined'
+    type?: 'elevated' | 'filled' | 'outlined' | 'luminous'
     ambient?: boolean
     [key: string]: unknown
   }
-  LicenseCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
+  LicenseCard?: { type?: 'tonal' | 'outlined' | 'luminous'; [key: string]: unknown }
   SiteNotice?: {
-    type?: 'inline' | 'floating' | 'pill' | 'spotlight'
+    type?: 'inline' | 'floating' | 'pill' | 'spotlight' | 'aurora'
     [key: string]: unknown
   }
-  DownloadCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
+  DownloadCard?: { type?: 'tonal' | 'outlined' | 'luminous'; [key: string]: unknown }
   LinkCardGrid?: {
     type?: 'compact' | 'cover' | 'post'
+    surface?: 'tonal' | 'luminous'
     columns?: 1 | 2 | 3
     [key: string]: unknown
   }

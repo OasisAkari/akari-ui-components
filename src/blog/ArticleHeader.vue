@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { AkariHeroFit, AkariHeroPatternName, ResolvedHero } from '../reading'
 
-export type ArticleHeaderType = 'cover' | 'split' | 'banner' | 'editorial' | 'minimal'
+export type ArticleHeaderType = 'cover' | 'split' | 'banner' | 'editorial' | 'minimal' | 'aurora'
 
 export interface ArticleHeaderProps {
   title: string
@@ -73,6 +73,7 @@ const ARTICLE_HEADER_TYPES: readonly ArticleHeaderType[] = [
   'banner',
   'editorial',
   'minimal',
+  'aurora',
 ]
 const ARTICLE_HEADER_PATTERNS: readonly (AkariHeroPatternName | null)[] = [
   'dots',
@@ -116,6 +117,7 @@ const usesPageHero = computed(
   () =>
     resolvedType.value === 'split' ||
     resolvedType.value === 'banner' ||
+    resolvedType.value === 'aurora' ||
     (resolvedType.value === 'minimal' && hasCover.value),
 )
 const pageHeroConfig = computed<ResolvedHero>(() => ({
@@ -239,6 +241,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
     data-akari-block="flow"
     :data-type="resolvedType"
     :data-embedded="isEmbedded ? 'true' : undefined"
+    :data-akari-energy="resolvedType === 'aurora' ? '' : undefined"
   >
     <div
       v-if="!isEmbedded"
@@ -480,6 +483,31 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
     in srgb,
     var(--_accent) 18%,
     var(--md-sys-color-surface-container-high, #2b2930)
+  );
+}
+
+.akari-article-header--type-aurora {
+  --akari-energy-source: var(--_accent);
+}
+
+.akari-article-header--type-aurora .akari-article-header__hero {
+  --akari-ui-hero-energy: var(--_accent);
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip {
+  border-color: color-mix(in oklab, var(--akari-energy-shift) 36%, transparent);
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 18%, transparent)
+  );
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip:hover {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 24%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 26%, transparent)
   );
 }
 

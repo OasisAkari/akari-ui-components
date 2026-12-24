@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { MotionCurve } from '../motion'
 
-export type PaginationBarType = 'pill' | 'minimal'
+export type PaginationBarType = 'pill' | 'minimal' | 'luminous'
 
 export interface PaginationBarProps {
   currentPage: number
@@ -34,7 +34,7 @@ const emit = defineEmits<{
   invalidInput: [raw: string]
 }>()
 
-const PAGINATION_TYPES: readonly PaginationBarType[] = ['pill', 'minimal']
+const PAGINATION_TYPES: readonly PaginationBarType[] = ['pill', 'minimal', 'luminous']
 const variant = useUiVariant(
   'PaginationBar',
   {
@@ -154,6 +154,7 @@ function commitDraft(): void {
     :aria-label="t('navLabel')"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
   >
     <div class="akari-pagination__bar">
       <m3e-icon-button
@@ -237,6 +238,71 @@ function commitDraft(): void {
   padding: 2px;
 }
 
+/* Variant: luminous (AI-era hue-shifted capsule energy) */
+.akari-pagination--type-luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+}
+
+.akari-pagination--type-luminous .akari-pagination__bar {
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(
+      ellipse 80% 120% at 10% 50%,
+      color-mix(in oklab, var(--akari-energy-base) 12%, transparent) 0%,
+      transparent 68%
+    ) padding-box,
+    radial-gradient(
+      ellipse 80% 120% at 90% 50%,
+      color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 0%,
+      transparent 68%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      120deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 64%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 56%, transparent)
+    ) border-box;
+  box-shadow:
+    0 8px 22px -10px color-mix(in oklab, var(--akari-energy-base) 26%, transparent),
+    0 2px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-pagination--type-luminous
+  .akari-pagination__bar {
+  background:
+    radial-gradient(
+      ellipse 80% 120% at 10% 50%,
+      color-mix(in oklab, var(--akari-energy-base) 20%, transparent) 0%,
+      transparent 68%
+    ) padding-box,
+    radial-gradient(
+      ellipse 80% 120% at 90% 50%,
+      color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
+      transparent 68%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      120deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 78%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 74%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 64%, transparent)
+    ) border-box;
+  box-shadow:
+    0 12px 28px -10px color-mix(in oklab, var(--md-sys-color-shadow, #000) 52%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-shift) 26%, transparent);
+}
+
+.akari-pagination--type-luminous .akari-pagination__input {
+  border-color: color-mix(in oklab, var(--akari-energy-shift) 38%, var(--md-sys-color-outline-variant, #cac4d0));
+}
+
+.akari-pagination--type-luminous .akari-pagination__input:focus-visible {
+  outline-color: var(--akari-energy-shift);
+  border-color: var(--akari-energy-base);
+}
+
 .akari-pagination__btn {
   flex: none;
 }
@@ -308,6 +374,14 @@ function commitDraft(): void {
 @media (prefers-reduced-motion: reduce) {
   .akari-pagination__input {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-pagination--type-luminous .akari-pagination__bar {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
   }
 }
 </style>

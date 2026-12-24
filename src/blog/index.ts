@@ -52,6 +52,7 @@ export {
 } from './DownloadCard.vue'
 export {
   default as LinkCardGrid,
+  type LinkCardGridSurface,
   type LinkCardGridType,
   type LinkDirectoryItem,
   type LinkCardGridProps,

@@ -350,9 +350,79 @@ describe('PageHero', () => {
     minApp.unmount()
     minHost.remove()
   })
+
+  it('supports aurora variant with data-akari-energy and hero-plate anchor', async () => {
+    const html = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ PageHero: { type: 'aurora' } })
+            return () =>
+              h(PageHero, {
+                hero,
+                title: 'Aurora Hero',
+                scheme: 'dark',
+              })
+          },
+        }),
+      ),
+    )
+    expect(html).toContain('data-type="aurora"')
+    expect(html).toContain('data-akari-energy')
+
+    const registry = createSharedAnchorRegistry()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          return () =>
+            h(PageHero, {
+              hero,
+              title: 'Aurora Embedded',
+              type: 'aurora',
+              embedded: true,
+              sharedId: 'hero-aurora',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    expect(registry.getById('hero-aurora').map((e) => e.slot).sort()).toEqual([
+      'cover',
+      'eyebrow',
+      'hero-plate',
+      'subtitle',
+      'title',
+    ])
+    app.unmount()
+    host.remove()
+  })
 })
 
 describe('PagePager', () => {
+  it('supports luminous variant via prop and preset', async () => {
+    const html = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ PagePager: { type: 'luminous' } })
+            return () =>
+              h(PagePager, {
+                prev: { text: 'Prev', link: '/prev' },
+                next: { text: 'Next', link: '/next' },
+              })
+          },
+        }),
+      ),
+    )
+    expect(html).toContain('data-type="luminous"')
+    expect(html).toContain('data-akari-energy')
+    expect(html).toContain('data-akari-lit="custom"')
+  })
   it('supports SSR, minimal variant, safe URL filtering, custom labels, and 6-locale fallback', async () => {
     expect(Object.keys(READING_LOCALES)).toEqual(['en', 'zh', 'ja', 'ko', 'fr', 'ar'])
 

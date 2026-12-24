@@ -287,4 +287,23 @@ describe('LinkCard', () => {
       expect(html).toContain('m3e')
     }
   })
+
+  it('supports luminous surface via prop and preset without breaking type resolution', async () => {
+    const fromPreset = await renderLinkCard(
+      { title: 'AI Resource', url: 'https://example.com/ai', image: '/ai.png' },
+      { variants: { LinkCard: { type: 'cover', surface: 'luminous' } } },
+    )
+    expect(fromPreset).toContain('data-type="cover"')
+    expect(fromPreset).toContain('data-surface="luminous"')
+    expect(fromPreset).toContain('link-card--surface-luminous')
+    expect(fromPreset).toContain('data-akari-energy')
+    expect(fromPreset).toContain('data-akari-lit="custom"')
+
+    const fromProp = await renderLinkCard(
+      { title: 'Plain Override', url: 'https://example.com/plain', surface: 'tonal' },
+      { variants: { LinkCard: { surface: 'luminous' } } },
+    )
+    expect(fromProp).toContain('data-surface="tonal"')
+    expect(fromProp).not.toContain('data-akari-energy')
+  })
 })

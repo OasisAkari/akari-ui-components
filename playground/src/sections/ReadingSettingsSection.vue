@@ -97,6 +97,7 @@ const heroTypeOptions = [
   { value: 'split', label: 'split' },
   { value: 'banner', label: 'banner' },
   { value: 'minimal', label: 'minimal' },
+  { value: 'aurora', label: 'aurora' },
 ]
 const patternOptions = [
   { value: 'none', label: 'none' },
@@ -172,6 +173,7 @@ const pagerTypeOptions = [
   { value: 'inherit', label: 'inherit (preset)' },
   { value: 'cards', label: 'cards' },
   { value: 'minimal', label: 'minimal' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const resolvedTocType = computed<TocRailType | undefined>(() =>
   tocType.value === 'inherit' ? undefined : (tocType.value as TocRailType),

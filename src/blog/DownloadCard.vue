@@ -1,5 +1,5 @@
 <script lang="ts">
-export type DownloadCardType = 'tonal' | 'outlined'
+export type DownloadCardType = 'tonal' | 'outlined' | 'luminous'
 
 export interface DownloadSourceItem {
   label: string
@@ -22,7 +22,7 @@ export type DownloadCardProps = {
   type?: DownloadCardType
 }
 
-const DOWNLOAD_CARD_TYPES = ['tonal', 'outlined'] as const
+const DOWNLOAD_CARD_TYPES = ['tonal', 'outlined', 'luminous'] as const
 </script>
 
 <script setup lang="ts">
@@ -130,6 +130,8 @@ function onDownload(source: ResolvedDownloadSource): void {
     class="akari-download-card"
     :class="`akari-download-card--type-${resolvedType}`"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <div class="akari-download-card__info">
       <m3e-icon class="akari-download-card__icon" name="attach_file" aria-hidden="true"></m3e-icon>
@@ -214,6 +216,103 @@ function onDownload(source: ResolvedDownloadSource): void {
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
 }
 
+/* Variant: luminous (AI-era hue-shifted energy) */
+.akari-download-card--type-luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-light-x: 16%;
+  --akari-light-y: 50%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(
+      ellipse 64% 110% at 6% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 14%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 60% 100% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 14%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 62%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 58%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 50%, transparent)
+    ) border-box;
+  box-shadow:
+    0 8px 22px -12px color-mix(in oklab, var(--akari-energy-base) 22%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-download-card--type-luminous {
+  background:
+    radial-gradient(
+      ellipse 64% 110% at 6% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 20%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 60% 100% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 74%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 68%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 60%, transparent)
+    ) border-box;
+  box-shadow:
+    0 12px 28px -12px color-mix(in oklab, var(--md-sys-color-shadow, #000) 52%, transparent),
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+}
+
+.akari-download-card--type-luminous::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 240px at var(--akari-light-x) var(--akari-light-y),
+    color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-spark) 8%, transparent) 44%,
+    transparent 74%
+  );
+  transition: opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1));
+}
+
+:root[data-akari-hover] .akari-download-card--type-luminous:hover::after {
+  opacity: 1;
+}
+
+.akari-download-card--type-luminous .akari-download-card__info,
+.akari-download-card--type-luminous .akari-download-card__actions {
+  position: relative;
+  z-index: 1;
+}
+
+.akari-download-card--type-luminous .akari-download-card__icon {
+  inline-size: 38px;
+  block-size: 38px;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 18%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 22%, transparent)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 22%, transparent);
+}
+
 .akari-download-card__info {
   display: flex;
   gap: 12px;
@@ -275,5 +374,23 @@ function onDownload(source: ResolvedDownloadSource): void {
   background: color-mix(in srgb, currentColor 14%, transparent);
   font-size: 11px;
   font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-download-card--type-luminous::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-download-card--type-luminous {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .akari-download-card--type-luminous::after {
+    display: none;
+  }
 }
 </style>

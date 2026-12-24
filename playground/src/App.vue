@@ -11,6 +11,7 @@ import {
   type AkariVariantMap,
 } from '../../src/core'
 import { configureGpuDetector } from '../../src/gpu'
+import { usePointerLight } from '../../src/motion'
 import {
   SearchTrigger,
   provideSearch,
@@ -28,7 +29,7 @@ import ReadingSettingsSection from './sections/ReadingSettingsSection.vue'
 import BlogMotionSection from './sections/BlogMotionSection.vue'
 
 type SectionId = 'overview' | 'primitives' | 'reference' | 'fluid' | 'review' | 'search' | 'reading-settings' | 'blog-motion'
-type PresetId = 'default' | 'clean-docs' | 'expressive' | 'editorial-blog'
+type PresetId = 'default' | 'clean-docs' | 'expressive' | 'editorial-blog' | 'ai-energy'
 type GpuOverride = 'auto' | 'GOOD' | 'BAD'
 type DirectionMode = 'auto' | 'ltr' | 'rtl'
 type SearchDialogTypeOption = 'auto' | 'modal' | 'fullscreen' | 'top-sheet'
@@ -136,6 +137,39 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     SiteNotice: { type: 'floating' },
     DownloadCard: { type: 'tonal' },
     LinkCardGrid: { type: 'cover', columns: 3 },
+  },
+  'ai-energy': {
+    DocHint: { type: 'badge' },
+    ImagePreview: { type: 'tinted' },
+    CalloutBox: { type: 'luminous' },
+    LinkCard: { type: 'cover', surface: 'luminous', imageFit: 'cover' },
+    ChatTranscript: { type: 'im' },
+    AliasBar: { type: 'pills' },
+    FactLine: { type: 'tinted' },
+    InlineTagList: { type: 'chips' },
+    EntityMeta: { type: 'card' },
+    CommandSpec: { type: 'card', syntax: 'cli' },
+    CliOptionsTable: { type: 'list' },
+    ConfigSchemaTable: { type: 'cards' },
+    CapabilityMatrix: { type: 'auto' },
+    ApiCatalog: { type: 'detailed' },
+    DependencyList: { type: 'pills' },
+    FluidWall: { type: 'interactive' },
+    ReviewTool: { type: 'floating' },
+    SearchDock: { variant: 'hero', align: 'center' },
+    WavyDivider: { type: 'wavy' },
+    TocRail: { type: 'indicator' },
+    PagePager: { type: 'luminous' },
+    PageHero: { type: 'aurora' },
+    PostCard: { type: 'luminous', coverPosition: 'top' },
+    PostCardGrid: { type: 'bento', cardType: 'luminous' },
+    PaginationBar: { type: 'luminous' },
+    ArticleHeader: { type: 'aurora' },
+    ArticleSurface: { type: 'luminous', ambient: true },
+    LicenseCard: { type: 'luminous' },
+    SiteNotice: { type: 'aurora' },
+    DownloadCard: { type: 'luminous' },
+    LinkCardGrid: { type: 'cover', surface: 'luminous', columns: 3 },
   },
 }
 
@@ -362,7 +396,7 @@ const M3E_VARIANT_OPTIONS = [
 
 const CONTRAST_OPTIONS = ['standard', 'medium', 'high'] as const
 const MOTION_OPTIONS = ['expressive', 'standard'] as const
-const PRESET_OPTIONS = ['default', 'clean-docs', 'expressive', 'editorial-blog'] as const
+const PRESET_OPTIONS = ['default', 'clean-docs', 'expressive', 'editorial-blog', 'ai-energy'] as const
 
 const LOCALE_OPTIONS = [
   { value: 'zh-CN', label: 'zh-CN' },
@@ -399,6 +433,8 @@ const searchDialogType = ref<SearchDialogTypeOption>('auto')
 const searchDialogMobileLayout = ref<SearchDialogMobileLayoutOption>('fullscreen')
 
 const themeRef = ref<HTMLElement | null>(null)
+const shellRef = ref<HTMLElement | null>(null)
+usePointerLight(shellRef)
 const mirroredSheet = ref<CSSStyleSheet | null>(null)
 const mirroredProps: string[] = []
 const navGuards = createNavigationGuardRegistry()
@@ -653,7 +689,7 @@ onBeforeUnmount(() => {
     :contrast="contrast"
     :motion="motionScheme"
   >
-    <div class="wb-shell">
+    <div ref="shellRef" class="wb-shell">
       <header class="wb-topbar">
         <div class="wb-topbar__bar">
           <div class="wb-topbar__brand-group">
@@ -836,7 +872,7 @@ onBeforeUnmount(() => {
             @update:motion-scheme="motionScheme = $event"
             @update:direction="direction = $event"
           />
-          <BlogMotionSection v-else-if="activeSection === 'blog-motion'" />
+          <BlogMotionSection v-else-if="activeSection === 'blog-motion'" :preset-id="presetId" />
         </main>
       </div>
 

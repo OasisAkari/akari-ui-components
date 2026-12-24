@@ -1,5 +1,5 @@
 <script lang="ts">
-export type PostCardType = 'elevated' | 'filled' | 'outlined'
+export type PostCardType = 'elevated' | 'filled' | 'outlined' | 'luminous'
 export type PostCardCoverPosition = 'top' | 'side' | 'end' | 'overlay'
 
 export interface PostCardNavigatePayload {
@@ -28,7 +28,7 @@ export type PostCardProps = {
   coverPosition?: PostCardCoverPosition
 }
 
-const POST_CARD_TYPES = ['elevated', 'filled', 'outlined'] as const
+const POST_CARD_TYPES = ['elevated', 'filled', 'outlined', 'luminous'] as const
 const POST_CARD_COVER_POSITIONS = ['top', 'side', 'end', 'overlay'] as const
 </script>
 
@@ -242,6 +242,8 @@ function onCategoryClick(category: string): void {
     ]"
     :data-type="resolvedType"
     :data-cover-position="resolvedCoverPosition"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
     :style="accentStyle"
   >
     <div :ref="setSurfaceRef" class="akari-post-card__surface" aria-hidden="true"></div>
@@ -469,6 +471,208 @@ function onCategoryClick(category: string): void {
   background: var(--md-sys-color-surface, #141218);
 }
 
+/* Variant: luminous (AI-era hue-shifted energy) */
+.akari-post-card--type-luminous {
+  --akari-energy-source: var(--akari-post-card-accent);
+  --akari-light-x: 50%;
+  --akari-light-y: 50%;
+  --_media-inset: var(--akari-post-card-media-inset, 0px);
+}
+
+.akari-post-card--type-luminous .akari-post-card__surface {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(
+      ellipse 80% 66% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 13%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 72% 62% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 13%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 46% 48% at 54% 18%,
+      color-mix(in oklab, var(--akari-energy-spark) 9%, transparent) 0%,
+      transparent 70%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 4%,
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 56%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 54%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 46%, transparent)
+    ) border-box;
+  box-shadow:
+    0 2px 10px -4px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    0 1px 3px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--type-luminous
+  .akari-post-card__surface {
+  background:
+    radial-gradient(
+      ellipse 80% 66% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 19%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 72% 62% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 19%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 46% 48% at 54% 18%,
+      color-mix(in oklab, var(--akari-energy-spark) 14%, transparent) 0%,
+      transparent 70%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 7%,
+      var(--md-sys-color-surface-container, #211f26)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 64%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 56%, transparent)
+    ) border-box;
+  box-shadow:
+    0 6px 18px -6px color-mix(in oklab, var(--md-sys-color-shadow, #000) 44%, transparent),
+    0 1px 4px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+}
+
+.akari-post-card--type-luminous .akari-post-card__surface::before {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 280px at var(--akari-light-x) var(--akari-light-y),
+    color-mix(in oklab, var(--akari-energy-shift) 22%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-spark) 10%, transparent) 42%,
+    transparent 74%
+  );
+  transition: opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1));
+}
+
+:root[data-akari-hover]
+  .akari-post-card--type-luminous.akari-post-card--clickable:hover
+  .akari-post-card__surface::before,
+.akari-post-card--type-luminous.akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+  .akari-post-card__surface::before {
+  opacity: 1;
+}
+
+.akari-post-card--type-luminous:is(
+  .akari-post-card--clickable:hover,
+  .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+) .akari-post-card__surface {
+  background:
+    radial-gradient(
+      ellipse 80% 66% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 22%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 72% 62% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 22%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 46% 48% at 54% 18%,
+      color-mix(in oklab, var(--akari-energy-spark) 15%, transparent) 0%,
+      transparent 70%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 9%,
+      var(--md-sys-color-surface-container, #f3edf7)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 86%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 82%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 76%, transparent)
+    ) border-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--type-luminous:is(
+    .akari-post-card--clickable:hover,
+    .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+  ) .akari-post-card__surface {
+  background:
+    radial-gradient(
+      ellipse 80% 66% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 28%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 72% 62% at 96% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 28%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 46% 48% at 54% 18%,
+      color-mix(in oklab, var(--akari-energy-spark) 20%, transparent) 0%,
+      transparent 70%
+    ) padding-box,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 14%,
+      var(--md-sys-color-surface-container-high, #2b2930)
+    ) padding-box,
+    linear-gradient(
+      135deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 92%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 88%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 80%, transparent)
+    ) border-box;
+}
+
+.akari-post-card--type-luminous .akari-post-card__surface::after {
+  box-shadow:
+    0 16px 36px -10px color-mix(in oklab, var(--akari-energy-base) 30%, transparent),
+    0 8px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+}
+
+.akari-post-card--type-luminous .akari-post-card__pinned {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 18%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 20%, transparent)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 22%, transparent);
+}
+
+.akari-post-card--type-luminous .akari-post-card__chip {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 13%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 14%, transparent)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 18%, transparent);
+}
+
+.akari-post-card--type-luminous.akari-post-card--cover-overlay .akari-post-card__chip,
+.akari-post-card--type-luminous.akari-post-card--cover-overlay .akari-post-card__pinned {
+  background: color-mix(in oklab, #fff 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, #fff 28%, transparent);
+}
+
 .akari-post-card--clickable:hover {
   transform: translateY(-2px);
 }
@@ -567,6 +771,7 @@ function onCategoryClick(category: string): void {
   box-shadow: none;
 }
 
+[data-akari-vt-capturing] .akari-post-card__surface::before,
 [data-akari-vt-capturing] .akari-post-card__surface::after {
   opacity: 0;
 }
@@ -858,6 +1063,7 @@ function onCategoryClick(category: string): void {
 @media (prefers-reduced-motion: reduce) {
   .akari-post-card,
   .akari-post-card__surface,
+  .akari-post-card__surface::before,
   .akari-post-card__surface::after,
   .akari-post-card__chip {
     transition: none;
@@ -865,6 +1071,19 @@ function onCategoryClick(category: string): void {
 
   .akari-post-card--clickable:hover {
     transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-post-card--type-luminous .akari-post-card__surface {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .akari-post-card--type-luminous .akari-post-card__surface::before,
+  .akari-post-card--type-luminous .akari-post-card__surface::after {
+    display: none;
   }
 }
 </style>

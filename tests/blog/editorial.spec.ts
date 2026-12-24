@@ -504,6 +504,69 @@ describe('ArticleHeader', () => {
       'updated',
     ])
   })
+
+  it('supports ArticleSurface luminous and ArticleHeader aurora with PageHero composition', async () => {
+    const registry = createSharedAnchorRegistry()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          return () =>
+            h(
+              ArticleSurface,
+              {
+                sharedId: 'post-aurora',
+                sharedTransition: true,
+                type: 'luminous',
+                accentColor: '#6750A4',
+              },
+              {
+                header: () =>
+                  h(ArticleHeader, {
+                    title: 'Aurora Article',
+                    subtitle: 'Hue-shifted expressive reading chrome',
+                    date: '2026-12-24',
+                    categories: ['Design'],
+                    cover: '/cover.png',
+                    type: 'aurora',
+                    sharedTransition: true,
+                  }),
+                default: () => h('p', 'Article body.'),
+              },
+            )
+        },
+      }),
+    )
+    app.mount(container)
+    cleanups.push(() => app.unmount())
+    await nextTick()
+
+    const surfaceEl = container.querySelector('.akari-article-surface')!
+    expect(surfaceEl.getAttribute('data-type')).toBe('luminous')
+    expect(surfaceEl.hasAttribute('data-akari-energy')).toBe(true)
+
+    const headerEl = container.querySelector('.akari-article-header')!
+    expect(headerEl.getAttribute('data-type')).toBe('aurora')
+    expect(headerEl.hasAttribute('data-akari-energy')).toBe(true)
+
+    const heroEl = container.querySelector('.akari-page-hero')!
+    expect(heroEl.getAttribute('data-type')).toBe('aurora')
+    expect(heroEl.hasAttribute('data-akari-energy')).toBe(true)
+
+    const slots = registry.getById('post-aurora').map((e) => e.slot).sort()
+    expect(slots).toEqual([
+      'categories',
+      'content',
+      'cover',
+      'hero-plate',
+      'meta',
+      'subtitle',
+      'surface',
+      'title',
+    ])
+  })
 })
 
 describe('LicenseCard', () => {
@@ -541,6 +604,24 @@ describe('LicenseCard', () => {
     expect(unsafeHtml).not.toContain('javascript:')
     expect(unsafeHtml).not.toContain('<a ')
     expect(unsafeHtml).toContain('Custom')
+
+    const luminousHtml = await renderWith(
+      LicenseCard,
+      { licenseName: 'CC BY-SA 4.0', author: 'Akari' },
+      { variants: { LicenseCard: { type: 'luminous' } } },
+    )
+    expect(luminousHtml).toContain('data-type="luminous"')
+    expect(luminousHtml).toContain('data-akari-energy')
+  })
+
+  it('supports PaginationBar luminous variant via preset', async () => {
+    const html = await renderWith(
+      PaginationBar,
+      { currentPage: 2, totalPages: 6 },
+      { variants: { PaginationBar: { type: 'luminous' } } },
+    )
+    expect(html).toContain('data-type="luminous"')
+    expect(html).toContain('data-akari-energy')
   })
 })
 
@@ -590,5 +671,23 @@ describe('LinkCardGrid', () => {
     expect(postGridHtml).toContain('--akari-link-accent:#6750A4')
     expect(postGridHtml).toContain('--akari-link-accent-dark:#D0BCFF')
     expect(postGridHtml).toContain('link-card__img--fit-cover')
+
+    const luminousGridHtml = await renderWith(
+      LinkCardGrid,
+      {
+        heading: 'AI Resources',
+        type: 'cover',
+        surface: 'luminous',
+        items: [
+          {
+            title: 'Luminous Guide',
+            url: 'https://example.com/luminous',
+          },
+        ],
+      },
+    )
+    expect(luminousGridHtml).toContain('data-surface="luminous"')
+    expect(luminousGridHtml).toContain('data-akari-energy')
+    expect(luminousGridHtml).toContain('link-card--surface-luminous')
   })
 })

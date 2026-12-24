@@ -22,6 +22,7 @@ import {
   type ChatParticipantMap,
   type ChatTranscriptType,
   type LinkCardImageFit,
+  type LinkCardSurface,
   type LinkCardType,
 } from '../../../src/prose'
 import WbSelect from '../components/WbSelect.vue'
@@ -136,6 +137,7 @@ const calloutTypeOptions = [
   { value: 'tonal', label: 'tonal' },
   { value: 'outlined', label: 'outlined' },
   { value: 'accent-bar', label: 'accent-bar' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const calloutKinds: readonly CalloutKind[] = [
   'info',
@@ -167,16 +169,25 @@ const cardImageFitOptions = [
   { value: 'cover', label: 'cover' },
   { value: 'pixelated', label: 'pixelated' },
 ]
+const cardSurfaceOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'tonal', label: 'tonal' },
+  { value: 'luminous', label: 'luminous' },
+]
 const cardType = ref<string>('inherit')
+const cardSurface = ref<string>('inherit')
 const cardImageFit = ref<string>('inherit')
 const cardUsePixelArt = ref(false)
 const resolvedCardType = computed<LinkCardType | undefined>(() =>
   cardType.value === 'inherit' ? undefined : (cardType.value as LinkCardType),
 )
+const resolvedCardSurface = computed<LinkCardSurface | undefined>(() =>
+  cardSurface.value === 'inherit' ? undefined : (cardSurface.value as LinkCardSurface),
+)
 const resolvedCardImageFit = computed<LinkCardImageFit | undefined>(() =>
   cardImageFit.value === 'inherit' ? undefined : (cardImageFit.value as LinkCardImageFit),
 )
-const cardImageSrc = computed(() => (cardUsePixelArt.value ? BADGE_ICON_SVG : LANDSCAPE_SVG))
+const cardImageSrc = computed(() => (cardUsePixelArt.value ? BADGE_ICON_SVG : '/covers/spring-curves.svg'))
 
 // 5. ChatTranscript controls
 const chatTypeOptions = [
@@ -423,6 +434,7 @@ const chatCard: ChatCard = {
 
       <div class="wb-controls">
         <WbSelect v-model="cardType" label="type" :options="cardTypeOptions" compact />
+        <WbSelect v-model="cardSurface" label="surface" :options="cardSurfaceOptions" compact />
         <WbSelect v-model="cardImageFit" label="imageFit" :options="cardImageFitOptions" compact />
         <WbSwitch v-model="cardUsePixelArt" label="pixel icon fixture" />
       </div>
@@ -438,6 +450,7 @@ const chatCard: ChatCard = {
           date="2026-12-23"
           :tags="['design-system', 'vue', 'tokens']"
           :reading-time="6"
+          :surface="resolvedCardSurface"
           :type="resolvedCardType"
         />
       </div>

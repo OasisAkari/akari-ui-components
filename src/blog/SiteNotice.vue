@@ -2,7 +2,7 @@
 import type { MotionCurve } from '../motion'
 import type { AkariHeroPatternName } from '../reading'
 
-export type SiteNoticeType = 'inline' | 'floating' | 'pill' | 'spotlight'
+export type SiteNoticeType = 'inline' | 'floating' | 'pill' | 'spotlight' | 'aurora'
 export type SiteNoticeKind = 'announcement' | 'release' | 'tip' | 'warning'
 
 export interface SiteNoticeItem {
@@ -30,7 +30,7 @@ export type SiteNoticeProps = {
   type?: SiteNoticeType
 }
 
-const SITE_NOTICE_TYPES = ['inline', 'floating', 'pill', 'spotlight'] as const
+const SITE_NOTICE_TYPES = ['inline', 'floating', 'pill', 'spotlight', 'aurora'] as const
 const DEFAULT_KIND_ICONS: Record<SiteNoticeKind, string> = {
   announcement: 'campaign',
   release: 'rocket_launch',
@@ -181,7 +181,9 @@ const activeNodes = computed(() =>
 const effectivePattern = computed<AkariHeroPatternName | null>(() => {
   if (props.pattern === null) return null
   if (props.pattern !== undefined) return props.pattern
-  return resolvedType.value === 'spotlight' ? 'dots' : null
+  if (resolvedType.value === 'spotlight') return 'dots'
+  if (resolvedType.value === 'aurora') return 'waves'
+  return null
 })
 
 const hasHeaderRow = computed(() =>
@@ -376,12 +378,17 @@ onBeforeUnmount(() => clearRotationTimer(false))
     :class="[
       `akari-site-notice--type-${resolvedType}`,
       `akari-site-notice--kind-${activeNotice.kind}`,
-      { 'akari-site-notice--stacked': resolvedType === 'spotlight' && hasHeaderRow },
+      {
+        'akari-site-notice--stacked':
+          (resolvedType === 'spotlight' || resolvedType === 'aurora') && hasHeaderRow,
+      },
     ]"
     :style="rootStyle"
     :data-type="resolvedType"
     :data-kind="activeNotice.kind"
     :data-paused="isPaused ? '' : undefined"
+    :data-akari-energy="resolvedType === 'aurora' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'aurora' ? 'custom' : undefined"
     :data-akari-pattern="effectivePattern ?? undefined"
     role="region"
     :aria-label="t('regionLabel')"
@@ -460,7 +467,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
     <div class="akari-site-notice__trailing">
       <div v-if="canRotate" class="akari-site-notice__stepper">
         <button
-          v-if="resolvedType === 'spotlight'"
+          v-if="resolvedType === 'spotlight' || resolvedType === 'aurora'"
           type="button"
           class="akari-site-notice__step-arrow"
           :aria-label="t('prev')"
@@ -493,7 +500,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
         </div>
 
         <button
-          v-if="resolvedType === 'spotlight'"
+          v-if="resolvedType === 'spotlight' || resolvedType === 'aurora'"
           type="button"
           class="akari-site-notice__step-arrow"
           :aria-label="t('next')"
@@ -504,7 +511,10 @@ onBeforeUnmount(() => clearRotationTimer(false))
         </button>
       </div>
 
-      <span v-if="positionLabel && resolvedType === 'spotlight'" class="akari-site-notice__position">
+      <span
+        v-if="positionLabel && (resolvedType === 'spotlight' || resolvedType === 'aurora')"
+        class="akari-site-notice__position"
+      >
         {{ positionLabel }}
       </span>
 
@@ -665,6 +675,134 @@ onBeforeUnmount(() => clearRotationTimer(false))
   box-shadow:
     0 8px 24px -6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 42%, transparent),
     0 2px 6px color-mix(in srgb, var(--_notice-accent) 18%, transparent);
+}
+
+/* Variant: aurora (AI-era multi-hue luminous prism banner) */
+.akari-site-notice--type-aurora {
+  --akari-energy-source: var(--_notice-accent);
+  --akari-light-x: 16%;
+  --akari-light-y: 50%;
+  gap: 14px;
+  padding: 14px 16px 14px 18px;
+  border: 1.5px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large, 24px);
+  background:
+    radial-gradient(
+      ellipse 64% 110% at 8% 12%,
+      color-mix(in oklab, var(--akari-energy-base) 18%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 62% 110% at 92% 88%,
+      color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 46% 90% at 52% 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 14%, transparent) 0%,
+      transparent 72%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #f7f2fa) padding-box,
+    linear-gradient(
+      125deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 74%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 72%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 66%, transparent),
+      color-mix(in oklab, var(--akari-energy-cyan) 64%, transparent)
+    ) border-box;
+  box-shadow:
+    0 12px 32px -12px color-mix(in oklab, var(--akari-energy-base) 28%, transparent),
+    0 4px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--type-aurora {
+  background:
+    radial-gradient(
+      ellipse 64% 110% at 8% 12%,
+      color-mix(in oklab, var(--akari-energy-base) 24%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 62% 110% at 92% 88%,
+      color-mix(in oklab, var(--akari-energy-shift) 24%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 46% 90% at 52% 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 20%, transparent) 0%,
+      transparent 72%
+    ) padding-box,
+    var(--md-sys-color-surface-container-low, #1d1b20) padding-box,
+    linear-gradient(
+      125deg var(--akari-in-oklch),
+      color-mix(in oklab, var(--akari-energy-base) 84%, transparent),
+      color-mix(in oklab, var(--akari-energy-shift) 80%, transparent),
+      color-mix(in oklab, var(--akari-energy-spark) 72%, transparent),
+      color-mix(in oklab, var(--akari-energy-cyan) 70%, transparent)
+    ) border-box;
+  box-shadow:
+    0 16px 38px -12px color-mix(in oklab, var(--md-sys-color-shadow, #000) 56%, transparent),
+    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 28%, transparent);
+}
+
+.akari-site-notice--type-aurora .akari-site-notice__glow {
+  background: radial-gradient(
+    circle 260px at var(--akari-light-x) var(--akari-light-y),
+    color-mix(in oklab, var(--akari-energy-shift) 22%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-spark) 12%, transparent) 42%,
+    transparent 74%
+  );
+  opacity: 0.72;
+}
+
+:root[data-akari-hover] .akari-site-notice--type-aurora:hover .akari-site-notice__glow {
+  opacity: 1;
+}
+
+.akari-site-notice--type-aurora .akari-site-notice__emblem {
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: 14px;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    var(--akari-energy-base),
+    var(--akari-energy-shift)
+  );
+  color: #fff;
+  box-shadow:
+    0 8px 18px -6px color-mix(in oklab, var(--akari-energy-base) 44%, transparent),
+    inset 0 1px 0 color-mix(in oklab, #fff 36%, transparent);
+}
+
+.akari-site-notice--type-aurora .akari-site-notice__icon {
+  --m3e-icon-size: 22px;
+}
+
+.akari-site-notice--type-aurora .akari-site-notice__badge {
+  background: linear-gradient(
+    120deg var(--akari-in-oklch),
+    var(--akari-energy-base),
+    var(--akari-energy-shift)
+  );
+  color: #fff;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-site-notice--type-aurora
+  .akari-site-notice__badge,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-site-notice--type-aurora
+  .akari-site-notice__emblem {
+  color: #141218;
+}
+
+.akari-site-notice--type-aurora .akari-site-notice__dot-fill {
+  background: linear-gradient(
+    90deg var(--akari-in-oklch),
+    var(--akari-energy-base),
+    var(--akari-energy-shift),
+    var(--akari-energy-spark)
+  );
 }
 
 /* Ambient radial glow & pattern texture */
@@ -1055,6 +1193,18 @@ onBeforeUnmount(() => clearRotationTimer(false))
   .akari-site-notice__dot-fill,
   .akari-site-notice__progress-bar {
     transform: scaleX(1);
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-site-notice--type-aurora {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .akari-site-notice--type-aurora .akari-site-notice__glow {
+    display: none;
   }
 }
 </style>

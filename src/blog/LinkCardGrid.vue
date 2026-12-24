@@ -1,7 +1,8 @@
 <script lang="ts">
-import type { LinkCardImageFit } from '../prose'
+import type { LinkCardImageFit, LinkCardSurface } from '../prose'
 
 export type LinkCardGridType = 'compact' | 'cover' | 'post'
+export type LinkCardGridSurface = LinkCardSurface
 
 export interface LinkDirectoryItem {
   title: string
@@ -19,6 +20,7 @@ export interface LinkCardGridProps {
   heading?: string
   columns?: 1 | 2 | 3
   imageFit?: LinkCardImageFit
+  surface?: LinkCardGridSurface
   type?: LinkCardGridType
 }
 </script>
@@ -31,9 +33,13 @@ import { LinkCard } from '../prose'
 const props = withDefaults(defineProps<LinkCardGridProps>(), {
   heading: '',
   imageFit: undefined,
+  surface: undefined,
 })
 
+type LinkCardGridSurfaceOption = 'auto' | LinkCardGridSurface
+
 const LINK_GRID_TYPES: readonly LinkCardGridType[] = ['compact', 'cover', 'post']
+const LINK_GRID_SURFACES: readonly LinkCardGridSurfaceOption[] = ['auto', 'tonal', 'luminous']
 const LINK_GRID_COLUMNS: readonly (1 | 2 | 3)[] = [1, 2, 3]
 
 const variant = useUiVariant(
@@ -42,15 +48,27 @@ const variant = useUiVariant(
     get type() {
       return props.type
     },
+    get surface(): LinkCardGridSurfaceOption | undefined {
+      return props.surface
+    },
     get columns() {
       return props.columns
     },
   },
-  { type: 'compact', columns: 2 as 1 | 2 | 3 },
-  { type: LINK_GRID_TYPES, columns: LINK_GRID_COLUMNS },
+  {
+    type: 'compact',
+    surface: 'auto' as LinkCardGridSurfaceOption,
+    columns: 2 as 1 | 2 | 3,
+  },
+  {
+    type: LINK_GRID_TYPES,
+    surface: LINK_GRID_SURFACES,
+    columns: LINK_GRID_COLUMNS,
+  },
 )
 
 const resolvedType = computed<LinkCardGridType>(() => variant.value.type)
+const resolvedSurface = computed<LinkCardGridSurfaceOption>(() => variant.value.surface)
 const resolvedColumns = computed<1 | 2 | 3>(() => variant.value.columns)
 const gridStyle = computed<Record<string, string>>(() => ({
   '--akari-link-grid-cols': String(resolvedColumns.value),
@@ -64,6 +82,7 @@ const gridStyle = computed<Record<string, string>>(() => ({
     :style="gridStyle"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-surface="resolvedSurface === 'auto' ? undefined : resolvedSurface"
   >
     <h2 v-if="props.heading" class="akari-link-card-grid__heading">
       {{ props.heading }}
@@ -82,6 +101,7 @@ const gridStyle = computed<Record<string, string>>(() => ({
         :accent-color="item.accentColor"
         :accent-color-dark="item.accentColorDark"
         :image-fit="props.imageFit ?? 'cover'"
+        :surface="resolvedSurface === 'auto' ? undefined : resolvedSurface"
         :type="resolvedType"
       />
     </div>
