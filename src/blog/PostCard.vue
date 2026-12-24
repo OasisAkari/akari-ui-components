@@ -376,8 +376,8 @@ function onCategoryClick(category: string): void {
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--md-sys-color-surface-container-low, #f7f2fa);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant, #cac4d0) 55%, transparent);
+  background: var(--md-sys-color-surface-container, #f3edf7);
+  border: none;
   transition:
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
@@ -391,24 +391,35 @@ function onCategoryClick(category: string): void {
   pointer-events: none;
   opacity: 0;
   box-shadow:
-    0 6px 18px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 14%, transparent),
-    0 2px 6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
+    0 14px 32px -8px color-mix(
+      in srgb,
+      var(--akari-post-card-accent) 20%,
+      color-mix(in srgb, var(--md-sys-color-shadow, #000) 16%, transparent)
+    ),
+    0 6px 14px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent);
   transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-post-card__surface::after {
   box-shadow:
-    0 8px 22px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 42%, transparent),
-    0 2px 8px color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
+    0 16px 36px -8px color-mix(in srgb, var(--md-sys-color-shadow, #000) 52%, transparent),
+    0 6px 16px -4px color-mix(
+      in srgb,
+      var(--akari-post-card-accent) 22%,
+      color-mix(in srgb, var(--md-sys-color-shadow, #000) 34%, transparent)
+    );
 }
 
 .akari-post-card--type-elevated .akari-post-card__surface {
   background: color-mix(
     in srgb,
-    var(--akari-post-card-accent) 3%,
-    var(--md-sys-color-surface-container-low, #f7f2fa)
+    var(--akari-post-card-accent) 5%,
+    var(--md-sys-color-surface-container, #f3edf7)
   );
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant, #cac4d0) 55%, transparent);
+  border: none;
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -416,18 +427,21 @@ function onCategoryClick(category: string): void {
   .akari-post-card__surface {
   background: color-mix(
     in srgb,
-    var(--akari-post-card-accent) 5%,
-    var(--md-sys-color-surface-container-low, #1d1b20)
+    var(--akari-post-card-accent) 7%,
+    var(--md-sys-color-surface-container, #211f26)
   );
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 18%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
 }
 
 .akari-post-card--type-filled .akari-post-card__surface {
   background: color-mix(
     in srgb,
-    var(--akari-post-card-accent) 7%,
+    var(--akari-post-card-accent) 9%,
     var(--md-sys-color-surface-container-high, #ece6f0)
   );
-  border: 1px solid transparent;
+  border: none;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -435,7 +449,7 @@ function onCategoryClick(category: string): void {
   .akari-post-card__surface {
   background: color-mix(
     in srgb,
-    var(--akari-post-card-accent) 10%,
+    var(--akari-post-card-accent) 12%,
     var(--md-sys-color-surface-container-high, #2b2930)
   );
 }
@@ -455,8 +469,85 @@ function onCategoryClick(category: string): void {
   transform: translateY(-2px);
 }
 
-.akari-post-card--clickable:hover .akari-post-card__surface::after {
+:is(
+  .akari-post-card--clickable:hover,
+  .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+) .akari-post-card__surface::after {
   opacity: 1;
+}
+
+.akari-post-card--type-elevated:is(
+  .akari-post-card--clickable:hover,
+  .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+) .akari-post-card__surface {
+  background: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 16%,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--type-elevated:is(
+    .akari-post-card--clickable:hover,
+    .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+  ) .akari-post-card__surface {
+  background: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 22%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+}
+
+.akari-post-card--type-filled:is(
+  .akari-post-card--clickable:hover,
+  .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+) .akari-post-card__surface {
+  background: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 20%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--type-filled:is(
+    .akari-post-card--clickable:hover,
+    .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+  ) .akari-post-card__surface {
+  background: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 26%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+}
+
+.akari-post-card--type-outlined:is(
+  .akari-post-card--clickable:hover,
+  .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+) .akari-post-card__surface {
+  background: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 14%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 38%,
+    var(--md-sys-color-outline-variant, #cac4d0)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--type-outlined:is(
+    .akari-post-card--clickable:hover,
+    .akari-post-card--clickable:has(.akari-post-card__link:focus-visible)
+  ) .akari-post-card__surface {
+  background: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 20%,
+    var(--md-sys-color-surface-container-low, #1d1b20)
+  );
 }
 
 .akari-post-card--clickable:active {
@@ -468,8 +559,12 @@ function onCategoryClick(category: string): void {
   transform: none;
 }
 
-[data-akari-vt-capturing] .akari-post-card--clickable:hover .akari-post-card__cover {
-  transform: none;
+[data-akari-vt-capturing] .akari-post-card__surface {
+  box-shadow: none;
+}
+
+[data-akari-vt-capturing] .akari-post-card__surface::after {
+  opacity: 0;
 }
 
 .akari-post-card--cover-side.akari-post-card--has-cover {
@@ -541,11 +636,6 @@ function onCategoryClick(category: string): void {
   block-size: 100%;
   margin: 0;
   object-fit: cover;
-  transition: transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
-}
-
-.akari-post-card--clickable:hover .akari-post-card__cover {
-  transform: scale(1.03);
 }
 
 .akari-post-card__cover--dark {
@@ -765,13 +855,11 @@ function onCategoryClick(category: string): void {
   .akari-post-card,
   .akari-post-card__surface,
   .akari-post-card__surface::after,
-  .akari-post-card__cover,
   .akari-post-card__chip {
     transition: none;
   }
 
-  .akari-post-card--clickable:hover,
-  .akari-post-card--clickable:hover .akari-post-card__cover {
+  .akari-post-card--clickable:hover {
     transform: none;
   }
 }
