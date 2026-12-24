@@ -134,7 +134,7 @@ const SAMPLE_POSTS: ReadonlyArray<SamplePost> = [
 const SAMPLE_NOTICES: ReadonlyArray<SiteNoticeItem> = [
   {
     id: 'v040',
-    text: 'Blog primitives and State Motion curves are ready in **v0.4.0**.',
+    text: 'Blog primitives and State Motion curves are ready in `v0.4.0`.',
     href: 'https://example.com/releases/0.4.0',
     linkLabel: 'Release notes',
   },
@@ -144,7 +144,7 @@ const SAMPLE_NOTICES: ReadonlyArray<SiteNoticeItem> = [
   },
   {
     id: 'curves',
-    text: 'Try switching curve presets above to compare **expressive** vs **calm** timing.',
+    text: 'Try switching curve presets above to compare `expressive` vs `calm` timing.',
   },
 ]
 
@@ -626,15 +626,15 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
       </p>
 
       <div class="bm-workbench-controls">
-        <WbSelect v-model="postCardType" label="PostCard type" :options="POST_CARD_TYPES" compact />
-        <WbSelect v-model="postCoverPos" label="Cover position" :options="COVER_POSITIONS" compact />
-        <WbSelect v-model="paginationType" label="PaginationBar" :options="PAGINATION_TYPES" compact />
-        <WbSelect v-model="noticeType" label="SiteNotice" :options="NOTICE_TYPES" compact />
-        <WbSelect v-model="downloadType" label="DownloadCard" :options="DOWNLOAD_TYPES" compact />
-        <WbSelect v-model="preferredRegion" label="Mirror region" :options="REGION_OPTIONS" compact />
-        <WbSelect v-model="licenseType" label="LicenseCard" :options="LICENSE_TYPES" compact />
-        <WbSelect v-model="linkGridType" label="LinkCardGrid" :options="LINK_GRID_TYPES" compact />
-        <WbSelect v-model="linkGridColsStr" label="Grid columns" :options="LINK_COL_OPTIONS" compact />
+        <WbSelect v-model="postCardType" label="PostCard type" :options="POST_CARD_TYPES" />
+        <WbSelect v-model="postCoverPos" label="Cover position" :options="COVER_POSITIONS" />
+        <WbSelect v-model="paginationType" label="PaginationBar" :options="PAGINATION_TYPES" />
+        <WbSelect v-model="noticeType" label="SiteNotice" :options="NOTICE_TYPES" />
+        <WbSelect v-model="downloadType" label="DownloadCard" :options="DOWNLOAD_TYPES" />
+        <WbSelect v-model="preferredRegion" label="Mirror region" :options="REGION_OPTIONS" />
+        <WbSelect v-model="licenseType" label="LicenseCard" :options="LICENSE_TYPES" />
+        <WbSelect v-model="linkGridType" label="LinkCardGrid" :options="LINK_GRID_TYPES" />
+        <WbSelect v-model="linkGridColsStr" label="Grid columns" :options="LINK_COL_OPTIONS" />
         <WbSwitch v-model="noticeOpen" label="Notice visible" />
       </div>
 
@@ -860,11 +860,17 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
 }
 
 .bm-workbench-controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   align-items: center;
-  gap: 10px;
+  gap: 14px 12px;
   margin-bottom: 16px;
+}
+
+.bm-workbench-controls :deep(.wb-m3e-field) {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
 }
 
 .bm-demo-block {
