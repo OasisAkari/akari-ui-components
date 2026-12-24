@@ -36,11 +36,6 @@ import WbSelect from '../components/WbSelect.vue'
 import WbSlider from '../components/WbSlider.vue'
 import WbSwitch from '../components/WbSwitch.vue'
 
-function makeCoverSvg(bgA: string, bgB: string, accent: string, label: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bgA}"/><stop offset="100%" stop-color="${bgB}"/></linearGradient></defs><rect width="800" height="450" fill="url(#g)"/><circle cx="650" cy="110" r="140" fill="${accent}" fill-opacity="0.28"/><circle cx="170" cy="390" r="180" fill="${accent}" fill-opacity="0.18"/><path d="M0 320 Q220 220 420 310 T800 250 L800 450 L0 450 Z" fill="${accent}" fill-opacity="0.22"/><text x="56" y="88" font-family="system-ui,sans-serif" font-size="28" font-weight="600" fill="white" fill-opacity="0.88">${label}</text></svg>`
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
-}
-
 interface SamplePost {
   id: string
   title: string
@@ -70,8 +65,8 @@ const SAMPLE_POSTS: ReadonlyArray<SamplePost> = [
     formattedDate: 'Dec 24, 2026',
     lastUpdated: 'Dec 24, 2026',
     categories: ['Motion', 'Physics'],
-    cover: makeCoverSvg('#6750A4', '#4F378B', '#EADDFF', 'Spring Lab'),
-    coverDark: makeCoverSvg('#2B1E4A', '#4F378B', '#D0BCFF', 'Spring Lab'),
+    cover: '/covers/spring-curves.svg',
+    coverDark: '/covers/spring-curves.svg',
     accentColor: '#6750A4',
     accentColorDark: '#D0BCFF',
     views: 1284,
@@ -88,8 +83,8 @@ const SAMPLE_POSTS: ReadonlyArray<SamplePost> = [
     formattedDate: 'Dec 18, 2026',
     lastUpdated: 'Dec 20, 2026',
     categories: ['UI', 'Motion'],
-    cover: makeCoverSvg('#006874', '#004F58', '#97F0FF', 'Shared Anchors'),
-    coverDark: makeCoverSvg('#00363D', '#004F58', '#4FD8EB', 'Shared Anchors'),
+    cover: '/covers/shared-anchors.svg',
+    coverDark: '/covers/shared-anchors.svg',
     accentColor: '#006874',
     accentColorDark: '#4FD8EB',
     views: 942,
@@ -105,8 +100,8 @@ const SAMPLE_POSTS: ReadonlyArray<SamplePost> = [
     formattedDate: 'Dec 11, 2026',
     lastUpdated: 'Dec 15, 2026',
     categories: ['UI', 'A11y'],
-    cover: makeCoverSvg('#9C4146', '#74282C', '#FFDAD9', 'Editorial'),
-    coverDark: makeCoverSvg('#4E1E21', '#74282C', '#FFB3B4', 'Editorial'),
+    cover: '/covers/editorial.svg',
+    coverDark: '/covers/editorial.svg',
     accentColor: '#9C4146',
     accentColorDark: '#FFB3B4',
     views: 768,
@@ -122,8 +117,8 @@ const SAMPLE_POSTS: ReadonlyArray<SamplePost> = [
     formattedDate: 'Dec 3, 2026',
     lastUpdated: 'Dec 8, 2026',
     categories: ['A11y', 'Physics'],
-    cover: makeCoverSvg('#386A20', '#24510C', '#B8F397', 'Mirrors'),
-    coverDark: makeCoverSvg('#1A3709', '#24510C', '#9CD67E', 'Mirrors'),
+    cover: '/covers/mirrors.svg',
+    coverDark: '/covers/mirrors.svg',
     accentColor: '#386A20',
     accentColorDark: '#9CD67E',
     views: 512,
@@ -161,7 +156,7 @@ const SAMPLE_LINKS: ReadonlyArray<LinkDirectoryItem> = [
     title: 'Design Tokens Guide',
     url: 'https://example.com/tokens',
     description: 'Color roles, typography scales, and elevation layers for M3E themes.',
-    avatar: makeCoverSvg('#6750A4', '#4F378B', '#EADDFF', 'Tokens'),
+    avatar: '/covers/spring-curves.svg',
     domain: 'example.com',
     tags: ['design', 'tokens'],
   },
@@ -169,7 +164,7 @@ const SAMPLE_LINKS: ReadonlyArray<LinkDirectoryItem> = [
     title: 'Motion Physics Reference',
     url: 'https://example.com/motion',
     description: 'Damped spring math, overshoot bounds, and reduced-motion ergonomics.',
-    avatar: makeCoverSvg('#006874', '#004F58', '#97F0FF', 'Motion'),
+    avatar: '/covers/shared-anchors.svg',
     domain: 'example.com',
     tags: ['motion', 'springs'],
   },
@@ -177,7 +172,7 @@ const SAMPLE_LINKS: ReadonlyArray<LinkDirectoryItem> = [
     title: 'Component Spec Hub',
     url: 'https://example.com/specs',
     description: 'Accessible contracts for editorial headers, cards, and interactive menus.',
-    avatar: makeCoverSvg('#386A20', '#24510C', '#B8F397', 'Specs'),
+    avatar: '/covers/mirrors.svg',
     domain: 'example.com',
     tags: ['a11y', 'vue3'],
   },
