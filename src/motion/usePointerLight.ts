@@ -387,9 +387,9 @@ export function usePointerLight(
       const cyCard = Math.min(Math.max(rawLy, rCard), H - rCard)
       const ex = Math.round((cxCard + nx * rCard) * 2) / 2
       const ey = Math.round((cyCard + ny * rCard) * 2) / 2
-      const alpha = Math.round(edgeEased * 54)
-      const mid = Math.round(edgeEased * 30)
-      const sheen = Math.round(edgeEased * 120) / 10
+      const alpha = Math.round(edgeEased * 34)
+      const mid = Math.round(edgeEased * 19)
+      const sheen = Math.round(edgeEased * 75) / 10
       const opacity = Math.round(edgeEased * 100) / 100
 
       if (prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)

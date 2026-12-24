@@ -134,7 +134,15 @@
   );
   --akari-energy-bevel-hi: color-mix(
     in oklab,
-    #ffffff 74%,
+    #ffffff 56%,
+    var(--akari-energy-shift)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) [data-akari-energy] {
+  --akari-energy-bevel-hi: color-mix(
+    in oklab,
+    #ffffff 42%,
     var(--akari-energy-shift)
   );
 }
@@ -220,9 +228,9 @@
   filter: blur(7px);
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 36%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 16%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 5%, transparent) 74%,
+      color-mix(in oklab, var(--akari-energy-shift) 24%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 11%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 3.5%, transparent) 74%,
       transparent 100%
     )
     calc(var(--akari-light-edge-x, -999px) - 87.5px)
@@ -237,9 +245,9 @@
   filter: blur(7.5px);
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 42%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 19%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 6%, transparent) 74%,
+      color-mix(in oklab, var(--akari-energy-shift) 28%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 13%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 4%, transparent) 74%,
       transparent 100%
     )
     calc(var(--akari-light-edge-x, -999px) - 97px)
@@ -253,9 +261,9 @@
   )::before {
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 44%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 20%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 6%, transparent) 74%,
+      color-mix(in oklab, var(--akari-energy-shift) 28%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 13%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 4%, transparent) 74%,
       transparent 100%
     )
     calc(var(--akari-light-edge-x, -999px) - 87.5px)
@@ -269,9 +277,9 @@
   )::before {
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 50%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 23%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 7%, transparent) 74%,
+      color-mix(in oklab, var(--akari-energy-shift) 32%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 15%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 74%,
       transparent 100%
     )
     calc(var(--akari-light-edge-x, -999px) - 97px)
@@ -289,13 +297,13 @@
   z-index: -2;
   border-radius: inherit;
   pointer-events: none;
-  opacity: 0.65;
+  opacity: 0.55;
   filter: blur(5px);
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 40%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 18%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 5%, transparent) 74%,
+      color-mix(in oklab, var(--akari-energy-shift) 24%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 11%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 3.5%, transparent) 74%,
       transparent 100%
     )
     50% -82px / 168px 168px no-repeat;

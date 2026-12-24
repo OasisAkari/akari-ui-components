@@ -423,9 +423,9 @@ watch([src, darkSrc], async () => {
   filter: blur(7.5px);
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 42%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 19%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 6%, transparent) 74%,
+      color-mix(in oklab, var(--akari-energy-shift) 28%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 13%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 4%, transparent) 74%,
       transparent 100%
     )
     calc(var(--akari-light-edge-x, -999px) - 97px)
@@ -437,9 +437,9 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__text[data-akari-lit-active]::before {
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 50%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 23%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 7%, transparent) 74%,
+      color-mix(in oklab, var(--akari-energy-shift) 32%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 15%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 74%,
       transparent 100%
     )
     calc(var(--akari-light-edge-x, -999px) - 97px)
@@ -450,7 +450,7 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__text[data-akari-lit-active]::before {
   inset: -1.5px;
   filter: blur(4px);
-  opacity: calc(var(--akari-light-opacity, 0) * 0.55);
+  opacity: calc(var(--akari-light-opacity, 0) * 0.45);
 }
 
 .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate {
@@ -576,9 +576,9 @@ watch([src, darkSrc], async () => {
     ) padding-box,
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.75), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-mid, 0%) * 0.75), transparent) 42%,
-      color-mix(in oklab, var(--akari-energy-spark) calc(var(--akari-light-sheen, 0%) * 0.75), transparent) 72%,
+      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.65), transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-mid, 0%) * 0.65), transparent) 42%,
+      color-mix(in oklab, var(--akari-energy-spark) calc(var(--akari-light-sheen, 0%) * 0.65), transparent) 72%,
       transparent 100%
     ) calc(var(--akari-light-edge-x, -999px) - 120px)
       calc(var(--akari-light-edge-y, -999px) - 120px) / 240px 240px no-repeat border-box,
@@ -712,9 +712,9 @@ watch([src, darkSrc], async () => {
     ) padding-box,
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.75), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-mid, 0%) * 0.75), transparent) 42%,
-      color-mix(in oklab, var(--akari-energy-spark) calc(var(--akari-light-sheen, 0%) * 0.75), transparent) 72%,
+      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.65), transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-mid, 0%) * 0.65), transparent) 42%,
+      color-mix(in oklab, var(--akari-energy-spark) calc(var(--akari-light-sheen, 0%) * 0.65), transparent) 72%,
       transparent 100%
     ) calc(var(--akari-light-edge-x, -999px) - 120px)
       calc(var(--akari-light-edge-y, -999px) - 120px) / 240px 240px no-repeat border-box,
