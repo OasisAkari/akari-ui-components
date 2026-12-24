@@ -66,6 +66,7 @@ const resolvedVariant = useUiVariant(
 
 const titleId = `akari-toc-title-${useId()}`
 const scroller = ref<HTMLElement | null>(null)
+const listEl = ref<HTMLUListElement | null>(null)
 // Plain array indexed like `headings`: a ref array filled from v-for does
 // not guarantee source order.
 let itemElements: HTMLAnchorElement[] = []
@@ -76,6 +77,7 @@ const indicatorAnimated = ref(false)
 const cap = ref<number | null>(null)
 
 let headingElements: HTMLElement[] = []
+let headingElementIndices: number[] = []
 let frame = 0
 let followScroll = true
 let cancelSettle: (() => void) | undefined
@@ -111,17 +113,23 @@ function findContentRoot(): HTMLElement | null {
 function readHeadings(): void {
   if (props.headings !== undefined) {
     headings.value = [...props.headings]
-    headingElements =
-      typeof document !== 'undefined'
-        ? props.headings
-            .map((item) => document.getElementById(item.id))
-            .filter((el): el is HTMLElement => el instanceof HTMLElement)
-        : []
+    headingElements = []
+    headingElementIndices = []
+    if (typeof document !== 'undefined') {
+      props.headings.forEach((item, index) => {
+        const el = document.getElementById(item.id)
+        if (el instanceof HTMLElement) {
+          headingElements.push(el)
+          headingElementIndices.push(index)
+        }
+      })
+    }
     return
   }
 
   const read = readTocHeadings(findContentRoot(), props.maxDepth)
   headingElements = read.elements
+  headingElementIndices = headingElements.map((_, index) => index)
   headings.value = read.headings
 }
 
@@ -138,7 +146,8 @@ function readingLine(): number {
 }
 
 function findActive(): number {
-  return findActiveHeading(headingElements, readingLine())
+  const found = findActiveHeading(headingElements, readingLine())
+  return headingElementIndices[found] ?? 0
 }
 
 function update(): void {
@@ -200,7 +209,12 @@ function onItemClick(event: MouseEvent, index: number): void {
     return
   }
 
-  const target = headingElements[index]
+  const target =
+    props.headings !== undefined
+      ? typeof document !== 'undefined'
+        ? document.getElementById(headings.value[index]?.id ?? '')
+        : null
+      : headingElements[index]
   if (!target) return
 
   event.preventDefault()
@@ -237,9 +251,10 @@ async function refresh(): Promise<void> {
 function observeItems(): void {
   if (typeof ResizeObserver === 'undefined') return
   resizeObserver?.disconnect()
-  if (scroller.value) {
+  if (scroller.value || listEl.value) {
     resizeObserver = new ResizeObserver(() => measure())
-    resizeObserver.observe(scroller.value)
+    if (scroller.value) resizeObserver.observe(scroller.value)
+    if (listEl.value) resizeObserver.observe(listEl.value)
   }
 
   // Headings move when the article reflows (fonts, images, components
@@ -312,7 +327,7 @@ defineExpose({
       class="akari-toc__scroller"
       :style="cap === null ? undefined : { '--_cap': `${cap}px` }"
     >
-      <ul class="akari-toc__list">
+      <ul ref="listEl" class="akari-toc__list">
         <li v-for="(heading, index) in headings" :key="heading.id">
           <a
             :ref="(element) => setItemElement(element, index)"

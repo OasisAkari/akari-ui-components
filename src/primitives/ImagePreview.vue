@@ -106,6 +106,7 @@ const leaving = ref(false)
 // The thumbnail and the enlarged picture load independently: each gets its
 // own indicator rather than leaving an empty frame on screen.
 const thumbLoaded = ref(false)
+const thumbZeroBox = ref(false)
 const pictureLoaded = ref(false)
 const slottedSrc = ref('')
 const slottedMetaSrc = ref('')
@@ -133,8 +134,16 @@ const thumbState = computed(() =>
 // Before the thumbnail arrives the button has no height of its own. Give it
 // the picture's ratio so the loading indicator covers the picture's box.
 const thumbStyle = computed<Record<string, string> | undefined>(() => {
-  if (thumbLoaded.value) return undefined
   const meta = imageMeta.value
+  if (thumbLoaded.value) {
+    if (thumbZeroBox.value && meta?.width && meta.height) {
+      return {
+        inlineSize: `min(100%, ${meta.width}px)`,
+        aspectRatio: `${meta.width} / ${meta.height}`,
+      }
+    }
+    return undefined
+  }
   const style: Record<string, string> = {}
   if (useTint.value && meta?.color) {
     style['--akari-media-color'] = meta.color
@@ -409,9 +418,25 @@ function syncSlottedImage(image: HTMLImageElement | null): void {
   slottedAlt.value = image.getAttribute('alt') || ''
 }
 
+function checkThumbBox(image: HTMLImageElement | null): void {
+  if (
+    image &&
+    image.complete &&
+    typeof window !== 'undefined' &&
+    triggerEl.value?.parentElement &&
+    triggerEl.value.parentElement.getBoundingClientRect().width > 0 &&
+    image.getBoundingClientRect().width === 0
+  ) {
+    thumbZeroBox.value = true
+    return
+  }
+  thumbZeroBox.value = false
+}
+
 function onThumbSettled(): void {
   syncSlottedImage(thumbElement)
   thumbLoaded.value = true
+  checkThumbBox(thumbElement)
 }
 
 /**
@@ -448,11 +473,13 @@ function settleThumb(): void {
       image.addEventListener('error', onThumbSettled)
     }
     thumbLoaded.value = !image || image.complete
+    checkThumbBox(image)
     return
   }
 
   if (!image || image.complete) {
     thumbLoaded.value = true
+    checkThumbBox(image)
   }
 }
 
@@ -675,6 +702,7 @@ watch(
   () => props.src,
   () => {
     thumbLoaded.value = false
+    thumbZeroBox.value = false
     pictureLoaded.value = false
     fluidWidth.value = null
     void nextTick(settleThumb)
@@ -898,6 +926,10 @@ onBeforeUnmount(() => {
   block-size: auto;
   margin: 0;
   border-radius: inherit;
+}
+
+.akari-image-preview__trigger[style*='aspect-ratio'] .akari-image-preview__thumb {
+  inline-size: 100%;
 }
 
 .akari-image-preview__trigger :deep(picture) {

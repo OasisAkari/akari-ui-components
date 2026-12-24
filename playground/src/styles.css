@@ -214,8 +214,8 @@ body {
   --m3e-form-field-label-font-size: 0.72rem;
   --m3e-form-field-icon-size: 16px;
   --m3e-outlined-form-field-container-shape: 999px;
-  min-width: 108px;
-  max-width: 185px;
+  min-width: 136px;
+  max-width: 210px;
 }
 
 .wb-m3e-switch {
@@ -300,14 +300,22 @@ body {
 }
 
 .wb-sidebar__meta-card {
-  display: grid;
-  gap: 4px;
+  display: block;
   padding: 12px 14px;
   border-radius: 14px;
+  border: 1px solid var(--wb-outline-variant);
+  background: var(--wb-surface-high);
   font-size: 0.76rem;
   line-height: 1.5;
   color: var(--wb-on-surface-variant);
-  --m3e-card-container-color: var(--wb-surface-high);
+  --m3e-card-outline-thickness: 0px;
+  --m3e-outlined-card-outline-thickness: 0px;
+  --m3e-card-container-color: transparent;
+  --m3e-outlined-card-container-color: transparent;
+}
+
+.wb-sidebar__meta-card > * + * {
+  margin-block-start: 4px;
 }
 
 .wb-main {
@@ -345,8 +353,12 @@ body {
 
 .wb-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 16px;
+}
+
+.wb-grid > * {
+  min-width: 0;
 }
 
 .wb-card {
@@ -363,8 +375,25 @@ body {
 }
 
 m3e-card.wb-card {
-  border: none;
-  background: transparent;
+  display: block;
+  padding: 18px 20px;
+  border: 1px solid var(--wb-outline-variant);
+  background: var(--wb-surface);
+  min-width: 0;
+  max-width: 100%;
+  --m3e-card-outline-thickness: 0px;
+  --m3e-outlined-card-outline-thickness: 0px;
+  --m3e-card-container-color: transparent;
+  --m3e-outlined-card-container-color: transparent;
+}
+
+m3e-card.wb-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+m3e-card.wb-card > * + * {
+  margin-block-start: 14px;
 }
 
 .wb-card__header {
