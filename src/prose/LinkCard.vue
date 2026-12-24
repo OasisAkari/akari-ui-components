@@ -425,7 +425,7 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   --akari-light-sheen: inherit;
 }
 
-.link-card--surface-luminous.link-card--type-cover[data-akari-lit-hover] .link-card__media--cover::after {
+.link-card--surface-luminous.link-card--type-cover[data-akari-lit-hover] .link-card__media--cover::before {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   --akari-light-soft: inherit;
@@ -433,35 +433,29 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  border: 1.5px solid transparent;
   pointer-events: none;
-  background:
-    radial-gradient(
+  background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-soft, 0) * 7.5%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 4%), transparent) 48%,
+      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.5%), transparent) 48%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat padding-box;
+    ) calc(var(--akari-light-x, -999px) - 190px)
+      calc(var(--akari-light-y, -999px) - 190px) / 380px 380px no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .link-card--surface-luminous.link-card--type-cover[data-akari-lit-hover]
-  .link-card__media--cover::after {
-  background:
-    radial-gradient(
+  .link-card__media--cover::before {
+  background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-soft, 0) * 9.5%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 5.5%), transparent) 48%,
+      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 5%), transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 2%), transparent) 48%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat padding-box;
+    ) calc(var(--akari-light-x, -999px) - 190px)
+      calc(var(--akari-light-y, -999px) - 190px) / 380px 380px no-repeat;
 }
 
 .link-card--surface-luminous.link-card--type-cover[data-akari-lit-active] .link-card__media--cover::after {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-soft: inherit;
   --akari-light-edge-x: inherit;
   --akari-light-edge-y: inherit;
   --akari-light-alpha: inherit;
@@ -470,46 +464,26 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   content: '';
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
+  padding: 1.5px;
   border-radius: inherit;
-  border: 1.5px solid transparent;
   pointer-events: none;
-  background:
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-soft, 0) * 7.5%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 4%), transparent) 48%,
-      transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat padding-box,
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) var(--akari-light-mid, 0%), transparent) 42%,
-      color-mix(in oklab, var(--akari-energy-spark) var(--akari-light-sheen, 0%), transparent) 72%,
-      transparent 100%
-    ) calc(var(--akari-light-edge-x, -999px) - 110px)
-      calc(var(--akari-light-edge-y, -999px) - 110px) / 220px 220px no-repeat border-box;
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .link-card--surface-luminous.link-card--type-cover[data-akari-lit-active]
-  .link-card__media--cover::after {
-  background:
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--akari-energy-bevel-hi) calc(var(--akari-light-soft, 0) * 9.5%), transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) calc(var(--akari-light-soft, 0) * 5.5%), transparent) 48%,
-      transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat padding-box,
-    radial-gradient(
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  background: radial-gradient(
       circle closest-side,
       color-mix(in oklab, var(--akari-energy-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
       color-mix(in oklab, var(--akari-energy-shift) var(--akari-light-mid, 0%), transparent) 42%,
       color-mix(in oklab, var(--akari-energy-spark) var(--akari-light-sheen, 0%), transparent) 72%,
       transparent 100%
     ) calc(var(--akari-light-edge-x, -999px) - 110px)
-      calc(var(--akari-light-edge-y, -999px) - 110px) / 220px 220px no-repeat border-box;
+      calc(var(--akari-light-edge-y, -999px) - 110px) / 220px 220px no-repeat;
 }
 
 .link-card--surface-luminous .link-card__media,

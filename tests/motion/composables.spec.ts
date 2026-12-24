@@ -254,15 +254,17 @@ describe('usePointerLight', () => {
       return ev
     }
 
-    // Brush top edge -> both soft hover glow and rim sweep active
+    // Brush top edge -> complementary handoff: soft glow eases between 0.5 and 1 while rim sweep peaks
     big.value!.dispatchEvent(makeMove(300, 4))
     rafCallbacks.shift()!(16)
     expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
     expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
-    expect(Number.parseFloat(big.value!.style.getPropertyValue('--akari-light-soft'))).toBeGreaterThan(1)
+    const edgeSoft = Number.parseFloat(big.value!.style.getPropertyValue('--akari-light-soft'))
+    expect(edgeSoft).toBeGreaterThan(0.5)
+    expect(edgeSoft).toBeLessThan(1)
     expect(big.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('0px')
 
-    // Move to dead center -> rim sweep turns off cleanly while soft hover glow stays active at 1
+    // Move to dead center -> rim sweep turns off cleanly while soft hover glow rises to 1
     big.value!.dispatchEvent(makeMove(300, 200))
     rafCallbacks.shift()!(32)
     expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
@@ -274,6 +276,65 @@ describe('usePointerLight', () => {
     surface.value!.dispatchEvent(new Event('pointerleave'))
     expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
     expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
+  })
+
+  it('conserves total luminous flux when pointer sits between multiple adjacent cards', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const cards = [ref<HTMLElement | null>(null), ref<HTMLElement | null>(null), ref<HTMLElement | null>(null), ref<HTMLElement | null>(null)]
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () =>
+            h(
+              'div',
+              { ref: surface },
+              cards.map((r) => h('div', { ref: r, 'data-akari-lit': 'custom' })),
+            )
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    const boxes: DOMRect[] = [
+      { left: 0, top: 0, width: 200, height: 150, right: 200, bottom: 150 } as DOMRect,
+      { left: 216, top: 0, width: 200, height: 150, right: 416, bottom: 150 } as DOMRect,
+      { left: 0, top: 166, width: 200, height: 150, right: 200, bottom: 316 } as DOMRect,
+      { left: 216, top: 166, width: 200, height: 150, right: 416, bottom: 316 } as DOMRect,
+    ]
+    cards.forEach((r, i) => {
+      const rect = boxes[i]!
+      r.value!.getBoundingClientRect = () => rect
+    })
+
+    const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+    Object.defineProperty(ev, 'clientX', { value: 208 })
+    Object.defineProperty(ev, 'clientY', { value: 158 })
+    surface.value!.dispatchEvent(ev)
+    rafCallbacks.shift()!(16)
+
+    let sumOpacity = 0
+    for (const r of cards) {
+      expect(r.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+      const op = Number.parseFloat(r.value!.style.getPropertyValue('--akari-light-opacity'))
+      expect(op).toBeLessThan(0.35)
+      sumOpacity += op
+    }
+    expect(sumOpacity).toBeLessThanOrEqual(1.05)
   })
 })
 

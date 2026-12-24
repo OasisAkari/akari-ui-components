@@ -177,13 +177,17 @@ export function usePointerLight(
     if (!pointer || isVtCapturing()) return
     const { target, x, y } = pointer
 
-    const ancestors = new Set<HTMLElement>()
+    const ancestors = new Map<HTMLElement, number>()
+    let rank = 0
     for (
       let element = target.closest<HTMLElement>(selector);
       element;
       element = element.parentElement?.closest<HTMLElement>(selector) ?? null
     ) {
-      ancestors.add(element)
+      if (!ancestors.has(element)) {
+        ancestors.set(element, rank)
+        rank += 1
+      }
       if (!tracked.has(element)) {
         tracked.add(element)
         rectsDirty = true
@@ -199,8 +203,26 @@ export function usePointerLight(
     const vh = typeof window !== 'undefined' ? window.innerHeight : 0
     const hasViewport = vw > 0 && vh > 0
 
-    const nextLit = new Set<HTMLElement>()
-    const nextHovered = new Set<HTMLElement>()
+    interface LightCandidate {
+      element: HTMLElement
+      lx: number
+      ly: number
+      rawLx: number
+      rawLy: number
+      W: number
+      H: number
+      vx: number
+      vy: number
+      vLen: number
+      rawEdge: number
+      rawSoft: number
+    }
+
+    const candidates: LightCandidate[] = []
+    let totalEdge = 0
+    let totalSoft = 0
+
+    // Pass 1: Evaluate complementary two-channel curves and collect candidates.
     for (const element of tracked) {
       let box = rectCache.get(element)
       if (!box) {
@@ -212,7 +234,8 @@ export function usePointerLight(
         rectCache.set(element, box)
       }
 
-      const isAncestor = ancestors.has(element)
+      const ancestorRank = ancestors.get(element)
+      const isAncestor = ancestorRank !== undefined
       if (
         !isAncestor &&
         hasViewport &&
@@ -237,13 +260,8 @@ export function usePointerLight(
       const rawLy = y - box.top
       const lx = Math.round(rawLx * 2) / 2
       const ly = Math.round(rawLy * 2) / 2
-      const prev = lastWritten.get(element) ?? {}
-      const style = element.style
 
-      if (prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
-      if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
-
-      // Project pointer onto a smooth rounded-rect contour and fade out in card interior.
+      // Project pointer onto a smooth rounded-rect contour and fade rim in card interior.
       const W = Math.max(1, box.width)
       const H = Math.max(1, box.height)
       const rNav = Math.min(68, W * 0.46, H * 0.46)
@@ -263,31 +281,81 @@ export function usePointerLight(
           : innerBand > 0
             ? Math.max(0, 1 - inDepth / innerBand)
             : 0
-      const edgeEased = edgeT * edgeT * (3 - 2 * edgeT)
+      let rawEdge = edgeT * edgeT * (3 - 2 * edgeT)
 
-      const softT =
-        outDist > 0
-          ? proximityPx > 0
-            ? Math.max(0, 1 - outDist / proximityPx)
-            : 0
-          : 1
-      const softBase = softT * softT * (3 - 2 * softT)
-      const soft = Math.round(softBase * (1 + 0.22 * edgeEased) * 100) / 100
+      // Complementary C¹-continuous handoff at boundary (0.55 on edge -> 1.0 in interior).
+      let rawSoft: number
+      if (outDist > 0) {
+        const softApproach = Math.min(44, proximityPx * 0.65)
+        const outSoftT = softApproach > 0 ? Math.max(0, 1 - outDist / softApproach) : 0
+        rawSoft = 0.55 * (outSoftT * outSoftT * (3 - 2 * outSoftT))
+      } else {
+        rawSoft = 0.55 + 0.45 * (1 - rawEdge)
+      }
 
-      if (soft <= 0.004) {
+      // Attenuate outer ancestor containers behind hovered child lit surfaces.
+      if (ancestorRank !== undefined && ancestorRank > 0) {
+        rawSoft *= 0.2
+        rawEdge *= 0.45
+      }
+
+      if (rawSoft <= 0.004 && rawEdge <= 0.004) {
         if (hoveredSet.has(element) || litSet.has(element)) {
           resetLightIntensity(element)
         } else {
+          const prev = lastWritten.get(element) ?? {}
+          if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
+          if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
           lastWritten.set(element, { ...prev, x: lx, y: ly })
         }
         continue
       }
 
-      if (prev.soft !== soft) style.setProperty('--akari-light-soft', `${soft}`)
-      if (!hoveredSet.has(element)) {
-        element.setAttribute(LIT_HOVER_ATTRIBUTE, '')
+      candidates.push({
+        element,
+        lx,
+        ly,
+        rawLx,
+        rawLy,
+        W,
+        H,
+        vx,
+        vy,
+        vLen,
+        rawEdge,
+        rawSoft,
+      })
+      totalEdge += rawEdge
+      totalSoft += rawSoft
+    }
+
+    // Pass 2: Conserve total luminous flux across adjacent cards and write diffs.
+    const edgeScale = totalEdge > 1 ? 1 / totalEdge : 1
+    const softScale = totalSoft > 1 ? 1 / totalSoft : 1
+    const nextLit = new Set<HTMLElement>()
+    const nextHovered = new Set<HTMLElement>()
+
+    for (const candidate of candidates) {
+      const { element, lx, ly, rawLx, rawLy, W, H, vx, vy, vLen, rawEdge, rawSoft } = candidate
+      const prev = lastWritten.get(element) ?? {}
+      const style = element.style
+
+      if (prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
+      if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
+
+      const edgeEased = rawEdge * edgeScale
+      const soft = Math.round(rawSoft * softScale * 100) / 100
+
+      if (soft > 0.004) {
+        if (prev.soft !== soft) style.setProperty('--akari-light-soft', `${soft}`)
+        if (!hoveredSet.has(element)) {
+          element.setAttribute(LIT_HOVER_ATTRIBUTE, '')
+        }
+        nextHovered.add(element)
+      } else if (hoveredSet.has(element)) {
+        element.removeAttribute(LIT_HOVER_ATTRIBUTE)
+        style.setProperty('--akari-light-soft', '0')
       }
-      nextHovered.add(element)
 
       if (edgeEased <= 0.004) {
         if (litSet.has(element)) {
@@ -296,7 +364,7 @@ export function usePointerLight(
         lastWritten.set(element, {
           x: lx,
           y: ly,
-          soft,
+          soft: soft > 0.004 ? soft : 0,
           alpha: 0,
           mid: 0,
           sheen: 0,
@@ -312,9 +380,9 @@ export function usePointerLight(
       const cyCard = Math.min(Math.max(rawLy, rCard), H - rCard)
       const ex = Math.round((cxCard + nx * rCard) * 2) / 2
       const ey = Math.round((cyCard + ny * rCard) * 2) / 2
-      const alpha = Math.round(edgeEased * 68)
-      const mid = Math.round(edgeEased * 38)
-      const sheen = Math.round(edgeEased * 150) / 10
+      const alpha = Math.round(edgeEased * 54)
+      const mid = Math.round(edgeEased * 30)
+      const sheen = Math.round(edgeEased * 120) / 10
       const opacity = Math.round(edgeEased * 100) / 100
 
       if (prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)
@@ -327,7 +395,17 @@ export function usePointerLight(
       if (!litSet.has(element)) {
         element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
       }
-      lastWritten.set(element, { x: lx, y: ly, soft, ex, ey, alpha, mid, sheen, opacity })
+      lastWritten.set(element, {
+        x: lx,
+        y: ly,
+        soft: soft > 0.004 ? soft : 0,
+        ex,
+        ey,
+        alpha,
+        mid,
+        sheen,
+        opacity,
+      })
       nextLit.add(element)
     }
 
