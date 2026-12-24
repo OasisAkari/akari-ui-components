@@ -395,6 +395,115 @@ describe('ArticleHeader', () => {
     expect(entries.find((e) => e.slot === 'subtitle')?.kind).toBe('content')
     expect(entries.find((e) => e.slot === 'updated')?.kind).toBe('content')
   })
+
+  it('composes PageHero for split, banner, and minimal (with cover) with disjoint shared anchors inside ArticleSurface', async () => {
+    for (const heroType of ['split', 'banner', 'minimal'] as const) {
+      const registry = createSharedAnchorRegistry()
+      const onSelectCategory = vi.fn()
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+      const app = createApp(
+        defineComponent({
+          setup() {
+            provideSharedAnchors(registry)
+            return () =>
+              h(
+                ArticleSurface,
+                {
+                  sharedId: `post-${heroType}`,
+                  sharedTransition: true,
+                },
+                {
+                  header: () =>
+                    h(ArticleHeader, {
+                      title: `Hero ${heroType}`,
+                      subtitle: 'Supporting subtitle',
+                      date: '2026-12-01',
+                      lastUpdated: '2026-12-05',
+                      categories: ['Motion', 'Design'],
+                      cover: '/cover.png',
+                      pattern: 'grid',
+                      type: heroType,
+                      sharedTransition: true,
+                      onSelectCategory,
+                    }),
+                  default: () => h('p', 'Article body.'),
+                },
+              )
+          },
+        }),
+      )
+      app.mount(container)
+      cleanups.push(() => app.unmount())
+      await nextTick()
+
+      const heroEl = container.querySelector('.akari-page-hero')
+      expect(heroEl).not.toBeNull()
+      expect(heroEl?.tagName).toBe('DIV')
+      expect(heroEl?.getAttribute('data-type')).toBe(heroType)
+      expect(heroEl?.getAttribute('data-embedded')).toBe('true')
+      expect(heroEl?.getAttribute('data-akari-pattern')).toBe('grid')
+
+      const chip = container.querySelector<HTMLButtonElement>('button.akari-article-header__chip')!
+      chip.click()
+      expect(onSelectCategory).toHaveBeenCalledWith('Motion')
+      expect(container.querySelector('.akari-article-header__meta')?.textContent).toContain('2026-12-01')
+      expect(container.querySelector('.akari-article-header__updated')?.textContent).toContain('2026-12-05')
+
+      const entries = registry.getById(`post-${heroType}`)
+      const slots = entries.map((e) => e.slot).sort()
+      const expectedSlots =
+        heroType === 'minimal'
+          ? ['categories', 'content', 'cover', 'meta', 'subtitle', 'surface', 'title', 'updated']
+          : [
+              'categories',
+              'content',
+              'cover',
+              'hero-plate',
+              'meta',
+              'subtitle',
+              'surface',
+              'title',
+              'updated',
+            ]
+      expect(slots).toEqual(expectedSlots)
+      expect(new Set(slots).size).toBe(slots.length)
+      app.unmount()
+      container.remove()
+    }
+  })
+
+  it('registers disjoint standalone ArticleHeader + PageHero anchors including surface', async () => {
+    const registry = createSharedAnchorRegistry()
+    mountWith(
+      ArticleHeader,
+      {
+        title: 'Standalone Split',
+        subtitle: 'Sub',
+        date: '2026-12-01',
+        lastUpdated: '2026-12-05',
+        categories: ['UI'],
+        cover: '/cover.png',
+        type: 'split',
+        sharedId: 'standalone-split',
+        sharedTransition: true,
+      },
+      { registry },
+    )
+    await nextTick()
+
+    const slots = registry.getById('standalone-split').map((e) => e.slot).sort()
+    expect(slots).toEqual([
+      'categories',
+      'cover',
+      'hero-plate',
+      'meta',
+      'subtitle',
+      'surface',
+      'title',
+      'updated',
+    ])
+  })
 })
 
 describe('LicenseCard', () => {

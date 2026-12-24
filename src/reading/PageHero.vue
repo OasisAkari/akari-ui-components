@@ -10,15 +10,19 @@ export interface PageHeroProps {
   scheme?: 'light' | 'dark'
   pattern?: AkariHeroPatternName | null
   type?: PageHeroType
+  embedded?: boolean
+  sharedId?: string
+  sharedTransition?: boolean
   resolveImageUrl?: (src: string) => string
   resolveMediaMeta?: (src: string) => AkariMediaMeta | null
 }
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useSlots, watch } from 'vue'
 import '@m3e/web/loading-indicator'
 import { useHeroBackdrops, useUiContext, useUiVariant } from '../core'
+import { useSharedAnchor } from '../motion'
 import { heroImageHref } from './hero'
 
 const PAGE_HERO_TYPES: readonly PageHeroType[] = ['split', 'banner', 'minimal']
@@ -26,10 +30,14 @@ const PAGE_HERO_TYPES: readonly PageHeroType[] = ['split', 'banner', 'minimal']
 const props = withDefaults(defineProps<PageHeroProps>(), {
   scheme: undefined,
   pattern: undefined,
+  embedded: false,
+  sharedId: '',
+  sharedTransition: false,
   resolveImageUrl: undefined,
   resolveMediaMeta: undefined,
 })
 
+const slots = useSlots()
 const uiContext = useUiContext()
 const heroBackdrops = useHeroBackdrops()
 
@@ -55,6 +63,65 @@ const src = computed(() => heroImageHref(props.hero.src, resolveUrl.value))
 const darkSrc = computed(() =>
   props.hero.darkSrc ? heroImageHref(props.hero.darkSrc, resolveUrl.value) : '',
 )
+const hasMedia = computed(() => Boolean(src.value || darkSrc.value || slots.media))
+
+const anchorId = computed(() => props.sharedId || uiContext.value.pagePath)
+const anchorsEnabled = computed(() => Boolean(props.sharedTransition && anchorId.value))
+
+const heroPlateAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'hero-plate',
+  kind: 'box',
+  enabled: () => Boolean(anchorsEnabled.value && resolvedVariant.value.type !== 'minimal'),
+})
+const eyebrowAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'eyebrow',
+  kind: 'text',
+  enabled: () => Boolean(anchorsEnabled.value && !slots.eyebrow && Boolean(props.hero.date)),
+})
+const titleAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'title',
+  kind: 'text',
+  enabled: () => Boolean(anchorsEnabled.value && !slots.title),
+})
+const subtitleAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'subtitle',
+  kind: 'content',
+  enabled: () => Boolean(anchorsEnabled.value && !slots.tagline && Boolean(props.hero.tagline)),
+})
+const coverAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'cover',
+  kind: 'media',
+  enabled: () => Boolean(anchorsEnabled.value && hasMedia.value),
+})
+
+function setAnchor(anchor: { anchorRef: { value: HTMLElement | null } }, el: unknown): void {
+  anchor.anchorRef.value = el instanceof HTMLElement ? el : null
+}
+
+function setHeroPlateRef(el: unknown): void {
+  setAnchor(heroPlateAnchor, el)
+}
+
+function setEyebrowRef(el: unknown): void {
+  setAnchor(eyebrowAnchor, el)
+}
+
+function setTitleRef(el: unknown): void {
+  setAnchor(titleAnchor, el)
+}
+
+function setSubtitleRef(el: unknown): void {
+  setAnchor(subtitleAnchor, el)
+}
+
+function setCoverRef(el: unknown): void {
+  setAnchor(coverAnchor, el)
+}
 
 const mounted = ref(false)
 const lightImage = ref<HTMLImageElement | null>(null)
@@ -122,61 +189,76 @@ watch([src, darkSrc], async () => {
 </script>
 
 <template>
-  <header
+  <component
+    :is="props.embedded ? 'div' : 'header'"
     class="akari-page-hero"
+    :class="{ 'akari-page-hero--no-media': !hasMedia }"
     :data-type="resolvedVariant.type"
     :data-scheme="scheme"
+    :data-embedded="props.embedded ? 'true' : undefined"
     :data-akari-pattern="effectivePattern ?? undefined"
   >
     <div class="akari-page-hero__text" data-akari-lit="custom">
-      <slot
-        name="backdrop"
-        :hero="hero"
-        :pattern="effectivePattern"
-        :scheme="scheme"
-      >
-        <component
-          :is="backdropComponent"
-          v-if="backdropComponent"
-          class="akari-page-hero__backdrop"
+      <div :ref="setHeroPlateRef" class="akari-page-hero__text-plate" aria-hidden="true">
+        <slot
+          name="backdrop"
           :hero="hero"
           :pattern="effectivePattern"
           :scheme="scheme"
-          aria-hidden="true"
-        />
-        <template v-else-if="effectivePattern">
-          <span
-            class="akari-page-hero__pattern"
-            data-akari-pattern-layer
+        >
+          <component
+            :is="backdropComponent"
+            v-if="backdropComponent"
+            class="akari-page-hero__backdrop"
+            :hero="hero"
+            :pattern="effectivePattern"
+            :scheme="scheme"
             aria-hidden="true"
-          ></span>
-          <span class="akari-page-hero__light" aria-hidden="true">
-            <span class="akari-page-hero__glow"></span>
+          />
+          <template v-else-if="effectivePattern">
             <span
-              class="akari-page-hero__focus"
+              class="akari-page-hero__pattern"
               data-akari-pattern-layer
+              aria-hidden="true"
             ></span>
-          </span>
-        </template>
-      </slot>
+            <span class="akari-page-hero__light" aria-hidden="true">
+              <span class="akari-page-hero__glow"></span>
+              <span
+                class="akari-page-hero__focus"
+                data-akari-pattern-layer
+              ></span>
+            </span>
+          </template>
+        </slot>
+      </div>
 
       <slot name="eyebrow" :hero="hero">
         <time
           v-if="hero.date?.datetime"
+          :ref="setEyebrowRef"
           class="akari-page-hero__date"
           :datetime="hero.date.datetime"
         >{{ hero.date.text }}</time>
-        <p v-else-if="hero.date" class="akari-page-hero__date">
+        <p v-else-if="hero.date" :ref="setEyebrowRef" class="akari-page-hero__date">
           {{ hero.date.text }}
         </p>
       </slot>
 
       <slot name="title" :title="title">
-        <h1 class="akari-page-hero__title" data-akari-page-title>{{ title }}</h1>
+        <h1
+          :ref="setTitleRef"
+          class="akari-page-hero__title"
+          data-akari-page-title
+          tabindex="-1"
+        >{{ title }}</h1>
       </slot>
 
       <slot name="tagline" :tagline="hero.tagline">
-        <p v-if="hero.tagline" class="akari-page-hero__tagline">
+        <p
+          v-if="hero.tagline"
+          :ref="setSubtitleRef"
+          class="akari-page-hero__tagline"
+        >
           {{ hero.tagline }}
         </p>
       </slot>
@@ -187,6 +269,8 @@ watch([src, darkSrc], async () => {
     </div>
 
     <div
+      v-if="hasMedia"
+      :ref="setCoverRef"
       class="akari-page-hero__media"
       data-akari-lit="custom"
       data-akari-media="managed"
@@ -216,7 +300,7 @@ watch([src, darkSrc], async () => {
             class="akari-page-hero__image akari-page-hero__image--light"
             :src="src"
             :alt="hero.alt"
-            loading="lazy"
+            :loading="props.sharedTransition ? 'eager' : 'lazy'"
             decoding="async"
             fetchpriority="high"
             @load="markLightLoaded"
@@ -227,7 +311,7 @@ watch([src, darkSrc], async () => {
             class="akari-page-hero__image akari-page-hero__image--dark"
             :src="darkSrc"
             :alt="hero.alt"
-            loading="lazy"
+            :loading="props.sharedTransition ? 'eager' : 'lazy'"
             decoding="async"
             fetchpriority="high"
             @load="markDarkLoaded"
@@ -240,7 +324,7 @@ watch([src, darkSrc], async () => {
           class="akari-page-hero__image"
           :src="src"
           :alt="hero.alt"
-          loading="lazy"
+          :loading="props.sharedTransition ? 'eager' : 'lazy'"
           decoding="async"
           fetchpriority="high"
           @load="markLightLoaded"
@@ -259,7 +343,7 @@ watch([src, darkSrc], async () => {
         </Transition>
       </slot>
     </div>
-  </header>
+  </component>
 </template>
 
 <style scoped>
@@ -283,6 +367,25 @@ watch([src, darkSrc], async () => {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.akari-page-hero--no-media {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.akari-page-hero[data-embedded='true'] {
+  --_inset: var(--akari-article-media-inset, 10px);
+  --_radius: var(
+    --akari-article-surface-radius,
+    var(--akari-ui-surface-radius, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  margin-block: 0;
+  margin-inline: 0;
+  padding: var(--_inset) var(--_inset) 4px;
+}
+
+.akari-page-hero[data-embedded='true'][data-type='minimal'] {
+  padding: 24px 28px 8px;
+}
+
 .akari-page-hero[data-type='banner'] .akari-page-hero__media {
   min-height: clamp(220px, 34cqi, 380px);
 }
@@ -298,6 +401,9 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-type='minimal'] .akari-page-hero__text {
   min-height: 0;
   padding: 0;
+}
+
+.akari-page-hero[data-type='minimal'] .akari-page-hero__text-plate {
   background-color: transparent;
 }
 
@@ -326,11 +432,24 @@ watch([src, darkSrc], async () => {
   box-sizing: border-box;
   min-height: clamp(240px, 32cqi, 400px);
   padding: clamp(24px, 4.5cqi, 56px);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-page-hero__text-plate {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
   background-color: var(
     --akari-ui-hero-text-color,
     var(--md-sys-color-surface-container, #f3edf7)
   );
-  color: var(--md-sys-color-on-surface, #1d1b20);
 }
 
 .akari-page-hero__backdrop,
@@ -460,11 +579,19 @@ watch([src, darkSrc], async () => {
 
 .akari-page-hero__title {
   margin: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   font-size: clamp(2rem, 4.6cqi, 3.5625rem);
   font-weight: 400;
   line-height: 1.12;
   letter-spacing: -0.015625em;
   overflow-wrap: anywhere;
+}
+
+.akari-page-hero__title:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary, #6750a4);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 .akari-page-hero__tagline {
@@ -560,6 +687,10 @@ watch([src, darkSrc], async () => {
     margin-block-end: 32px;
   }
 
+  .akari-page-hero[data-embedded='true'] {
+    margin-block-end: 0;
+  }
+
   .akari-page-hero[data-type='minimal'] {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
@@ -571,6 +702,12 @@ watch([src, darkSrc], async () => {
 
   .akari-page-hero__media {
     aspect-ratio: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .akari-page-hero[data-embedded='true'][data-type='minimal'] {
+    padding: 18px 20px 6px;
   }
 }
 

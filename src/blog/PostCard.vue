@@ -345,6 +345,8 @@ function onCategoryClick(category: string): void {
 .akari-post-card {
   --akari-post-card-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large, 20px));
   --akari-post-card-accent: var(--akari-post-accent, var(--md-sys-color-primary, #6750a4));
+  --_media-inset: var(--akari-post-card-media-inset, 8px);
+  --_media-radius: max(12px, calc(var(--akari-post-card-radius) - var(--_media-inset)));
   position: relative;
   isolation: isolate;
   display: flex;
@@ -475,17 +477,17 @@ function onCategoryClick(category: string): void {
   z-index: 0;
   flex: none;
   aspect-ratio: 16 / 9;
+  margin: var(--_media-inset) var(--_media-inset) 0;
   overflow: hidden;
-  border-start-start-radius: calc(var(--akari-post-card-radius) - 1px);
-  border-start-end-radius: calc(var(--akari-post-card-radius) - 1px);
+  border-radius: var(--_media-radius);
   background: var(--md-sys-color-surface-container-high, #ece6f0);
 }
 
 .akari-post-card--cover-side .akari-post-card__media {
   inline-size: clamp(180px, 34%, 300px);
   aspect-ratio: 4 / 3;
-  border-start-end-radius: 0;
-  border-end-start-radius: calc(var(--akari-post-card-radius) - 1px);
+  margin: var(--_media-inset) 0 var(--_media-inset) var(--_media-inset);
+  border-radius: var(--_media-radius);
 }
 
 .akari-post-card--cover-overlay {
@@ -495,9 +497,10 @@ function onCategoryClick(category: string): void {
 
 .akari-post-card--cover-overlay .akari-post-card__media {
   position: absolute;
-  inset: 0;
+  inset: 6px;
+  margin: 0;
   aspect-ratio: auto;
-  border-radius: calc(var(--akari-post-card-radius) - 1px);
+  border-radius: max(12px, calc(var(--akari-post-card-radius) - 6px));
 }
 
 .akari-post-card--cover-overlay .akari-post-card__media::after {
@@ -549,6 +552,10 @@ function onCategoryClick(category: string): void {
   gap: 10px;
   min-inline-size: 0;
   padding: 18px 20px;
+}
+
+.akari-post-card--cover-top.akari-post-card--has-cover .akari-post-card__body {
+  padding: 14px 20px 18px;
 }
 
 .akari-post-card__content {
@@ -721,10 +728,10 @@ function onCategoryClick(category: string): void {
   }
 
   .akari-post-card--cover-side .akari-post-card__media {
-    inline-size: 100%;
+    inline-size: auto;
     aspect-ratio: 16 / 9;
-    border-start-end-radius: calc(var(--akari-post-card-radius) - 1px);
-    border-end-start-radius: 0;
+    margin: var(--_media-inset) var(--_media-inset) 0;
+    border-radius: var(--_media-radius);
   }
 }
 

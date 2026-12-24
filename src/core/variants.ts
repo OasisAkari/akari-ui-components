@@ -46,7 +46,11 @@ export interface AkariComponentVariants {
     [key: string]: unknown
   }
   PaginationBar?: { type?: 'pill' | 'minimal'; [key: string]: unknown }
-  ArticleHeader?: { type?: 'cover' | 'editorial' | 'minimal'; [key: string]: unknown }
+  ArticleHeader?: {
+    type?: 'cover' | 'split' | 'banner' | 'editorial' | 'minimal'
+    pattern?: 'dots' | 'grid' | 'plus' | 'diagonal' | 'waves' | null
+    [key: string]: unknown
+  }
   ArticleSurface?: {
     type?: 'elevated' | 'filled' | 'outlined'
     ambient?: boolean

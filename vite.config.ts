@@ -25,7 +25,7 @@ const CSS_DEPENDENCIES: Partial<Record<CssSubpackage, readonly CssSubpackage[]>>
   reference: ['primitives'],
   search: ['motion'],
   reading: ['motion', 'primitives'],
-  blog: ['motion', 'primitives', 'prose'],
+  blog: ['motion', 'primitives', 'prose', 'reading'],
 }
 
 function detectSubpackage(id: string | null | undefined): CssSubpackage | null {

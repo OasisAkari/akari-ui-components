@@ -9,6 +9,7 @@ import {
   PaginationBar,
   PostCard,
   SiteNotice,
+  type ArticleHeaderType,
   type DownloadCardType,
   type DownloadSourceItem,
   type LicenseCardType,
@@ -31,6 +32,7 @@ import {
   type MotionCurve,
   type StateTransitionDriver,
 } from '../../../src/motion'
+import type { AkariHeroPattern } from '../../../src/reading'
 import WbSegmented from '../components/WbSegmented.vue'
 import WbSelect from '../components/WbSelect.vue'
 import WbSlider from '../components/WbSlider.vue'
@@ -313,6 +315,35 @@ const selectedPost = computed(
 )
 const articleHeaderRef = ref<HTMLElement | null>(null)
 
+const DETAIL_HERO_TYPES = [
+  { value: 'cover', label: 'cover' },
+  { value: 'split', label: 'split' },
+  { value: 'banner', label: 'banner' },
+  { value: 'editorial', label: 'editorial' },
+  { value: 'minimal', label: 'minimal' },
+] as const
+const HERO_PATTERN_OPTIONS = ['dots', 'grid', 'plus', 'diagonal', 'waves', 'none'] as const
+
+const detailHeroType = ref<ArticleHeaderType>('split')
+const detailHeroPattern = ref<AkariHeroPattern>('dots')
+
+async function switchDetailHeroType(nextType: ArticleHeaderType): Promise<void> {
+  if (nextType === detailHeroType.value) return
+  if (!selectedPost.value) {
+    detailHeroType.value = nextType
+    return
+  }
+  const result = await runTransition({
+    sharedId: selectedPost.value.id,
+    driver: driver.value,
+    curve: activeCurve.value,
+    mutate: () => {
+      detailHeroType.value = nextType
+    },
+  })
+  activeDriver.value = result.driverUsed
+}
+
 async function openPost(payload: PostCardNavigatePayload): Promise<void> {
   payload.event.preventDefault()
   const result = await runTransition({
@@ -530,14 +561,34 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
           <p class="wb-card__desc">
             Click any <code>PostCard</code> to morph its background plate, cover, and title into a
             unified <code>ArticleSurface</code> via <code>useSharedAnchor</code> +
-            <code>useStateTransition</code>, or filter/shuffle using
-            <code>StateTransitionGroup</code>.
+            <code>useStateTransition</code>, or switch the detail hero between
+            <code>cover</code>, <code>PageHero</code> (<code>split</code>/<code>banner</code>/<code>minimal</code>),
+            and <code>editorial</code> live.
           </p>
         </div>
         <m3e-button v-if="selectedPost" variant="tonal" size="small" @click="closePost">
           <m3e-icon slot="icon" name="chevron_left" />
           Back to grid
         </m3e-button>
+      </div>
+
+      <div class="bm-hero-bar">
+        <div class="bm-hero-bar__group">
+          <span class="bm-hero-bar__label">Detail hero</span>
+          <WbSegmented
+            :model-value="detailHeroType"
+            :options="DETAIL_HERO_TYPES"
+            aria-label="Detail hero style"
+            @update:model-value="switchDetailHeroType($event as ArticleHeaderType)"
+          />
+        </div>
+        <div v-if="detailHeroType === 'split' || detailHeroType === 'banner' || detailHeroType === 'minimal'" class="bm-hero-bar__pattern">
+          <WbSelect
+            v-model="detailHeroPattern"
+            label="Hero pattern"
+            :options="HERO_PATTERN_OPTIONS"
+          />
+        </div>
       </div>
 
       <div v-if="selectedPost" ref="articleHeaderRef" class="bm-detail-view">
@@ -564,6 +615,8 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
               :views="selectedPost.views"
               :reading-time="selectedPost.readingTime"
               :author="selectedPost.author"
+              :type="detailHeroType"
+              :pattern="detailHeroPattern === 'none' ? null : detailHeroPattern"
               :shared-id="selectedPost.id"
               shared-transition
               @select-category="onSelectCategory"
@@ -865,6 +918,36 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.bm-hero-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--wb-surface-high);
+  border: 1px solid var(--wb-outline-variant);
+}
+
+.bm-hero-bar__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.bm-hero-bar__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--wb-on-surface-variant);
+}
+
+.bm-hero-bar__pattern {
+  min-width: 160px;
 }
 
 .bm-chip-row {

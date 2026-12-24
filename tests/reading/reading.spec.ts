@@ -3,6 +3,7 @@ import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { provideHeroBackdrops, provideUiContext, provideUiVariants } from '../../src/core'
+import { createSharedAnchorRegistry, provideSharedAnchors } from '../../src/motion'
 import {
   HERO_PATTERNS,
   PageHero,
@@ -272,6 +273,82 @@ describe('PageHero', () => {
     expect(withBackdrop).toContain('data-type="minimal"')
     expect(withBackdrop).toContain('custom-backdrop')
     expect(withBackdrop).not.toContain('data-akari-pattern=')
+  })
+
+  it('supports embedded div mode and disjoint shared-transition anchors with hero-plate omitted in minimal', async () => {
+    const registry = createSharedAnchorRegistry()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          return () =>
+            h(PageHero, {
+              hero,
+              title: 'Embedded Split',
+              type: 'split',
+              embedded: true,
+              sharedId: 'hero-embed',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+
+    const root = host.querySelector('.akari-page-hero')!
+    expect(root.tagName).toBe('DIV')
+    expect(root.getAttribute('data-embedded')).toBe('true')
+    expect(host.querySelector('.akari-page-hero__title')?.getAttribute('tabindex')).toBe('-1')
+    expect(host.querySelector('.akari-page-hero__text-plate')).not.toBeNull()
+    expect(host.querySelector('img')?.getAttribute('loading')).toBe('eager')
+
+    const splitEntries = registry.getById('hero-embed')
+    expect(splitEntries.map((e) => e.slot).sort()).toEqual([
+      'cover',
+      'eyebrow',
+      'hero-plate',
+      'subtitle',
+      'title',
+    ])
+    expect(splitEntries.find((e) => e.slot === 'hero-plate')?.kind).toBe('box')
+    expect(splitEntries.find((e) => e.slot === 'cover')?.kind).toBe('media')
+    expect(splitEntries.find((e) => e.slot === 'subtitle')?.kind).toBe('content')
+
+    app.unmount()
+    host.remove()
+
+    const minRegistry = createSharedAnchorRegistry()
+    const minHost = document.createElement('div')
+    document.body.appendChild(minHost)
+    const minApp = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(minRegistry)
+          return () =>
+            h(PageHero, {
+              hero,
+              title: 'Embedded Minimal',
+              type: 'minimal',
+              embedded: true,
+              sharedId: 'hero-min',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    minApp.mount(minHost)
+    await nextTick()
+    expect(minRegistry.getById('hero-min').map((e) => e.slot).sort()).toEqual([
+      'cover',
+      'eyebrow',
+      'subtitle',
+      'title',
+    ])
+    minApp.unmount()
+    minHost.remove()
   })
 })
 

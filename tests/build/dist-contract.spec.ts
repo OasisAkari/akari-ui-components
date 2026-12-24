@@ -93,6 +93,7 @@ describe('dist contract & build hygiene', () => {
     expect(blogCss).toContain('@import "../motion/style.css"')
     expect(blogCss).toContain('@import "../primitives/style.css"')
     expect(blogCss).toContain('@import "../prose/style.css"')
+    expect(blogCss).toContain('@import "../reading/style.css"')
 
     for (const bad of ['index.css', 'index2.css', 'index3.css', 'index4.css']) {
       expect(existsSync(resolve(DIST, 'assets', bad)), `unexpected dist/assets/${bad}`).toBe(false)

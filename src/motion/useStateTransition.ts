@@ -586,7 +586,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
               `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; clip-path: inset(0px round ${toCorners4}); animation: akari-vt-radius-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
             )
             rules.push(
-              `::view-transition-old(${name}), ::view-transition-new(${name}) { inline-size: 100%; block-size: 100%; border-radius: inherit; animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
+              `::view-transition-old(${name}), ::view-transition-new(${name}) { inline-size: 100%; block-size: 100%; ${meta.kind === 'media' ? 'object-fit: cover; ' : ''}border-radius: inherit; animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
             )
           } else {
             rules.push(
@@ -752,6 +752,47 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             }
           })
           continue
+        }
+
+        if (first && last.kind === 'content') {
+          const dx = first.rect.left - last.rect.left
+          const dy = first.rect.top - last.rect.top
+          const hasMove = Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5
+          if (hasMove) {
+            const spatialAnim = safeAnimate(
+              last.element,
+              [
+                { transform: `translate3d(${dx}px, ${dy}px, 0)` },
+                { transform: 'translate3d(0, 0, 0)' },
+              ],
+              {
+                duration: spatial.durationMs,
+                easing: spatial.cssEasing,
+              },
+              spatial.fallbackEasing,
+            )
+            trackAnimation(spatialAnim)
+
+            const fadeAnim = safeAnimate(
+              last.element,
+              [{ opacity: 0 }, { opacity: last.opacity }],
+              {
+                duration: fadeInMs,
+                delay: fadeInDelayMs,
+                easing: effects.cssEasing,
+                fill: 'both',
+              },
+              effects.fallbackEasing,
+            )
+            trackAnimation(fadeAnim, () => {
+              try {
+                fadeAnim?.cancel()
+              } catch {
+                // Ignore finished animation cleanup errors.
+              }
+            })
+            continue
+          }
         }
 
         const contentAnim = safeAnimate(
