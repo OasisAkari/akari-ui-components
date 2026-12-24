@@ -1,0 +1,443 @@
+<script lang="ts">
+export type ArticleHeaderType = 'cover' | 'editorial' | 'minimal'
+
+export interface ArticleHeaderProps {
+  title: string
+  subtitle?: string
+  date?: string
+  formattedDate?: string
+  lastUpdated?: string
+  formattedLastUpdated?: string
+  categories?: readonly string[]
+  cover?: string
+  coverDark?: string
+  accentColor?: string
+  accentColorDark?: string
+  views?: number
+  readingTime?: string | number
+  author?: string
+  sharedId?: string
+  sharedTransition?: boolean
+  type?: ArticleHeaderType
+}
+</script>
+
+<script setup lang="ts">
+import '@m3e/web/icon'
+import '@m3e/icons/outlined/calendar_today'
+import '@m3e/icons/outlined/schedule'
+import '@m3e/icons/outlined/visibility'
+import '@m3e/icons/outlined/tag'
+
+import { computed, ref } from 'vue'
+import { isExternalUrl, isSafeUrl, useComponentI18n, useUiContext, useUiVariant } from '../core'
+import { useSharedAnchor } from '../motion'
+import { useLazyMedia } from '../primitives'
+import { BLOG_ARTICLE_HEADER_LOCALES } from './i18n'
+
+const props = withDefaults(defineProps<ArticleHeaderProps>(), {
+  subtitle: '',
+  date: '',
+  formattedDate: '',
+  lastUpdated: '',
+  formattedLastUpdated: '',
+  categories: () => [],
+  cover: '',
+  coverDark: '',
+  accentColor: '',
+  accentColorDark: '',
+  views: undefined,
+  readingTime: undefined,
+  author: '',
+  sharedId: '',
+  sharedTransition: false,
+})
+
+const emit = defineEmits<{
+  selectCategory: [category: string]
+}>()
+
+const ARTICLE_HEADER_TYPES: readonly ArticleHeaderType[] = ['cover', 'editorial', 'minimal']
+const variant = useUiVariant(
+  'ArticleHeader',
+  {
+    get type() {
+      return props.type
+    },
+  },
+  { type: 'cover' },
+  { type: ARTICLE_HEADER_TYPES },
+)
+const resolvedType = computed<ArticleHeaderType>(() => variant.value.type)
+const uiContext = useUiContext()
+const { t } = useComponentI18n('blogArticleHeader', BLOG_ARTICLE_HEADER_LOCALES)
+
+function resolveMediaUrl(raw?: string): string {
+  const value = (raw ?? '').trim()
+  if (!value || !isSafeUrl(value)) return ''
+  return isExternalUrl(value) ? value : uiContext.value.resolveUrl(value)
+}
+
+const resolvedCover = computed(() => resolveMediaUrl(props.cover))
+const resolvedCoverDark = computed(() => resolveMediaUrl(props.coverDark))
+const hasCover = computed(() => Boolean(resolvedCover.value || resolvedCoverDark.value))
+const displayDate = computed(() => props.formattedDate || props.date)
+const displayLastUpdated = computed(() => props.formattedLastUpdated || props.lastUpdated)
+
+const readingTimeText = computed(() => {
+  if (props.readingTime === undefined || props.readingTime === null || props.readingTime === '') {
+    return ''
+  }
+  if (typeof props.readingTime === 'number') {
+    return t('readingTime', { minutes: props.readingTime })
+  }
+  const trimmed = props.readingTime.trim()
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    return t('readingTime', { minutes: trimmed })
+  }
+  return trimmed
+})
+
+const viewsText = computed(() =>
+  typeof props.views === 'number' && Number.isFinite(props.views)
+    ? t('views', { count: props.views })
+    : '',
+)
+
+const hasMeta = computed(() =>
+  Boolean(displayDate.value || readingTimeText.value || viewsText.value || props.author),
+)
+
+const accentStyle = computed<Record<string, string> | undefined>(() => {
+  const style: Record<string, string> = {}
+  if (props.accentColor) style['--akari-article-accent'] = props.accentColor
+  if (props.accentColorDark) style['--akari-article-accent-dark'] = props.accentColorDark
+  return Object.keys(style).length ? style : undefined
+})
+
+const anchorId = computed(() => props.sharedId || uiContext.value.pagePath)
+const anchorsEnabled = computed(() => Boolean(props.sharedTransition && anchorId.value))
+
+const surfaceAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'surface',
+  kind: 'box',
+  enabled: anchorsEnabled,
+})
+const coverAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'cover',
+  kind: 'media',
+  enabled: anchorsEnabled,
+})
+const titleAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'title',
+  kind: 'text',
+  enabled: anchorsEnabled,
+})
+const metaAnchor = useSharedAnchor({
+  id: anchorId,
+  slot: 'meta',
+  kind: 'box',
+  enabled: anchorsEnabled,
+})
+
+function setAnchor(anchor: { anchorRef: { value: HTMLElement | null } }, el: unknown): void {
+  anchor.anchorRef.value = el instanceof HTMLElement ? el : null
+}
+
+const mediaContainerRef = ref<HTMLElement | null>(null)
+useLazyMedia(mediaContainerRef, { selector: 'img' })
+</script>
+
+<template>
+  <header
+    :ref="(el) => setAnchor(surfaceAnchor, el)"
+    class="akari-article-header"
+    :class="[
+      `akari-article-header--type-${resolvedType}`,
+      { 'akari-article-header--has-cover': hasCover && resolvedType !== 'minimal' },
+    ]"
+    :style="accentStyle"
+    data-akari-block="flow"
+    :data-type="resolvedType"
+  >
+    <div
+      v-if="hasCover && resolvedType !== 'minimal'"
+      :ref="(el) => setAnchor(coverAnchor, el)"
+      class="akari-article-header__media"
+      data-akari-media="managed"
+    >
+      <div ref="mediaContainerRef" class="akari-article-header__media-inner">
+        <img
+          v-if="resolvedCover"
+          class="akari-article-header__cover"
+          :class="{ 'akari-article-header__cover--light': Boolean(resolvedCoverDark) }"
+          :src="resolvedCover"
+          :alt="props.title"
+          loading="eager"
+          decoding="async"
+        />
+        <img
+          v-if="resolvedCoverDark"
+          class="akari-article-header__cover akari-article-header__cover--dark"
+          :src="resolvedCoverDark"
+          :alt="props.title"
+          loading="eager"
+          decoding="async"
+        />
+      </div>
+    </div>
+
+    <div class="akari-article-header__body">
+      <div v-if="props.categories.length" class="akari-article-header__categories">
+        <button
+          v-for="category in props.categories"
+          :key="category"
+          type="button"
+          class="akari-article-header__chip"
+          @click="emit('selectCategory', category)"
+        >
+          <m3e-icon name="tag" aria-hidden="true"></m3e-icon>
+          <span>{{ category }}</span>
+        </button>
+      </div>
+
+      <h1 :ref="(el) => setAnchor(titleAnchor, el)" class="akari-article-header__title" tabindex="-1">
+        {{ props.title }}
+      </h1>
+
+      <p v-if="props.subtitle" class="akari-article-header__subtitle">
+        {{ props.subtitle }}
+      </p>
+
+      <div v-if="hasMeta" :ref="(el) => setAnchor(metaAnchor, el)" class="akari-article-header__meta">
+        <span v-if="displayDate" class="akari-article-header__meta-item">
+          <m3e-icon name="calendar_today" aria-hidden="true"></m3e-icon>
+          <time v-if="props.date" :datetime="props.date">{{ displayDate }}</time>
+          <span v-else>{{ displayDate }}</span>
+        </span>
+        <span v-if="readingTimeText" class="akari-article-header__meta-item">
+          <m3e-icon name="schedule" aria-hidden="true"></m3e-icon>
+          <span>{{ readingTimeText }}</span>
+        </span>
+        <span v-if="viewsText" class="akari-article-header__meta-item">
+          <m3e-icon name="visibility" aria-hidden="true"></m3e-icon>
+          <span>{{ viewsText }}</span>
+        </span>
+        <span v-if="props.author" class="akari-article-header__meta-item">
+          <span>{{ t('byAuthor', { author: props.author }) }}</span>
+        </span>
+      </div>
+
+      <p v-if="displayLastUpdated" class="akari-article-header__updated">
+        <m3e-icon name="schedule" aria-hidden="true"></m3e-icon>
+        <time v-if="props.lastUpdated" :datetime="props.lastUpdated">
+          {{ t('lastUpdated', { date: displayLastUpdated }) }}
+        </time>
+        <span v-else>{{ t('lastUpdated', { date: displayLastUpdated }) }}</span>
+      </p>
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.akari-article-header {
+  --_accent: var(--akari-article-accent, var(--md-sys-color-primary, #6750a4));
+  margin-block: 0 28px;
+  border-radius: var(--md-sys-shape-corner-extra-large, 28px);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header {
+  --_accent: var(
+    --akari-article-accent-dark,
+    var(--akari-article-accent, var(--md-sys-color-primary, #d0bcff))
+  );
+}
+
+.akari-article-header--type-cover {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--_accent) 7%, var(--md-sys-color-surface-container-low, #f7f2fa));
+  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header--type-cover {
+  background: color-mix(in srgb, var(--_accent) 10%, var(--md-sys-color-surface-container-low, #1d1b20));
+}
+
+.akari-article-header--type-cover .akari-article-header__body {
+  padding: 24px 28px;
+}
+
+.akari-article-header--type-editorial {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.akari-article-header--type-editorial .akari-article-header__media {
+  order: 2;
+  border-radius: var(--md-sys-shape-corner-large-increased, 20px);
+  overflow: hidden;
+  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+}
+
+.akari-article-header--type-minimal .akari-article-header__body {
+  padding: 0;
+}
+
+.akari-article-header__media {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 21 / 9;
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+}
+
+.akari-article-header__media-inner {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.akari-article-header__cover {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.akari-article-header__cover--dark {
+  display: none;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header__cover--light {
+  display: none;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header__cover--dark {
+  display: block;
+}
+
+.akari-article-header__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.akari-article-header__categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.akari-article-header__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--_accent) 28%, transparent);
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: color-mix(in srgb, var(--_accent) 12%, transparent);
+  color: var(--_accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  cursor: pointer;
+  transition: background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+}
+
+.akari-article-header__chip:hover {
+  background: color-mix(in srgb, var(--_accent) 20%, transparent);
+}
+
+.akari-article-header__chip:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 2px;
+}
+
+.akari-article-header__chip m3e-icon {
+  --m3e-icon-size: 14px;
+}
+
+.akari-article-header__title {
+  margin: 0;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.akari-article-header__title:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.akari-article-header__subtitle {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.akari-article-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.akari-article-header__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.akari-article-header__meta-item m3e-icon {
+  --m3e-icon-size: 16px;
+}
+
+.akari-article-header__updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin: 4px 0 0;
+  padding: 6px 12px;
+  border-radius: var(--md-sys-shape-corner-small, 8px);
+  background: color-mix(in srgb, var(--_accent) 10%, var(--md-sys-color-surface-container, #f3edf7));
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.akari-article-header__updated m3e-icon {
+  --m3e-icon-size: 15px;
+  color: var(--_accent);
+}
+
+@media (max-width: 640px) {
+  .akari-article-header--type-cover .akari-article-header__body {
+    padding: 18px 20px;
+  }
+
+  .akari-article-header__media {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-article-header__chip {
+    transition: none;
+  }
+}
+</style>
