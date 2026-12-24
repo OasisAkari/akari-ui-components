@@ -135,7 +135,8 @@ onUnmounted(() => dock?.setDockElement(null))
     background-color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     border-color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
-    box-shadow var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1)),
     font-size var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     padding-inline var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     gap var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1));
@@ -150,7 +151,7 @@ onUnmounted(() => dock?.setDockElement(null))
 
 .akari-search-dock[data-morphing] :deep(.akari-search-trigger__kbd) {
   transition:
-    color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
     border-color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     opacity var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     min-inline-size var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
@@ -425,42 +426,79 @@ onUnmounted(() => dock?.setDockElement(null))
   gap: var(--md-sys-measurement-space150, 12px);
   padding-inline: var(--md-sys-measurement-space200, 16px);
   border-color: transparent;
-  background: linear-gradient(
+  background-color: transparent;
+  background-image: linear-gradient(
     135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container-low, #f7f2fa)),
-    color-mix(in oklab, var(--akari-energy-shift) 9%, var(--md-sys-color-surface-container, #f3edf7))
+    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
   );
   color: var(--md-sys-color-on-surface);
   font-size: 1rem;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, var(--akari-energy-base) 6%),
-    0 12px 28px -10px color-mix(in oklab, var(--akari-energy-base) 28%, transparent),
-    0 4px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, var(--akari-energy-base) 4%),
+    0 8px 22px -10px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    0 3px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
+}
+
+.akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:is(:hover, :focus-visible)) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 5%),
+    0 12px 28px -10px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent),
+    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 16%, transparent);
+}
+
+.akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:active) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, var(--akari-energy-base) 5%),
+    0 4px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-spark) 12%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-dock[data-variant='luminous']
   :deep(.akari-search-trigger) {
-  background: linear-gradient(
+  background-color: transparent;
+  background-image: linear-gradient(
     135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 14%, var(--md-sys-color-surface-container, #211f26)),
-    color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-surface-container-high, #2b2930))
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container, #211f26)),
+    color-mix(in oklab, var(--akari-energy-shift) 12%, var(--md-sys-color-surface-container-high, #2b2930))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
-    0 14px 32px -10px color-mix(in oklab, #000000 54%, var(--akari-energy-base) 26%),
-    0 4px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 30%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 46%, transparent),
+    0 8px 24px -10px color-mix(in oklab, #000000 38%, var(--akari-energy-base) 12%),
+    0 3px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
 }
 
-.akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:hover) {
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dock[data-variant='luminous']
+  :deep(.akari-search-trigger:is(:hover, :focus-visible)) {
   border-color: transparent;
+  background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
-    0 16px 36px -10px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent),
-    0 6px 20px -6px color-mix(in oklab, var(--akari-energy-spark) 28%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
+    0 12px 30px -10px color-mix(in oklab, #000000 42%, var(--akari-energy-shift) 24%),
+    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 18%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dock[data-variant='luminous']
+  :deep(.akari-search-trigger:active) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 54%, transparent),
+    0 4px 14px -6px color-mix(in oklab, #000000 40%, var(--akari-energy-shift) 18%),
+    0 2px 10px -4px color-mix(in oklab, var(--akari-energy-spark) 12%, transparent);
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger__kbd) {

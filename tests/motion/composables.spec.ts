@@ -122,6 +122,7 @@ describe('usePointerLight', () => {
           usePointerLight(surface, {
             selector: '[data-custom-lit]',
             hoverAttribute: 'data-custom-hover',
+            leaveDecayMs: 0,
           })
           return () =>
             h('div', { ref: surface }, [
@@ -287,12 +288,91 @@ describe('usePointerLight', () => {
     expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
     expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
 
-    // Re-enter and leave surface -> both soft hover glow and rim sweep reset
+    // Re-enter and leave surface -> default smooth decay clears both channels once elapsed
     big.value!.dispatchEvent(makeMove(300, 4))
     rafCallbacks.shift()!(80)
     surface.value!.dispatchEvent(new Event('pointerleave'))
+    expect(rafCallbacks.length).toBe(1)
+    // Start frame (t = 0)
+    rafCallbacks.shift()!(100)
+    expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    // Mid-decay frame (t = 80 / 160 = 0.5 -> smoothstep = 0.5 -> factor = 0.5)
+    rafCallbacks.shift()!(180)
+    expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('0.5')
+    // Final frame (t >= 160ms)
+    rafCallbacks.shift()!(270)
     expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
     expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
+  })
+
+  it('cancels leave decay immediately on pointermove and resets stale attrs when data-akari-lit is removed', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface, { leaveDecayMs: 160 })
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: card, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    card.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // Light the card near its top edge
+    card.value!.dispatchEvent(makeMove(100, 4))
+    rafCallbacks.shift()!(16)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+
+    // Leave starts decay; returning mid-decay cancels it without clearing attributes
+    surface.value!.dispatchEvent(new Event('pointerleave'))
+    expect(rafCallbacks.length).toBe(1)
+    card.value!.dispatchEvent(makeMove(100, 8))
+    expect(cancelSpy).toHaveBeenCalled()
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    rafCallbacks.shift()!(32)
+    rafCallbacks.length = 0
+
+    // Seed bleed-mix to confirm rebuildTracked resets every intensity variable
+    card.value!.style.setProperty('--akari-light-bleed-mix', '24%')
+
+    // Removing data-akari-lit triggers MutationObserver -> rebuildTracked()
+    card.value!.removeAttribute('data-akari-lit')
+    await Promise.resolve()
+    await nextTick()
+
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(card.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
+    expect(card.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
+    expect(card.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
+    expect(card.value!.style.getPropertyValue('--akari-light-bleed-mix')).toBe('0%')
   })
 
   it('conserves total luminous flux when pointer sits between multiple adjacent cards', async () => {

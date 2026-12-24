@@ -199,7 +199,10 @@ watch([src, darkSrc], async () => {
     :data-akari-energy="resolvedVariant.type === 'aurora' ? '' : undefined"
     :data-akari-pattern="effectivePattern ?? undefined"
   >
-    <div class="akari-page-hero__text" data-akari-lit="custom">
+    <div
+      class="akari-page-hero__text"
+      :data-akari-lit="(effectivePattern || resolvedVariant.type === 'aurora') ? 'custom' : undefined"
+    >
       <div :ref="setHeroPlateRef" class="akari-page-hero__text-plate" aria-hidden="true">
         <slot
           name="backdrop"
@@ -275,7 +278,7 @@ watch([src, darkSrc], async () => {
       v-if="hasMedia"
       :ref="setCoverRef"
       class="akari-page-hero__media"
-      data-akari-lit="custom"
+      :data-akari-lit="(effectivePattern || resolvedVariant.type === 'aurora') ? 'custom' : undefined"
       data-akari-media="managed"
       :data-fit="hero.fit"
       :data-state="loaded ? 'loaded' : 'loading'"

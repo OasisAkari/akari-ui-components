@@ -17,6 +17,7 @@ import {
   ApiCatalog,
   CapabilityMatrix,
   CliOptionsTable,
+  CommandSpec,
   ConfigSchemaTable,
   DependencyList,
   EntityMeta,
@@ -621,12 +622,13 @@ describe('reference subpackage zero-coupling guard', () => {
     }
   })
 
-  it('supports luminous variants and surface props across reference components', async () => {
+  it('supports luminous variants with quiet energy tier and surface props across reference components', async () => {
     const variants: AkariVariantMap = {
       AliasBar: { type: 'luminous' },
       FactLine: { type: 'luminous' },
       InlineTagList: { type: 'luminous' },
       EntityMeta: { type: 'luminous' },
+      CommandSpec: { type: 'luminous' },
       CliOptionsTable: { type: 'luminous' },
       ConfigSchemaTable: { type: 'luminous' },
       CapabilityMatrix: { type: 'auto', surface: 'luminous' },
@@ -639,7 +641,7 @@ describe('reference subpackage zero-coupling guard', () => {
 
     const factHtml = await renderWithProviders(FactLine, { text: 'Hello `world`' }, { variants })
     expect(factHtml).toContain('data-type="luminous"')
-    expect(factHtml).toContain('data-akari-energy-surface')
+    expect(factHtml).toContain('data-akari-energy-surface="quiet"')
 
     const tagsHtml = await renderWithProviders(InlineTagList, { items: ['Vue', 'M3E'] }, { variants })
     expect(tagsHtml).toContain('data-type="luminous"')
@@ -651,7 +653,40 @@ describe('reference subpackage zero-coupling guard', () => {
       { variants },
     )
     expect(entityHtml).toContain('data-type="luminous"')
-    expect(entityHtml).toContain('data-akari-energy-surface')
+    expect(entityHtml).toContain('data-akari-energy-surface="quiet"')
+
+    const cmdHtml = await renderWithProviders(
+      CommandSpec,
+      { usage: 'build --watch', kind: 'cli' },
+      { variants },
+    )
+    expect(cmdHtml).toContain('data-type="luminous"')
+    expect(cmdHtml).toContain('data-akari-energy-surface="quiet"')
+
+    const cliHtml = await renderWithProviders(
+      CliOptionsTable,
+      {
+        data: {
+          usage: 'run [OPTIONS]',
+          options: [{ names: ['--verbose'], isFlag: true, description: 'Verbose logs' }],
+        },
+      },
+      { variants },
+    )
+    expect(cliHtml).toContain('data-type="luminous"')
+    expect(cliHtml).toContain('data-akari-energy-surface="quiet"')
+
+    const schemaHtml = await renderWithProviders(
+      ConfigSchemaTable,
+      {
+        fields: [{ name: 'host', type: 'string', default: 'localhost' }],
+        hints: [{ label: 'Note', kind: 'tip', text: 'Reload required.' }],
+      },
+      { variants },
+    )
+    expect(schemaHtml).toContain('data-type="luminous"')
+    expect(schemaHtml).toContain('data-akari-energy-surface="quiet"')
+    expect(schemaHtml).toContain('Reload required.')
 
     const capHtml = await renderWithProviders(
       CapabilityMatrix,
@@ -659,14 +694,153 @@ describe('reference subpackage zero-coupling guard', () => {
       { variants },
     )
     expect(capHtml).toContain('data-surface="luminous"')
-    expect(capHtml).toContain('data-akari-energy-surface')
+    expect(capHtml).toContain('data-akari-energy-surface="quiet"')
 
-    const apiHtml = await renderWithProviders(
+    const apiDetailedHtml = await renderWithProviders(
       ApiCatalog,
       { groups: [{ name: 'Core', entries: [{ name: 'run', kind: 'function' }] }] },
       { variants },
     )
-    expect(apiHtml).toContain('data-surface="luminous"')
-    expect(apiHtml).toContain('data-akari-energy-surface')
+    expect(apiDetailedHtml).toContain('data-surface="luminous"')
+    expect(apiDetailedHtml).toMatch(/<section[^>]*class="akari-api-catalog__group"(?![^>]*data-akari-energy-surface)/)
+    expect(apiDetailedHtml).toMatch(/<article[^>]*class="akari-api-catalog__entry"[^>]*data-akari-energy-surface="quiet"/)
+
+    const apiCompactHtml = await renderWithProviders(
+      ApiCatalog,
+      { groups: [{ name: 'Core', entries: [{ name: 'run', kind: 'function' }] }] },
+      { variants: { ApiCatalog: { type: 'compact', surface: 'luminous' } } },
+    )
+    expect(apiCompactHtml).toContain('data-type="compact"')
+    expect(apiCompactHtml).toContain('data-surface="luminous"')
+    expect(apiCompactHtml).toMatch(/<section[^>]*class="akari-api-catalog__group"[^>]*data-akari-energy-surface="quiet"/)
+
+    const depsFoldedHtml = await renderWithProviders(
+      DependencyList,
+      { items: ['a', 'b', 'c'], collapseThreshold: 2 },
+      { variants },
+    )
+    expect(depsFoldedHtml).toContain('data-type="luminous"')
+    expect(depsFoldedHtml).toContain('data-akari-energy-surface="quiet"')
+
+    const depsPillsHtml = await renderWithProviders(
+      DependencyList,
+      { items: ['a', 'b'], collapseThreshold: 4 },
+      { variants },
+    )
+    expect(depsPillsHtml).toContain('data-type="luminous"')
+    expect(depsPillsHtml).toContain('akari-dependency-list--pills')
+  })
+
+  it('switches cleanly between default, structural, and luminous presets and includes dark-mode overrides', async () => {
+    const dir = resolve(process.cwd(), 'src/reference')
+    const darkRequired = [
+      'AliasBar.vue',
+      'InlineTagList.vue',
+      'ApiCatalog.vue',
+      'EntityMeta.vue',
+      'CommandSpec.vue',
+      'DependencyList.vue',
+      'CliOptionsTable.vue',
+      'ConfigSchemaTable.vue',
+      'FactLine.vue',
+    ]
+    for (const file of darkRequired) {
+      const content = readFileSync(resolve(dir, file), 'utf-8')
+      expect(content, `${file} should not use empty data-akari-energy-surface`).not.toMatch(
+        /data-akari-energy-surface="[^"]*\?\s*''/,
+      )
+      expect(content, `${file} should use oklab rather than srgb`).not.toContain('in srgb')
+      expect(content, `${file} should not nest pseudo-elements inside :is()`).not.toMatch(
+        /:is\([^)]*::(?:before|after)/,
+      )
+      expect(content, `${file} should include dark-mode override`).toContain(
+        ":is([scheme='dark'], [data-theme='dark'], .dark)",
+      )
+    }
+
+    const switchingCases: Array<{
+      component: Component
+      props: Record<string, unknown>
+      states: Array<{ variants: AkariVariantMap; expectType: string; expectQuiet: boolean }>
+    }> = [
+      {
+        component: AliasBar,
+        props: { names: ['a', 'b'] },
+        states: [
+          { variants: { AliasBar: { type: 'inline' } }, expectType: 'inline', expectQuiet: false },
+          { variants: { AliasBar: { type: 'pills' } }, expectType: 'pills', expectQuiet: false },
+          { variants: { AliasBar: { type: 'luminous' } }, expectType: 'luminous', expectQuiet: false },
+        ],
+      },
+      {
+        component: FactLine,
+        props: { text: 'Sample `fact`' },
+        states: [
+          { variants: { FactLine: { type: 'subtle' } }, expectType: 'subtle', expectQuiet: false },
+          { variants: { FactLine: { type: 'tinted' } }, expectType: 'tinted', expectQuiet: false },
+          { variants: { FactLine: { type: 'luminous' } }, expectType: 'luminous', expectQuiet: true },
+        ],
+      },
+      {
+        component: EntityMeta,
+        props: { items: [{ name: 'svc' }] },
+        states: [
+          { variants: { EntityMeta: { type: 'card' } }, expectType: 'card', expectQuiet: false },
+          { variants: { EntityMeta: { type: 'inline' } }, expectType: 'inline', expectQuiet: false },
+          { variants: { EntityMeta: { type: 'luminous' } }, expectType: 'luminous', expectQuiet: true },
+        ],
+      },
+      {
+        component: CommandSpec,
+        props: { usage: 'app start' },
+        states: [
+          { variants: { CommandSpec: { type: 'card' } }, expectType: 'card', expectQuiet: false },
+          { variants: { CommandSpec: { type: 'inline' } }, expectType: 'inline', expectQuiet: false },
+          { variants: { CommandSpec: { type: 'luminous' } }, expectType: 'luminous', expectQuiet: true },
+        ],
+      },
+      {
+        component: CliOptionsTable,
+        props: { data: { usage: 'app', options: [{ names: ['--opt'], description: 'Opt' }] } },
+        states: [
+          { variants: { CliOptionsTable: { type: 'table' } }, expectType: 'table', expectQuiet: false },
+          { variants: { CliOptionsTable: { type: 'list' } }, expectType: 'list', expectQuiet: false },
+          { variants: { CliOptionsTable: { type: 'luminous' } }, expectType: 'luminous', expectQuiet: true },
+        ],
+      },
+      {
+        component: ConfigSchemaTable,
+        props: { fields: [{ name: 'port', type: 'number', default: 3000 }] },
+        states: [
+          { variants: { ConfigSchemaTable: { type: 'table' } }, expectType: 'table', expectQuiet: false },
+          { variants: { ConfigSchemaTable: { type: 'cards' } }, expectType: 'cards', expectQuiet: false },
+          { variants: { ConfigSchemaTable: { type: 'luminous' } }, expectType: 'luminous', expectQuiet: true },
+        ],
+      },
+      {
+        component: ApiCatalog,
+        props: { groups: [{ name: 'G', entries: [{ name: 'fn', kind: 'function' }] }] },
+        states: [
+          { variants: { ApiCatalog: { type: 'detailed', surface: 'plain' } }, expectType: 'detailed', expectQuiet: false },
+          { variants: { ApiCatalog: { type: 'compact', surface: 'plain' } }, expectType: 'compact', expectQuiet: false },
+          { variants: { ApiCatalog: { type: 'compact', surface: 'luminous' } }, expectType: 'compact', expectQuiet: true },
+          { variants: { ApiCatalog: { type: 'detailed', surface: 'luminous' } }, expectType: 'detailed', expectQuiet: true },
+        ],
+      },
+    ]
+
+    for (const testCase of switchingCases) {
+      for (const state of testCase.states) {
+        const html = await renderWithProviders(testCase.component, testCase.props, {
+          variants: state.variants,
+        })
+        expect(html).toContain(`data-type="${state.expectType}"`)
+        if (state.expectQuiet) {
+          expect(html).toContain('data-akari-energy-surface="quiet"')
+        } else {
+          expect(html).not.toContain('data-akari-energy-surface')
+        }
+      }
+    }
   })
 })

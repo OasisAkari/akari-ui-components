@@ -159,7 +159,7 @@ function commitDraft(): void {
     <div
       class="akari-pagination__bar"
       :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
-      :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+      :data-akari-energy-surface="resolvedType === 'luminous' ? 'quiet' : undefined"
       :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
     >
       <m3e-icon-button
@@ -299,7 +299,9 @@ function commitDraft(): void {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  transition: border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+  transition:
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-pagination__input {

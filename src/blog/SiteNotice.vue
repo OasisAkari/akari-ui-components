@@ -658,8 +658,14 @@ onBeforeUnmount(() => clearRotationTimer(false))
   padding: 6px 10px 6px 8px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   box-shadow:
-    0 2px 10px -2px color-mix(in srgb, var(--_notice-accent) 14%, transparent),
-    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+    0 2px 10px -2px color-mix(in oklab, var(--_notice-accent) 14%, transparent),
+    0 1px 3px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--type-pill {
+  box-shadow:
+    0 4px 14px -4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 42%, transparent),
+    0 1px 4px color-mix(in oklab, var(--_notice-accent) 16%, transparent);
 }
 
 /* Variant: spotlight */

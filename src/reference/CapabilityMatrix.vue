@@ -170,7 +170,7 @@ const singleStatuses = computed(() =>
     :data-type="resolvedType"
     :data-surface="resolvedSurface"
     :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
-    :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedSurface === 'luminous' ? 'quiet' : undefined"
     :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
   >
     <p v-if="!rows.length" class="akari-capability-matrix__empty">
@@ -253,6 +253,10 @@ const singleStatuses = computed(() =>
   margin-block: var(--akari-ui-capability-margin, 16px 24px);
   overflow-x: auto;
   color: var(--md-sys-color-on-surface, #1d1b20);
+  transition:
+    padding var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    border-radius var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 .akari-capability-matrix__empty,
@@ -312,6 +316,7 @@ const singleStatuses = computed(() =>
   --akari-energy-radius: var(--md-sys-shape-corner-large, 20px);
   padding: 14px 18px;
   border-radius: var(--md-sys-shape-corner-large, 20px);
+  background: transparent;
   overflow: visible;
 }
 
@@ -327,5 +332,11 @@ const singleStatuses = computed(() =>
 
 .akari-capability-matrix--surface-luminous .akari-capability-matrix__supported {
   color: var(--akari-energy-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-capability-matrix {
+    transition: none;
+  }
 }
 </style>

@@ -393,6 +393,23 @@ a.link-card:focus-visible {
   background: transparent;
 }
 
+.link-card--surface-luminous::after {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, var(--akari-energy-base) 2%),
+    0 6px 20px -10px color-mix(in oklab, var(--akari-energy-base) 6%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent)),
+    0 2px 8px -6px color-mix(in oklab, var(--akari-energy-shift) 4%, transparent);
+  transition: box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .link-card--surface-luminous::after {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 5%),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 32%, transparent),
+    0 10px 24px -12px color-mix(in oklab, #000000 46%, var(--akari-energy-base) 6%),
+    0 3px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 6%, transparent);
+}
+
 a.link-card--surface-luminous:is(:hover, :focus-visible) {
   transform: translateY(-2px);
 }
@@ -408,8 +425,8 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 :is([scheme='dark'], [data-theme='dark'], .dark)
   a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, var(--akari-energy-shift) 6%),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 56%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, var(--akari-energy-shift) 6%),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
     0 16px 36px -10px color-mix(in oklab, #000000 56%, var(--akari-energy-base) 16%),
     0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
 }

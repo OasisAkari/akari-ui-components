@@ -351,6 +351,51 @@ describe('PageHero', () => {
     minHost.remove()
   })
 
+  it('sets data-akari-lit only when effectivePattern is present or type is aurora', async () => {
+    const plainHero = resolveHero(
+      { hero: { image: { light: '/l.png', alt: 'Plain' }, pattern: 'none' } },
+      'en-US',
+    )!
+    const mode = ref<'split' | 'minimal' | 'aurora'>('minimal')
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    cleanups.push(() => host.remove())
+
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(PageHero, {
+            hero: plainHero,
+            title: 'Dynamic Hero',
+            type: mode.value,
+            pattern: null,
+          }),
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+
+    expect(host.querySelector('.akari-page-hero__text')?.hasAttribute('data-akari-lit')).toBe(false)
+    expect(host.querySelector('.akari-page-hero__media')?.hasAttribute('data-akari-lit')).toBe(false)
+
+    mode.value = 'split'
+    await nextTick()
+    expect(host.querySelector('.akari-page-hero__text')?.hasAttribute('data-akari-lit')).toBe(false)
+    expect(host.querySelector('.akari-page-hero__media')?.hasAttribute('data-akari-lit')).toBe(false)
+
+    mode.value = 'aurora'
+    await nextTick()
+    expect(host.querySelector('.akari-page-hero__text')?.getAttribute('data-akari-lit')).toBe('custom')
+    expect(host.querySelector('.akari-page-hero__media')?.getAttribute('data-akari-lit')).toBe('custom')
+
+    mode.value = 'minimal'
+    await nextTick()
+    expect(host.querySelector('.akari-page-hero__text')?.hasAttribute('data-akari-lit')).toBe(false)
+    expect(host.querySelector('.akari-page-hero__media')?.hasAttribute('data-akari-lit')).toBe(false)
+
+    app.unmount()
+  })
+
   it('supports aurora variant with data-akari-energy and hero-plate anchor', async () => {
     const html = await renderToString(
       createSSRApp(
@@ -576,6 +621,54 @@ describe('TocRail', () => {
 
     app.unmount()
     host.remove()
+  })
+
+  it('re-measures indicator when switching TocRail type from minimal to luminous/indicator', async () => {
+    const mode = ref<'minimal' | 'luminous' | 'indicator'>('minimal')
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    cleanups.push(() => host.remove())
+
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TocRail, {
+            type: mode.value,
+            overline: 'Outline',
+            headings: [
+              { id: 't1', text: 'One', level: 2 },
+              { id: 't2', text: 'Two', level: 3 },
+            ],
+          }),
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    expect(host.querySelector('.akari-toc__indicator')).toBeNull()
+
+    const links = host.querySelectorAll<HTMLAnchorElement>('.akari-toc__item')
+    Object.defineProperty(links[0]!, 'offsetTop', { value: 12, configurable: true })
+    Object.defineProperty(links[0]!, 'offsetHeight', { value: 36, configurable: true })
+
+    mode.value = 'luminous'
+    await nextTick()
+    await nextTick()
+    const indicatorLuminous = host.querySelector<HTMLElement>('.akari-toc__indicator')
+    expect(indicatorLuminous).not.toBeNull()
+    expect(indicatorLuminous?.style.top).toBe('12px')
+    expect(indicatorLuminous?.style.height).toBe('36px')
+
+    Object.defineProperty(links[0]!, 'offsetTop', { value: 18, configurable: true })
+    Object.defineProperty(links[0]!, 'offsetHeight', { value: 40, configurable: true })
+
+    mode.value = 'indicator'
+    await nextTick()
+    await nextTick()
+    const indicatorStd = host.querySelector<HTMLElement>('.akari-toc__indicator')
+    expect(indicatorStd?.style.top).toBe('18px')
+    expect(indicatorStd?.style.height).toBe('40px')
+
+    app.unmount()
   })
 })
 

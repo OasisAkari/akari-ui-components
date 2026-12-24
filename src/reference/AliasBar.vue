@@ -78,7 +78,7 @@ const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
 .akari-alias-bar__code {
   max-inline-size: 100%;
   padding: 1px 6px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-extra-small, 6px);
   background-color: var(--md-sys-color-surface-container-highest, #e6e0e9);
   color: var(--md-sys-color-on-surface, #1d1b20);
@@ -86,6 +86,17 @@ const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
   font-size: 0.8125rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00)),
+    border-radius var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    padding var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-alias-bar__code {
+  background-color: var(--md-sys-color-surface-container-highest, #36343b);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-alias-bar--pills .akari-alias-bar__code {
@@ -95,13 +106,19 @@ const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
   background-color: var(--md-sys-color-surface-container, #f3edf7);
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-alias-bar--pills .akari-alias-bar__code {
+  border-color: var(--md-sys-color-outline-variant, #49454f);
+  background-color: var(--md-sys-color-surface-container, #211f26);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+}
+
 .akari-alias-bar--luminous {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
 }
 
 .akari-alias-bar--luminous .akari-alias-bar__code {
   padding: 2px 10px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   background: linear-gradient(
     135deg var(--akari-in-oklch),
@@ -112,5 +129,25 @@ const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 7%, transparent),
     0 2px 6px -4px color-mix(in oklab, var(--akari-energy-shift) 13%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-alias-bar--luminous .akari-alias-bar__code {
+  border-color: transparent;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container-low, #1d1b20)),
+    color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-surface-container, #211f26))
+  );
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000000) 42%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--md-sys-color-shadow, #000000) 48%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-alias-bar__code {
+    transition: none;
+  }
 }
 </style>

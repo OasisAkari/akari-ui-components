@@ -207,9 +207,13 @@ function onDownload(source: ResolvedDownloadSource): void {
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
+  border: 1px solid transparent;
   border-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large, 16px));
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
   color: var(--md-sys-color-on-surface, #1d1b20);
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1));
 }
 
 .akari-download-card--type-outlined {

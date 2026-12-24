@@ -57,7 +57,7 @@ const lines = computed<InlineNode[][]>(() => {
     data-akari-block="flow"
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
-    :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'luminous' ? 'quiet' : undefined"
     :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <p v-for="(line, lineIndex) in lines" :key="lineIndex" class="akari-fact-line__text">
@@ -93,19 +93,39 @@ const lines = computed<InlineNode[][]>(() => {
   border-radius: var(--akari-ui-fact-radius, var(--md-sys-shape-corner-large, 20px));
   background-color: var(--md-sys-color-surface-container-low, #f7f2fa);
   color: var(--md-sys-color-on-surface, #1d1b20);
+  transition: background-color
+    var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line {
+  background-color: var(--md-sys-color-surface-container-low, #1d1b20);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-fact-line--tinted {
   background-color: color-mix(
-    in srgb,
+    in oklab,
     var(--md-sys-color-primary-container, #eaddff) 55%,
     var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line--tinted {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-primary-container, #4f378b) 42%,
+    var(--md-sys-color-surface-container-low, #1d1b20)
   );
 }
 
 .akari-fact-line--luminous {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
   --akari-energy-radius: var(--akari-ui-fact-radius, var(--md-sys-shape-corner-large, 20px));
+  background-color: transparent;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line--luminous {
+  background-color: transparent;
 }
 
 .akari-fact-line--luminous > * {
@@ -128,7 +148,7 @@ const lines = computed<InlineNode[][]>(() => {
   border-radius: var(--md-sys-shape-corner-extra-small, 4px);
   color: var(--md-sys-color-primary, #6750a4);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 55%, transparent);
+  text-decoration-color: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 55%, transparent);
   text-underline-offset: 2px;
   transition:
     color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
@@ -137,7 +157,7 @@ const lines = computed<InlineNode[][]>(() => {
 }
 
 .akari-fact-line__link:hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 10%, transparent);
+  background-color: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 10%, transparent);
   text-decoration-color: var(--md-sys-color-primary, #6750a4);
 }
 
@@ -156,6 +176,7 @@ const lines = computed<InlineNode[][]>(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .akari-fact-line,
   .akari-fact-line__link {
     transition: none;
   }

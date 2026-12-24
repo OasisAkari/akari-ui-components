@@ -1,8 +1,39 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
-import { createSSRApp, defineComponent, h, type VNode } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, nextTick, ref, type VNode } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+beforeEach(() => {
+  if (typeof HTMLElement.prototype.attachInternals !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+      configurable: true,
+      value() {
+        return {
+          states: new Set<string>(),
+          setValidity() {},
+          setFormValue() {},
+          checkValidity: () => true,
+          reportValidity: () => true,
+        }
+      },
+    })
+  }
+  if (typeof HTMLElement.prototype.showPopover !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      configurable: true,
+      value() {},
+    })
+  }
+  if (typeof HTMLElement.prototype.hidePopover !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+      configurable: true,
+      value() {},
+    })
+  }
+})
 
 import {
   provideUiContext,
@@ -328,7 +359,7 @@ describe('DocHint', () => {
 
   it('keeps zero coupling to host themes and isolates tooltip typography', () => {
     const source = readFileSync(
-      new URL('../../src/primitives/DocHint.vue', import.meta.url),
+      resolve(process.cwd(), 'src/primitives/DocHint.vue'),
       'utf-8',
     )
     expect(source).not.toContain('vitepress')
@@ -438,5 +469,107 @@ describe('DocHint', () => {
     expect(html).toContain('data-akari-energy')
     expect(html).toContain('AI Note')
     expect(html).not.toContain('class="doc-hint__expand"')
+  })
+
+  it('resets transient open/expand state when switching type dynamically across pill, luminous, icon, and underline', async () => {
+    const variants = ref<AkariVariantMap>({ DocHint: { type: 'pill' } })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiVariants(variants)
+          return () => h('p', [h(DocHint, { kind: 'tip', label: 'Switch note', text: 'Body' })])
+        },
+      }),
+    )
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    app.mount(container)
+
+    try {
+      const root = container.querySelector('.doc-hint') as HTMLElement
+      const trigger = container.querySelector('.doc-hint__trigger') as HTMLButtonElement
+      const tooltip = container.querySelector('m3e-rich-tooltip') as HTMLElement
+      let hideCalls = 0
+      Object.assign(tooltip, {
+        show: () => {
+          const ev = new Event('toggle')
+          Object.defineProperty(ev, 'newState', { value: 'open' })
+          tooltip.dispatchEvent(ev)
+        },
+        hide: () => {
+          hideCalls += 1
+          const ev = new Event('toggle')
+          Object.defineProperty(ev, 'newState', { value: 'closed' })
+          tooltip.dispatchEvent(ev)
+        },
+      })
+
+      expect(root.getAttribute('data-type')).toBe('pill')
+      expect(container.querySelector('.doc-hint__expand')).not.toBeNull()
+
+      // Open the pill hint before switching variant.
+      trigger.click()
+      await nextTick()
+      expect(root.classList.contains('doc-hint--open')).toBe(true)
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+
+      variants.value = { DocHint: { type: 'luminous' } }
+      await nextTick()
+      expect(hideCalls).toBe(1)
+      expect(root.getAttribute('data-type')).toBe('luminous')
+      expect(root.hasAttribute('data-akari-energy')).toBe(true)
+      expect(root.classList.contains('doc-hint--open')).toBe(false)
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(container.querySelector('.doc-hint__expand')).toBeNull()
+      expect(container.querySelector('.doc-hint__cue')).not.toBeNull()
+
+      variants.value = { DocHint: { type: 'icon' } }
+      await nextTick()
+      expect(root.getAttribute('data-type')).toBe('icon')
+      expect(root.hasAttribute('data-akari-energy')).toBe(false)
+      expect(container.querySelector('.doc-hint__icon')).not.toBeNull()
+      expect(container.querySelector('.doc-hint__label')).toBeNull()
+      expect(container.querySelector('.doc-hint__expand')).toBeNull()
+
+      variants.value = { DocHint: { type: 'underline' } }
+      await nextTick()
+      expect(root.getAttribute('data-type')).toBe('underline')
+      expect(container.querySelector('.doc-hint__underline-text')?.textContent).toBe('Switch note')
+      expect(container.querySelector('.doc-hint__icon')).toBeNull()
+    } finally {
+      app.unmount()
+      container.remove()
+    }
+  })
+
+  it('keeps luminous trigger calm at rest with matched 3-shadow tuples in light and dark modes', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/primitives/DocHint.vue'),
+      'utf-8',
+    )
+    const luminousStart = source.indexOf('.doc-hint--type-luminous .doc-hint__trigger {')
+    const luminousEnd = source.indexOf('/* Variant: underline', luminousStart)
+    const luminousBlock = source.slice(luminousStart, luminousEnd)
+
+    expect(luminousBlock).not.toContain('drop-shadow(')
+    expect(luminousBlock).not.toContain('in srgb')
+    expect(luminousBlock).toContain('filter: none;')
+    expect(luminousBlock).toContain("[aria-expanded='true']")
+    expect(luminousBlock).toContain(".doc-hint--open")
+    expect(luminousBlock).toContain(":is([scheme='dark'], [data-theme='dark'], .dark)")
+    expect(luminousBlock).toContain('color-mix(in oklab, #ffffff 18%, transparent)')
+    expect(luminousBlock).toContain('color-mix(in oklab, #ffffff 26%, transparent)')
+    expect(luminousBlock).toContain('--md-sys-motion-spring-default-effects')
+    expect(luminousBlock).toContain('--md-sys-motion-spring-fast-spatial')
+
+    const shadowDeclarations = [...luminousBlock.matchAll(/box-shadow:([\s\S]*?);/g)].map(
+      (m) => m[1] ?? '',
+    )
+    expect(shadowDeclarations).toHaveLength(4)
+    for (const decl of shadowDeclarations) {
+      const layers = decl.split(/,\s*(?=(?:inset|0)\b)/)
+      expect(layers).toHaveLength(3)
+    }
   })
 })

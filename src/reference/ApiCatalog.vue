@@ -87,7 +87,7 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
         :key="group.name"
         class="akari-api-catalog__group"
         :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
-        :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+        :data-akari-energy-surface="resolvedSurface === 'luminous' ? 'quiet' : undefined"
         :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
       >
         <h2 class="akari-api-catalog__group-title">{{ group.name }}</h2>
@@ -134,8 +134,6 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
         :key="group.name"
         class="akari-api-catalog__group"
         :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
-        :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
-        :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
       >
         <h2 class="akari-api-catalog__group-title">{{ group.name }}</h2>
         <article
@@ -143,7 +141,7 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
           :key="entry.name"
           class="akari-api-catalog__entry"
           :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
-          :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+          :data-akari-energy-surface="resolvedSurface === 'luminous' ? 'quiet' : undefined"
           :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
         >
           <h3 class="akari-api-catalog__entry-title">
@@ -230,6 +228,10 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
 .akari-api-catalog__method {
   padding-block: 14px;
   border-block-start: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  transition:
+    padding var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    border-radius var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 .akari-api-catalog__entry-title,
@@ -260,6 +262,10 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
   font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 .akari-api-catalog__type,
@@ -342,6 +348,10 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
   gap: 14px;
 }
 
+.akari-api-catalog--surface-luminous .akari-api-catalog__group-title {
+  margin-block: 0;
+}
+
 .akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__group,
 .akari-api-catalog--surface-luminous .akari-api-catalog__entry {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
@@ -349,12 +359,18 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
   padding: 16px 20px;
   border-block-start: none;
   border-radius: var(--md-sys-shape-corner-large, 20px);
+  background: transparent;
 }
 
 .akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__group > *,
 .akari-api-catalog--surface-luminous .akari-api-catalog__entry > * {
   position: relative;
   z-index: 1;
+}
+
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__table th,
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__table td {
+  border-block-end-color: color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 45%, transparent);
 }
 
 .akari-api-catalog--surface-luminous .akari-api-catalog__kind {
@@ -365,6 +381,26 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
   );
   color: var(--akari-energy-base);
   box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-api-catalog--surface-luminous
+  .akari-api-catalog__kind {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 18%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 20%, transparent)
+  );
+  color: var(--akari-energy-base);
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-api-catalog__entry,
+  .akari-api-catalog__method,
+  .akari-api-catalog__kind {
+    transition: none;
+  }
 }
 
 @media (max-width: 640px) {

@@ -111,7 +111,7 @@ function optionDefault(option: ReferenceCliOption): string {
           :key="optionNames(option) || index"
           class="akari-cli-options__list-item"
           :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
-          :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+          :data-akari-energy-surface="resolvedType === 'luminous' ? 'quiet' : undefined"
           :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
         >
           <dt class="akari-cli-options__list-term">
@@ -205,6 +205,16 @@ function optionDefault(option: ReferenceCliOption): string {
   border-radius: var(--md-sys-shape-corner-small, 8px);
   background-color: var(--md-sys-color-surface-container, #f3edf7);
   color: var(--md-sys-color-on-surface, #1d1b20);
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__usage {
+  border-color: var(--md-sys-color-outline-variant, #49454f);
+  background-color: var(--md-sys-color-surface-container, #211f26);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-cli-options__usage code {
@@ -300,6 +310,14 @@ function optionDefault(option: ReferenceCliOption): string {
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
   border-radius: var(--md-sys-shape-corner-medium, 12px);
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__list-item {
+  border-color: var(--md-sys-color-outline-variant, #49454f);
+  background: var(--md-sys-color-surface-container-low, #1d1b20);
 }
 
 .akari-cli-options__list-term {
@@ -320,8 +338,15 @@ function optionDefault(option: ReferenceCliOption): string {
 .akari-cli-options--luminous .akari-cli-options__usage {
   border-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
     inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options--luminous .akari-cli-options__usage {
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 32%, transparent);
 }
 
 .akari-cli-options--luminous .akari-cli-options__list-item {
@@ -331,8 +356,21 @@ function optionDefault(option: ReferenceCliOption): string {
   background: transparent;
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-cli-options--luminous
+  .akari-cli-options__list-item {
+  background: transparent;
+}
+
 .akari-cli-options--luminous .akari-cli-options__list-item > * {
   position: relative;
   z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-cli-options__usage,
+  .akari-cli-options__list-item {
+    transition: none;
+  }
 }
 </style>

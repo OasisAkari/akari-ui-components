@@ -126,6 +126,31 @@ const fallbackText = computed(() => props.emptyText ?? t('emptyList'))
   color: var(--md-sys-color-on-surface, #1d1b20);
   font-size: 0.8125rem;
   line-height: 1.4;
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00)),
+    color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-inline-tag-list--chips .akari-inline-tag-list__chip {
+  border-color: var(--md-sys-color-outline-variant, #49454f);
+  background-color: var(--md-sys-color-surface-container, #211f26);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-inline-tag-list--luminous .akari-inline-tag-list__chip {
+  border-color: transparent;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container-low, #1d1b20)),
+    color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-surface-container, #211f26))
+  );
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000000) 42%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--md-sys-color-shadow, #000000) 48%, transparent);
 }
 
 .akari-inline-tag-list__code {
@@ -138,13 +163,30 @@ const fallbackText = computed(() => props.emptyText ?? t('emptyList'))
   font-size: 0.85em;
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-inline-tag-list__code {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+}
+
 .akari-inline-tag-list__chip .akari-inline-tag-list__code {
   padding: 0;
   background-color: transparent;
+  color: inherit;
   font-size: inherit;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-inline-tag-list__chip .akari-inline-tag-list__code {
+  background-color: transparent;
+  color: inherit;
 }
 
 .akari-inline-tag-list__empty {
   color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-inline-tag-list__chip {
+    transition: none;
+  }
 }
 </style>

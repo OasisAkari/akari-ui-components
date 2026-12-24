@@ -179,12 +179,58 @@ function onLinkClick(href: string | undefined, event: Event): void {
   border-radius: var(--md-sys-shape-corner-large-increased, 20px);
   background: transparent;
   overflow: visible;
-  transition: transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
+  transition:
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
 .akari-page-pager[data-type='luminous']
   .akari-page-pager__card:is(:hover, :focus-visible) {
   transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 84%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 8px 22px -6px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+}
+
+.akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:active {
+  transform: translateY(-1px) scale(0.99);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 9%, transparent),
+    0 3px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
+    0 6px 18px -6px color-mix(in oklab, #000000 36%, var(--akari-energy-shift) 10%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 48%, transparent),
+    0 10px 24px -6px color-mix(in oklab, #000000 40%, var(--akari-energy-shift) 20%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 50%, transparent),
+    0 3px 12px -4px color-mix(in oklab, #000000 38%, var(--akari-energy-shift) 14%);
 }
 
 .akari-page-pager[data-type='luminous'] .akari-page-pager__body {

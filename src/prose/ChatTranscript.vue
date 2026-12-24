@@ -1246,7 +1246,16 @@ function terminalPrompt(role: string): string {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent),
-    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-base) 12%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__avatar {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 40%, transparent),
+    0 4px 12px -6px color-mix(in oklab, #000000 44%, transparent);
 }
 
 .chat-transcript--type-luminous .chat-transcript__row--align-start .chat-transcript__bubble {
@@ -1258,9 +1267,9 @@ function terminalPrompt(role: string): string {
   );
   color: var(--md-sys-color-on-surface, #1d1b20);
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
-    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
-    0 6px 18px -8px color-mix(in oklab, var(--akari-energy-base) 16%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 14px -8px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -1273,23 +1282,23 @@ function terminalPrompt(role: string): string {
     color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container-high, #2b2930))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
-    inset 0 -1px 1.5px color-mix(in oklab, #000000 50%, transparent),
-    0 8px 22px -8px color-mix(in oklab, #000000 48%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 46%, transparent),
+    0 6px 18px -8px color-mix(in oklab, #000000 44%, transparent);
 }
 
 .chat-transcript--type-luminous .chat-transcript__row--align-end .chat-transcript__bubble {
   border-end-end-radius: 6px;
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 18%, var(--md-sys-color-primary-container, #eaddff)),
-    color-mix(in oklab, var(--akari-energy-shift) 20%, var(--md-sys-color-primary-container, #eaddff))
+    color-mix(in oklab, var(--akari-energy-base) 16%, var(--md-sys-color-primary-container, #eaddff)),
+    color-mix(in oklab, var(--akari-energy-shift) 18%, var(--md-sys-color-primary-container, #eaddff))
   );
   color: var(--md-sys-color-on-primary-container, #21005d);
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
-    0 8px 22px -8px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 66%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    0 6px 18px -8px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -1298,13 +1307,13 @@ function terminalPrompt(role: string): string {
   .chat-transcript__bubble {
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 28%, var(--md-sys-color-primary-container, #4f378b)),
-    color-mix(in oklab, var(--akari-energy-shift) 26%, var(--md-sys-color-primary-container, #4f378b))
+    color-mix(in oklab, var(--akari-energy-base) 26%, var(--md-sys-color-primary-container, #4f378b)),
+    color-mix(in oklab, var(--akari-energy-shift) 24%, var(--md-sys-color-primary-container, #4f378b))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 46%, transparent),
-    0 10px 26px -8px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
+    0 8px 20px -8px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
 }
 
 .chat-transcript--type-luminous .chat-transcript__button {
@@ -1312,26 +1321,109 @@ function terminalPrompt(role: string): string {
   background: linear-gradient(
     135deg var(--akari-in-oklab),
     var(--md-sys-color-surface-container-low, #f7f2fa),
-    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container, #f3edf7))
+    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container, #f3edf7))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 78%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
-    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__button {
+  background: linear-gradient(
+    135deg var(--akari-in-oklab),
+    var(--md-sys-color-surface-container, #211f26),
+    color-mix(in oklab, var(--akari-energy-base) 10%, var(--md-sys-color-surface-container-high, #2b2930))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 44%, transparent),
+    0 4px 14px -6px color-mix(in oklab, #000000 42%, transparent);
 }
 
 .chat-transcript--type-luminous .chat-transcript__button:hover:not(:disabled),
 .chat-transcript--type-luminous .chat-transcript__button:focus-visible {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
-    0 6px 18px -4px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent);
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 6px 18px -5px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__button:hover:not(:disabled),
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__button:focus-visible {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 24%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 50%, transparent),
+    0 6px 18px -5px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__button:active:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 64%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-base) 12%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__button:active:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 14%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 54%, transparent),
+    0 2px 8px -4px color-mix(in oklab, #000000 46%, transparent);
 }
 
 .chat-transcript--type-luminous .chat-transcript__reset {
   border-color: transparent;
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 66%, transparent),
-    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-base) 22%, transparent);
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-base) 12%, transparent);
+  transition:
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__reset {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    0 4px 12px -6px color-mix(in oklab, #000000 42%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__reset:hover:not(:disabled),
+.chat-transcript--type-luminous .chat-transcript__reset:focus-visible {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    0 6px 14px -5px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__reset:hover:not(:disabled),
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__reset:focus-visible {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 24%, transparent),
+    0 6px 16px -5px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
 }
 
 /* Variant: minimal */

@@ -211,6 +211,8 @@ function toggle(): void {
 .callout-box--type-luminous {
   --akari-energy-source: var(--callout-color);
   --akari-energy-radius: var(--callout-radius);
+  border: 1px solid transparent;
+  background: transparent;
   overflow: visible;
 }
 

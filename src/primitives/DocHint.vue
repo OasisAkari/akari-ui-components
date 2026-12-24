@@ -788,6 +788,21 @@ watch(isMobile, (mobile) => {
   }
 })
 
+watch(resolvedType, () => {
+  autoAlignEnd.value = false
+  hoveringTrigger.value = false
+  if (isOpen.value || sheetOpen.value) {
+    closeHint(false)
+  } else {
+    clearTimers()
+    pinned.value = false
+    openedByHover.value = false
+    hoveringTooltip.value = false
+    dragOffsetY.value = 0
+    draggingSheet.value = false
+  }
+})
+
 onMounted(() => {
   mounted.value = true
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -1065,6 +1080,7 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     filter var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
@@ -1148,29 +1164,65 @@ onBeforeUnmount(() => {
 .doc-hint--type-luminous .doc-hint__trigger {
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 9%, var(--doc-hint-bg)),
-    color-mix(in oklab, var(--akari-energy-shift) 11%, var(--doc-hint-bg))
+    color-mix(in oklab, var(--akari-energy-base) 8%, var(--doc-hint-bg)),
+    color-mix(in oklab, var(--akari-energy-shift) 10%, var(--doc-hint-bg))
   );
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 8%, transparent),
-    0 1px 4px -2px color-mix(in oklab, var(--akari-energy-shift) 13%, transparent);
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 6%, transparent),
+    0 1px 3px -1px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
+  filter: none;
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
-.doc-hint--type-luminous .doc-hint__trigger:hover,
+.doc-hint--type-luminous .doc-hint__trigger:is(:hover, :focus-visible, [aria-expanded='true']),
 .doc-hint--type-luminous.doc-hint--open .doc-hint__trigger {
-  filter:
-    drop-shadow(0 0 5px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent))
-    drop-shadow(0 1px 3px color-mix(in oklab, var(--akari-energy-base) 16%, transparent));
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 13%, var(--doc-hint-bg)),
+    color-mix(in oklab, var(--akari-energy-shift) 15%, var(--doc-hint-bg))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
+    0 2px 7px -2px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+  filter: none;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .doc-hint--type-luminous
   .doc-hint__trigger {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 11%, var(--doc-hint-bg)),
+    color-mix(in oklab, var(--akari-energy-shift) 13%, var(--doc-hint-bg))
+  );
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
-    0 2px 6px -2px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+    0 1px 4px -1px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
+  filter: none;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .doc-hint--type-luminous
+  .doc-hint__trigger:is(:hover, :focus-visible, [aria-expanded='true']),
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .doc-hint--type-luminous.doc-hint--open
+  .doc-hint__trigger {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 16%, var(--doc-hint-bg)),
+    color-mix(in oklab, var(--akari-energy-shift) 19%, var(--doc-hint-bg))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 44%, transparent),
+    0 2px 8px -2px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+  filter: none;
 }
 
 /* Variant: underline (editorial inline dotted/dashed text trigger). */
@@ -1351,7 +1403,8 @@ onBeforeUnmount(() => {
   transform: translateX(0);
 }
 
-.doc-hint--open .doc-hint__cue {
+.doc-hint--open .doc-hint__cue,
+.doc-hint__trigger[aria-expanded='true'] .doc-hint__cue {
   opacity: 1;
   transform: rotate(180deg);
 }

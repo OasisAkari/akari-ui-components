@@ -771,8 +771,19 @@ onUnmounted(() => {
   );
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 10px 26px -10px color-mix(in oklab, var(--akari-energy-shift) 14%, color-mix(in oklab, #000 14%, transparent));
+  transition:
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+.akari-review[data-type='luminous'] .akari-review__editor:is(:hover, :focus-within),
+.akari-review[data-type='luminous'] .akari-review__viewer:is(:hover, :focus-within) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
-    0 16px 38px -10px color-mix(in oklab, var(--akari-energy-shift) 30%, color-mix(in oklab, #000 18%, transparent));
+    0 14px 32px -10px color-mix(in oklab, var(--akari-energy-shift) 20%, color-mix(in oklab, #000 16%, transparent));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -782,9 +793,21 @@ onUnmounted(() => {
   .akari-review[data-type='luminous']
   .akari-review__viewer {
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
-    0 18px 42px -10px color-mix(in oklab, #000000 60%, var(--akari-energy-shift) 28%);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 48%, transparent),
+    0 12px 30px -10px color-mix(in oklab, #000000 50%, var(--akari-energy-shift) 14%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-review[data-type='luminous']
+  .akari-review__editor:is(:hover, :focus-within),
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-review[data-type='luminous']
+  .akari-review__viewer:is(:hover, :focus-within) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 52%, transparent),
+    0 16px 36px -10px color-mix(in oklab, #000000 54%, var(--akari-energy-shift) 22%);
 }
 
 .akari-review__editor--compact,
@@ -930,6 +953,8 @@ onUnmounted(() => {
 @media (prefers-reduced-motion: reduce) {
   .akari-review-pop-enter-active,
   .akari-review-pop-leave-active,
+  .akari-review__editor,
+  .akari-review__viewer,
   .akari-review__compact-toggle,
   .akari-review__compact-export,
   .akari-review__phrases button,

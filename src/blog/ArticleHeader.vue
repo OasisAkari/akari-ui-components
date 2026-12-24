@@ -521,13 +521,24 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 48%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header--type-aurora
+  .akari-article-header__chip {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 36%, transparent);
 }
 
 .akari-article-header--type-aurora .akari-article-header__chip:hover {
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 24%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 26%, transparent)
+    color-mix(in oklab, var(--akari-energy-base) 20%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 22%, transparent)
   );
 }
 

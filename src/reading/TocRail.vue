@@ -168,7 +168,9 @@ function setItemElement(element: unknown, index: number): void {
 }
 
 function measure(): void {
-  const items = itemElements
+  const items = listEl.value
+    ? Array.from(listEl.value.querySelectorAll<HTMLAnchorElement>('.akari-toc__item'))
+    : itemElements
   const overflowItem = items[MAX_VISIBLE_ITEMS]
   cap.value = items.length > MAX_VISIBLE_ITEMS && overflowItem ? overflowItem.offsetTop : null
 
@@ -181,7 +183,10 @@ function measure(): void {
 /** Keeps the current entry in the middle of a scrolling list. */
 function centerActive(smooth: boolean): void {
   const container = scroller.value
-  const item = itemElements[activeIndex.value]
+  const items = listEl.value
+    ? Array.from(listEl.value.querySelectorAll<HTMLAnchorElement>('.akari-toc__item'))
+    : itemElements
+  const item = items[activeIndex.value]
   if (!container || !item) return
   if (container.scrollHeight <= container.clientHeight) return
 
@@ -288,6 +293,15 @@ watch(
     if (props.enabled) void refresh()
   },
   { deep: true },
+)
+
+watch(
+  () => [resolvedVariant.value.type, props.maxDepth],
+  () => {
+    if (!props.enabled) return
+    measure()
+  },
+  { flush: 'post' },
 )
 
 onMounted(() => {
@@ -435,8 +449,7 @@ defineExpose({
   text-decoration: none;
   outline: none;
   transition:
-    color var(--md-sys-motion-duration-long-1, 450ms)
-      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
@@ -465,7 +478,7 @@ defineExpose({
   border-radius: inherit;
   background-color: var(--md-sys-color-on-surface, #1d1b20);
   opacity: 0;
-  transition: opacity var(--md-sys-motion-duration-short-3, 150ms) linear;
+  transition: opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
 .akari-toc__item:hover::before {
@@ -506,14 +519,14 @@ defineExpose({
 .akari-toc[data-type='luminous'] .akari-toc__indicator {
   border: none;
   background: linear-gradient(
-    135deg var(--akari-in-oklch),
+    135deg var(--akari-in-oklab),
     color-mix(in oklab, var(--akari-energy-base) 7%, transparent),
     color-mix(in oklab, var(--akari-energy-shift) 8%, transparent)
   );
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 7%, transparent),
-    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -522,15 +535,14 @@ defineExpose({
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
     inset 0 -1px 1.5px color-mix(in oklab, #000000 44%, transparent),
-    0 5px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+    0 5px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
 }
 
 .akari-toc__indicator.is-animated {
   transition:
-    top var(--md-sys-motion-duration-long-1, 450ms)
-      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
-    height var(--md-sys-motion-duration-long-1, 450ms)
-      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+    top var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1)),
+    height var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
 /* Compact windows give the whole width to the article. */

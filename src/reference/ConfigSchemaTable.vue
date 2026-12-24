@@ -132,7 +132,7 @@ const rows = computed(() =>
     </p>
     <template v-else>
       <div
-        v-if="resolvedTitle || resolvedSecret || resolvedLocationHint || (resolvedType === 'cards' && tableHints.length)"
+        v-if="resolvedTitle || resolvedSecret || resolvedLocationHint || ((resolvedType === 'cards' || resolvedType === 'luminous') && tableHints.length)"
         class="akari-config-schema__header"
       >
         <code v-if="resolvedTitle" class="akari-config-schema__title">{{ resolvedTitle }}</code>
@@ -162,7 +162,7 @@ const rows = computed(() =>
           :key="row.name"
           class="akari-config-schema__card"
           :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
-          :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+          :data-akari-energy-surface="resolvedType === 'luminous' ? 'quiet' : undefined"
           :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
         >
           <div class="akari-config-schema__card-head">
@@ -358,6 +358,15 @@ const rows = computed(() =>
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
   border-radius: var(--md-sys-shape-corner-medium, 12px);
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-radius var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-config-schema__card {
+  border-color: var(--md-sys-color-outline-variant, #49454f);
+  background: var(--md-sys-color-surface-container-low, #1d1b20);
 }
 
 .akari-config-schema__card-head {
@@ -401,8 +410,20 @@ const rows = computed(() =>
   background: transparent;
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-config-schema--luminous
+  .akari-config-schema__card {
+  background: transparent;
+}
+
 .akari-config-schema--luminous .akari-config-schema__card > * {
   position: relative;
   z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-config-schema__card {
+    transition: none;
+  }
 }
 </style>

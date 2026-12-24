@@ -139,10 +139,11 @@ onUnmounted(() => setTrigger(null, props.role))
    * the round icon button, eases instead of jumping.
    */
   transition:
-    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
-    border-color 160ms cubic-bezier(0.2, 0, 0, 1),
-    color 160ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
+    background-color var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    color var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1)),
     font-size var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
     width var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1)),
     padding var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1)),
@@ -194,36 +195,75 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger[data-preset-variant='luminous'] {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
   border-color: transparent;
-  background: linear-gradient(
+  background-color: transparent;
+  background-image: linear-gradient(
     135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
-    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
+    color-mix(in oklab, var(--akari-energy-base) 6%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 7%, var(--md-sys-color-surface-container, #f3edf7))
   );
   color: var(--md-sys-color-on-surface);
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
-    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 28%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 78%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 12px -6px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 2px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
+}
+
+.akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 86%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent),
+    0 3px 14px -6px color-mix(in oklab, var(--akari-energy-spark) 14%, transparent);
+}
+
+.akari-search-trigger[data-preset-variant='luminous']:active {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 70%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent),
+    0 1px 6px -4px color-mix(in oklab, var(--akari-energy-spark) 10%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-trigger[data-preset-variant='luminous'] {
-  background: linear-gradient(
+  background-color: transparent;
+  background-image: linear-gradient(
     135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container, #211f26)),
-    color-mix(in oklab, var(--akari-energy-shift) 12%, var(--md-sys-color-surface-container-high, #2b2930))
+    color-mix(in oklab, var(--akari-energy-base) 10%, var(--md-sys-color-surface-container, #211f26)),
+    color-mix(in oklab, var(--akari-energy-shift) 10%, var(--md-sys-color-surface-container-high, #2b2930))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
-    0 8px 22px -6px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
+    0 4px 14px -6px color-mix(in oklab, #000000 32%, transparent),
+    0 2px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
 }
 
-.akari-search-trigger[data-preset-variant='luminous']:hover {
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible) {
   border-color: transparent;
+  background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 86%, transparent),
-    0 8px 24px -6px color-mix(in oklab, var(--akari-energy-shift) 40%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 48%, transparent),
+    0 6px 20px -6px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent),
+    0 3px 14px -6px color-mix(in oklab, var(--akari-energy-spark) 16%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger[data-preset-variant='luminous']:active {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 52%, transparent),
+    0 2px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent),
+    0 1px 6px -4px color-mix(in oklab, var(--akari-energy-spark) 12%, transparent);
 }
 
 .akari-search-trigger[data-preset-variant='luminous'] .akari-search-trigger__kbd {
@@ -272,7 +312,7 @@ onUnmounted(() => setTrigger(null, props.role))
   unicode-bidi: isolate;
   white-space: nowrap;
   transition:
-    color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
     opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
     min-inline-size var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1)),
     max-inline-size var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1)),

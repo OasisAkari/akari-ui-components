@@ -5,6 +5,7 @@ import {
   watch,
   type Ref,
 } from 'vue'
+import { prefersReducedMotion } from './reveal'
 
 /**
  * Set on `document.documentElement` while the user points with a mouse or pen
@@ -192,6 +193,8 @@ export interface PointerLightOptions {
   proximityPx?: number
   /** Outer radius in CSS pixels for the world-space soft surface glow field. Defaults to `210`. */
   softRadiusPx?: number
+  /** Smooth fade-out duration in ms when the pointer leaves the container (`0` resets synchronously). Defaults to `160`. */
+  leaveDecayMs?: number
 }
 
 interface WrittenLight {
@@ -232,10 +235,22 @@ export function usePointerLight(
   const hoverAttribute = options?.hoverAttribute ?? POINTER_HOVER_ATTRIBUTE
   const proximityPx = Math.max(0, options?.proximityPx ?? DEFAULT_LIGHT_PROXIMITY_PX)
   const softRadiusPx = Math.max(0, options?.softRadiusPx ?? DEFAULT_SOFT_RADIUS_PX)
+  const leaveDecayMs = Math.max(0, options?.leaveDecayMs ?? 160)
   const maxReach = Math.max(proximityPx, softRadiusPx)
   const softFullPx = softRadiusPx * (150 / 210)
 
+  interface DecaySnapshot {
+    soft: number
+    alpha: number
+    mid: number
+    sheen: number
+    opacity: number
+    bleedMix: number
+  }
+
   let frame = 0
+  let decayFrame = 0
+  let decayStartAt = -1
   let pointer: { target: Element; x: number; y: number } | null = null
   let attached: HTMLElement | null = null
   let lastHoverState: boolean | null = null
@@ -244,6 +259,7 @@ export function usePointerLight(
   const colorCache = new Map<HTMLElement, { color: OklabColor | null; readAt: number }>()
   const litSet = new Set<HTMLElement>()
   const hoveredSet = new Set<HTMLElement>()
+  const decaySnapshots = new Map<HTMLElement, DecaySnapshot>()
   const lastWritten = new WeakMap<HTMLElement, WrittenLight>()
   let rectsDirty = true
   let lastRectReadAt = 0
@@ -305,6 +321,26 @@ export function usePointerLight(
     lastWritten.delete(element)
   }
 
+  function cancelDecay(): void {
+    if (decayFrame && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(decayFrame)
+    }
+    decayFrame = 0
+    decayStartAt = -1
+    decaySnapshots.clear()
+  }
+
+  function cancelDecayFor(element: HTMLElement): void {
+    decaySnapshots.delete(element)
+    if (decaySnapshots.size === 0 && decayFrame) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(decayFrame)
+      }
+      decayFrame = 0
+      decayStartAt = -1
+    }
+  }
+
   function clearLit(): void {
     const active = new Set<HTMLElement>([...hoveredSet, ...litSet])
     for (const element of active) {
@@ -314,18 +350,99 @@ export function usePointerLight(
     litSet.clear()
   }
 
+  function stepDecay(now: number): void {
+    decayFrame = 0
+    if (decaySnapshots.size === 0) {
+      decayStartAt = -1
+      return
+    }
+    if (decayStartAt < 0) decayStartAt = now
+    const t = leaveDecayMs > 0 ? Math.min(1, Math.max(0, (now - decayStartAt) / leaveDecayMs)) : 1
+    if (t >= 1) {
+      decaySnapshots.clear()
+      decayStartAt = -1
+      clearLit()
+      return
+    }
+    const factor = 1 - t * t * (3 - 2 * t)
+    for (const [element, snap] of decaySnapshots) {
+      const soft = Math.round(snap.soft * factor * 100) / 100
+      const alpha = Math.round(snap.alpha * factor)
+      const mid = Math.round(snap.mid * factor)
+      const sheen = Math.round(snap.sheen * factor * 10) / 10
+      const opacity = Math.round(snap.opacity * factor * 100) / 100
+      const bleedMix = Math.round(snap.bleedMix * factor)
+
+      element.style.setProperty('--akari-light-soft', `${soft}`)
+      element.style.setProperty('--akari-light-alpha', `${alpha}%`)
+      element.style.setProperty('--akari-light-mid', `${mid}%`)
+      element.style.setProperty('--akari-light-sheen', `${sheen.toFixed(1)}%`)
+      element.style.setProperty('--akari-light-opacity', `${opacity}`)
+      element.style.setProperty('--akari-light-bleed-mix', `${bleedMix}%`)
+
+      const prev = lastWritten.get(element) ?? {}
+      lastWritten.set(element, { ...prev, soft, alpha, mid, sheen, opacity, bleedMix })
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      decayFrame = requestAnimationFrame(stepDecay)
+    }
+  }
+
+  function startDecay(): void {
+    cancelDecay()
+    const active = new Set<HTMLElement>([...hoveredSet, ...litSet])
+    if (
+      leaveDecayMs <= 0 ||
+      active.size === 0 ||
+      prefersReducedMotion() ||
+      typeof requestAnimationFrame !== 'function'
+    ) {
+      clearLit()
+      return
+    }
+    for (const element of active) {
+      const prev = lastWritten.get(element)
+      decaySnapshots.set(element, {
+        soft: prev?.soft ?? 0,
+        alpha: prev?.alpha ?? 0,
+        mid: prev?.mid ?? 0,
+        sheen: prev?.sheen ?? 0,
+        opacity: prev?.opacity ?? 0,
+        bleedMix: prev?.bleedMix ?? 0,
+      })
+    }
+    decayStartAt = -1
+    decayFrame = requestAnimationFrame(stepDecay)
+  }
+
   function rebuildTracked(): void {
+    const nextTracked = new Set<HTMLElement>()
+    if (attached) {
+      if (attached.matches(selector)) {
+        nextTracked.add(attached)
+      }
+      for (const element of attached.querySelectorAll<HTMLElement>(selector)) {
+        nextTracked.add(element)
+      }
+    }
+
+    const previous = new Set<HTMLElement>([...tracked, ...litSet, ...hoveredSet])
+    for (const element of previous) {
+      if (!nextTracked.has(element)) {
+        cancelDecayFor(element)
+        litSet.delete(element)
+        hoveredSet.delete(element)
+        resetLightIntensity(element)
+      }
+    }
+
     tracked.clear()
+    for (const element of nextTracked) {
+      tracked.add(element)
+    }
     rectCache.clear()
     colorCache.clear()
     rectsDirty = true
-    if (!attached) return
-    if (attached.matches(selector)) {
-      tracked.add(attached)
-    }
-    for (const element of attached.querySelectorAll<HTMLElement>(selector)) {
-      tracked.add(element)
-    }
   }
 
   function detachObservers(): void {
@@ -737,6 +854,7 @@ export function usePointerLight(
       document.documentElement.toggleAttribute(hoverAttribute, isHoverPointer)
     }
     if (!isHoverPointer) {
+      cancelDecay()
       clearLit()
     }
   }
@@ -745,6 +863,7 @@ export function usePointerLight(
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
     if (isVtCapturing()) return
     if (!(event.target instanceof Element)) return
+    cancelDecay()
     pointer = { target: event.target, x: event.clientX, y: event.clientY }
     if (!frame && typeof requestAnimationFrame === 'function') {
       frame = requestAnimationFrame(apply)
@@ -757,7 +876,7 @@ export function usePointerLight(
       frame = 0
     }
     pointer = null
-    clearLit()
+    startDecay()
   }
 
   if (!getCurrentInstance()) return
@@ -769,6 +888,7 @@ export function usePointerLight(
       prev?.removeEventListener('pointermove', onMove)
       prev?.removeEventListener('pointerleave', onLeave)
       if (prev && prev !== element) {
+        cancelDecay()
         detachObservers()
         clearLit()
       }
@@ -797,6 +917,7 @@ export function usePointerLight(
       cancelAnimationFrame(frame)
       frame = 0
     }
+    cancelDecay()
     detachObservers()
     attached?.removeEventListener('pointermove', onMove)
     attached?.removeEventListener('pointerleave', onLeave)

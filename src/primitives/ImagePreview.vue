@@ -740,6 +740,7 @@ onBeforeUnmount(() => {
     data-akari-media="managed"
     :data-controlled="props.open !== null ? '' : undefined"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
   >
     <button
       v-if="props.open === null"
@@ -957,19 +958,54 @@ onBeforeUnmount(() => {
 .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 42%, transparent),
-    0 10px 26px -10px color-mix(in oklab, var(--akari-energy-base) 28%, transparent),
-    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+    0 8px 20px -10px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    0 3px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
   transition:
-    box-shadow var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
-    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+    box-shadow var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger:is(:hover, :focus-visible) {
   transform: translateY(-2px);
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 52%, transparent),
-    0 16px 34px -10px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent),
-    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 28%, transparent);
+    0 14px 30px -10px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent),
+    0 5px 14px -6px color-mix(in oklab, var(--akari-energy-spark) 16%, transparent);
+}
+
+.akari-image-preview[data-type='luminous'] .akari-image-preview__trigger:active {
+  transform: scale(0.985);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 34%, transparent),
+    0 5px 14px -8px color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
+    0 2px 6px -4px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    0 8px 22px -10px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    0 3px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    0 14px 32px -10px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent),
+    0 5px 14px -6px color-mix(in oklab, var(--akari-energy-spark) 18%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 14%, transparent),
+    0 5px 14px -8px color-mix(in oklab, var(--akari-energy-base) 11%, transparent),
+    0 2px 6px -4px color-mix(in oklab, var(--akari-energy-shift) 9%, transparent);
 }
 
 .akari-image-preview__thumb-loading {

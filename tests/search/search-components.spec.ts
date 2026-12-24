@@ -1540,4 +1540,46 @@ describe('ghost topbar SearchTrigger regressions', () => {
     await nextTick()
     expect(searchApi.getTrigger()).toBe(homeBtn)
   })
+
+  it('keeps matched 4-shadow tuples, dark-mode hover parity, and transparent base on luminous search triggers', () => {
+    const triggerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchTrigger.vue'),
+      'utf8',
+    )
+    const dockSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+
+    const countShadowLayers = (block: string) =>
+      block
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => /^(inset\s+|0\s+)/.test(line)).length
+
+    const extractShadows = (src: string, selectorStart: string) => {
+      const idx = src.indexOf(selectorStart)
+      expect(idx, selectorStart).toBeGreaterThan(-1)
+      const slice = src.slice(idx)
+      const match = /box-shadow:\s*([\s\S]*?);/.exec(slice)
+      expect(match, `box-shadow after ${selectorStart}`).not.toBeNull()
+      return countShadowLayers(match![1]!)
+    }
+
+    // SearchTrigger luminous light/dark rest, hover/focus-visible, active all have 4 layers.
+    expect(extractShadows(triggerSrc, ".akari-search-trigger[data-preset-variant='luminous'] {")).toBe(4)
+    expect(extractShadows(triggerSrc, ".akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible) {")).toBe(4)
+    expect(extractShadows(triggerSrc, ".akari-search-trigger[data-preset-variant='luminous']:active {")).toBe(4)
+    expect(triggerSrc).toMatch(/:is\(\[scheme='dark'\],\s*\[data-theme='dark'\],\s*\.dark\)[\s\S]*?\.akari-search-trigger\[data-preset-variant='luminous'\]:is\(:hover,\s*:focus-visible\)/)
+    expect(triggerSrc).toMatch(/\.akari-search-trigger\[data-preset-variant='luminous'\]\s*\{[\s\S]*?background-color:\s*transparent;/)
+    expect(triggerSrc).toContain('var(--md-sys-motion-spring-slow-effects')
+    expect(triggerSrc).toContain('var(--md-sys-motion-spring-fast-spatial')
+
+    // SearchDockLayer luminous light/dark rest, hover/focus-visible, active all have 4 layers.
+    expect(extractShadows(dockSrc, ".akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger) {")).toBe(4)
+    expect(extractShadows(dockSrc, ".akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:is(:hover, :focus-visible)) {")).toBe(4)
+    expect(extractShadows(dockSrc, ".akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:active) {")).toBe(4)
+    expect(dockSrc).toMatch(/:is\(\[scheme='dark'\],\s*\[data-theme='dark'\],\s*\.dark\)[\s\S]*?\.akari-search-dock\[data-variant='luminous'\]\s*:deep\(\.akari-search-trigger:is\(:hover,\s*:focus-visible\)\)/)
+    expect(dockSrc).toMatch(/\.akari-search-dock\[data-variant='luminous'\]\s*:deep\(\.akari-search-trigger\)\s*\{[\s\S]*?background-color:\s*transparent;/)
+  })
 })

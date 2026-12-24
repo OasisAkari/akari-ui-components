@@ -540,8 +540,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-color: var(--md-sys-color-surface-container-high);
   transition:
-    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
-    border-color 160ms cubic-bezier(0.2, 0, 0, 1);
+    background-color var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
   --m3e-search-bar-container-color: transparent;
   --m3e-search-bar-container-height: 56px;
   --m3e-search-bar-container-shape: var(--md-sys-shape-corner-full, 9999px);
@@ -626,8 +626,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   --_list-item-top-container-shape: 0px;
   --_list-item-bottom-container-shape: 0px;
   transition:
-    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
-    color 160ms cubic-bezier(0.2, 0, 0, 1);
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1));
 }
 
 .akari-search-result:first-child {

@@ -99,7 +99,7 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
     <div
       :ref="(el) => setAnchor(surfaceAnchor, el)"
       class="akari-article-surface__plate"
-      :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+      :data-akari-energy-surface="resolvedType === 'luminous' ? 'quiet' : undefined"
       aria-hidden="true"
     ></div>
 

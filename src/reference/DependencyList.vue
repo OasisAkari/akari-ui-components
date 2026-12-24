@@ -110,7 +110,7 @@ function toggleOpen(): void {
       class="akari-dependency-list__card"
       :class="{ 'is-open': isOpen }"
       :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
-      :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+      :data-akari-energy-surface="resolvedType === 'luminous' ? 'quiet' : undefined"
       :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
     >
       <div class="akari-dependency-list__surface">
@@ -198,7 +198,7 @@ function toggleOpen(): void {
   overflow: hidden;
 }
 
-.akari-dependency-list__card::after {
+.akari-dependency-list:not(.akari-dependency-list--luminous) .akari-dependency-list__card::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -206,20 +206,22 @@ function toggleOpen(): void {
   pointer-events: none;
   opacity: 0;
   box-shadow:
-    0 2px 10px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent),
-    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 5%, transparent);
+    0 2px 10px -2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 1px 3px color-mix(in oklab, var(--md-sys-color-shadow, #000) 5%, transparent);
   transition: opacity
     var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
 }
 
-.akari-dependency-list__card.is-open::after {
+.akari-dependency-list:not(.akari-dependency-list--luminous) .akari-dependency-list__card.is-open::after {
   opacity: 1;
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__card::after {
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-dependency-list:not(.akari-dependency-list--luminous)
+  .akari-dependency-list__card::after {
   box-shadow:
-    0 4px 14px -2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 34%, transparent),
-    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
+    0 4px 14px -2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 34%, transparent),
+    0 1px 4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 24%, transparent);
 }
 
 .akari-dependency-list__trigger {
@@ -246,7 +248,7 @@ function toggleOpen(): void {
 }
 
 .akari-dependency-list__trigger:hover {
-  background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 6%, transparent);
+  background: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 6%, transparent);
 }
 
 .akari-dependency-list__trigger:active .akari-dependency-list__chevron-wrap {
@@ -380,7 +382,7 @@ function toggleOpen(): void {
 .akari-dependency-list__divider {
   block-size: 1px;
   margin-inline: 16px;
-  background: color-mix(in srgb, var(--md-sys-color-outline-variant, #cac4d0) 55%, transparent);
+  background: color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 55%, transparent);
 }
 
 .akari-dependency-list__grid {
@@ -411,13 +413,14 @@ function toggleOpen(): void {
   overflow-wrap: anywhere;
   transition:
     background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-dependency-list__tile:hover {
   transform: translateY(-1px);
   background: color-mix(
-    in srgb,
+    in oklab,
     var(--md-sys-color-primary-container, #eaddff) 55%,
     var(--md-sys-color-surface-container-lowest, #ffffff)
   );
@@ -429,7 +432,7 @@ function toggleOpen(): void {
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__tile:hover {
   background: color-mix(
-    in srgb,
+    in oklab,
     var(--md-sys-color-primary, #d0bcff) 12%,
     var(--md-sys-color-surface-container, #211f26)
   );
@@ -479,6 +482,14 @@ function toggleOpen(): void {
   font-size: 0.8125rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-dependency-list__pill {
+  background: var(--md-sys-color-surface-container, #211f26);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-dependency-list__pill:not(:has(.akari-dependency-list__pill-spec)),
@@ -502,10 +513,6 @@ function toggleOpen(): void {
   --akari-energy-radius: var(--_card-radius);
 }
 
-.akari-dependency-list--luminous .akari-dependency-list__card::after {
-  opacity: 1;
-}
-
 .akari-dependency-list--luminous .akari-dependency-list__surface {
   position: relative;
   z-index: 1;
@@ -514,20 +521,43 @@ function toggleOpen(): void {
 
 .akari-dependency-list--luminous .akari-dependency-list__tile {
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-dependency-list--luminous
+  .akari-dependency-list__tile {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 30%, transparent);
 }
 
 .akari-dependency-list--luminous .akari-dependency-list__pill {
   background: linear-gradient(
-    135deg var(--akari-in-oklab),
-    var(--md-sys-color-surface-container-low, #f7f2fa),
-    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container, #f3edf7))
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
-    0 3px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-dependency-list--luminous
+  .akari-dependency-list__pill {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container-low, #1d1b20)),
+    color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-surface-container, #211f26))
+  );
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 42%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 48%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -537,7 +567,8 @@ function toggleOpen(): void {
   .akari-dependency-list__collapse-inner,
   .akari-dependency-list__chevron-wrap,
   .akari-dependency-list__chevron,
-  .akari-dependency-list__tile {
+  .akari-dependency-list__tile,
+  .akari-dependency-list__pill {
     transition: none;
   }
 }

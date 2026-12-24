@@ -1,8 +1,27 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
-import { createSSRApp, defineComponent, h, type VNode } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, nextTick, ref, type VNode } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+beforeEach(() => {
+  if (typeof HTMLElement.prototype.attachInternals !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+      configurable: true,
+      value() {
+        return {
+          states: new Set<string>(),
+          setValidity() {},
+          setFormValue() {},
+          checkValidity: () => true,
+          reportValidity: () => true,
+        }
+      },
+    })
+  }
+})
 
 import {
   provideUiContext,
@@ -276,7 +295,7 @@ describe('ImagePreview', () => {
 
   it('keeps zero coupling and retains upstream reliability features', () => {
     const source = readFileSync(
-      new URL('../../src/primitives/ImagePreview.vue', import.meta.url),
+      resolve(process.cwd(), 'src/primitives/ImagePreview.vue'),
       'utf-8',
     )
     expect(source).not.toContain('vitepress')
@@ -336,5 +355,77 @@ describe('ImagePreview', () => {
       { variants: { ImagePreview: { type: 'invalid' as never } } },
     )
     expect(html).toContain('data-type="tinted"')
+  })
+
+  it('switches dynamically across tinted, luminous, and neutral variants via reactive provideUiVariants', async () => {
+    const variants = ref<AkariVariantMap>({ ImagePreview: { type: 'tinted' } })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiVariants(variants)
+          return () =>
+            h(ImagePreview, {
+              src: '/img/hero.png',
+              alt: 'Hero',
+              meta: { width: 800, height: 400, color: '#3366ff' },
+            })
+        },
+      }),
+    )
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    app.mount(container)
+
+    try {
+      const root = container.querySelector('.akari-image-preview') as HTMLElement
+      const trigger = container.querySelector('.akari-image-preview__trigger') as HTMLElement
+      expect(root.getAttribute('data-type')).toBe('tinted')
+      expect(trigger.style.getPropertyValue('--akari-media-color')).toBe('#3366ff')
+
+      variants.value = { ImagePreview: { type: 'luminous' } }
+      await nextTick()
+      expect(root.getAttribute('data-type')).toBe('luminous')
+      expect(root.hasAttribute('data-akari-energy')).toBe(true)
+      expect(trigger.style.getPropertyValue('--akari-media-color')).toBe('')
+
+      variants.value = { ImagePreview: { type: 'neutral' } }
+      await nextTick()
+      expect(root.getAttribute('data-type')).toBe('neutral')
+      expect(root.hasAttribute('data-akari-energy')).toBe(false)
+      expect(trigger.style.getPropertyValue('--akari-media-color')).toBe('')
+    } finally {
+      app.unmount()
+      container.remove()
+    }
+  })
+
+  it('keeps luminous trigger calm at rest with matched 3-shadow tuples in light and dark modes', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/primitives/ImagePreview.vue'),
+      'utf-8',
+    )
+    const start = source.indexOf(".akari-image-preview[data-type='luminous'] .akari-image-preview__trigger {")
+    const end = source.indexOf('.akari-image-preview__thumb-loading', start)
+    const block = source.slice(start, end)
+
+    expect(block).not.toContain('in srgb')
+    expect(block).toContain(':active')
+    expect(block).toContain(":is([scheme='dark'], [data-theme='dark'], .dark)")
+    expect(block).toContain('color-mix(in oklab, #ffffff 18%, transparent)')
+    expect(block).toContain('color-mix(in oklab, #ffffff 26%, transparent)')
+    expect(block).not.toContain('var(--akari-energy-base) 28%')
+    expect(block).not.toContain('var(--akari-energy-shift) 20%')
+    expect(block).toContain('--md-sys-motion-spring-default-effects')
+    expect(block).toContain('--md-sys-motion-spring-fast-spatial')
+
+    const shadowDeclarations = [...block.matchAll(/box-shadow:([\s\S]*?);/g)].map(
+      (m) => m[1] ?? '',
+    )
+    expect(shadowDeclarations).toHaveLength(6)
+    for (const decl of shadowDeclarations) {
+      const layers = decl.split(/,\s*(?=(?:inset|0)\b)/)
+      expect(layers).toHaveLength(3)
+    }
   })
 })

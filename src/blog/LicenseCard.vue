@@ -126,8 +126,12 @@ const permalinkIsExternal = computed(
   gap: 10px;
   margin-block: 24px;
   padding: 16px 20px;
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-large-increased, 20px);
   color: var(--md-sys-color-on-surface, #1d1b20);
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1));
 }
 
 .akari-license-card--type-tonal {

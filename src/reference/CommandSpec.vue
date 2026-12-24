@@ -214,7 +214,7 @@ const hasSlot = computed(() => Boolean(slots.default))
     :data-syntax="effectiveSyntax"
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
-    :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'luminous' ? 'quiet' : undefined"
     :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <p v-if="resolvedBadges.length" class="akari-command-spec__meta">
@@ -325,6 +325,10 @@ const hasSlot = computed(() => Boolean(slots.default))
 .akari-command-spec {
   margin: var(--akari-ui-command-spec-margin, 8px 0 16px);
   color: var(--md-sys-color-on-surface, #1d1b20);
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    padding var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
 .akari-command-spec--card {
@@ -332,6 +336,11 @@ const hasSlot = computed(() => Boolean(slots.default))
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
   border-radius: var(--akari-ui-command-spec-radius, var(--md-sys-shape-corner-large, 20px));
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-command-spec--card {
+  border-color: var(--md-sys-color-outline-variant, #49454f);
+  background: var(--md-sys-color-surface-container-low, #1d1b20);
 }
 
 .akari-command-spec--inline {
@@ -344,7 +353,9 @@ const hasSlot = computed(() => Boolean(slots.default))
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
   --akari-energy-radius: var(--akari-ui-command-spec-radius, var(--md-sys-shape-corner-large, 20px));
   padding: var(--akari-ui-command-spec-padding, 14px 18px);
+  border: none;
   border-radius: var(--akari-ui-command-spec-radius, var(--md-sys-shape-corner-large, 20px));
+  background: transparent;
 }
 
 .akari-command-spec--luminous > * {
@@ -355,6 +366,10 @@ const hasSlot = computed(() => Boolean(slots.default))
 .akari-command-spec--luminous .akari-command-spec__badge {
   border-color: transparent;
   box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-command-spec--luminous .akari-command-spec__badge {
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent);
 }
 
 .akari-command-spec__meta {
@@ -377,6 +392,10 @@ const hasSlot = computed(() => Boolean(slots.default))
   font-size: 0.75rem;
   line-height: 1.65;
   white-space: nowrap;
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
 }
 
 .akari-command-spec__badge-icon {
@@ -385,25 +404,25 @@ const hasSlot = computed(() => Boolean(slots.default))
 }
 
 .akari-command-spec__badge--tone-primary {
-  border-color: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 35%, transparent);
+  border-color: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 35%, transparent);
   background: var(--md-sys-color-primary-container, #eaddff);
   color: var(--md-sys-color-on-primary-container, #21005d);
 }
 
 .akari-command-spec__badge--tone-secondary {
-  border-color: color-mix(in srgb, var(--md-sys-color-secondary, #625b71) 35%, transparent);
+  border-color: color-mix(in oklab, var(--md-sys-color-secondary, #625b71) 35%, transparent);
   background: var(--md-sys-color-secondary-container, #e8def8);
   color: var(--md-sys-color-on-secondary-container, #1d192b);
 }
 
 .akari-command-spec__badge--tone-tertiary {
-  border-color: color-mix(in srgb, var(--md-sys-color-tertiary, #7d5260) 35%, transparent);
+  border-color: color-mix(in oklab, var(--md-sys-color-tertiary, #7d5260) 35%, transparent);
   background: var(--md-sys-color-tertiary-container, #ffd8e4);
   color: var(--md-sys-color-on-tertiary-container, #31111d);
 }
 
 .akari-command-spec__badge--tone-error {
-  border-color: color-mix(in srgb, var(--md-sys-color-error, #b3261e) 35%, transparent);
+  border-color: color-mix(in oklab, var(--md-sys-color-error, #b3261e) 35%, transparent);
   background: var(--md-sys-color-error-container, #f9dedc);
   color: var(--md-sys-color-on-error-container, #410e0b);
 }
@@ -468,7 +487,7 @@ const hasSlot = computed(() => Boolean(slots.default))
   position: relative;
   border-radius: 4px;
   cursor: help;
-  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration: underline dotted color-mix(in oklab, currentColor 45%, transparent);
   text-underline-offset: 3px;
   transition: background-color
     var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
@@ -477,7 +496,7 @@ const hasSlot = computed(() => Boolean(slots.default))
 .akari-command-spec__param:hover,
 .akari-command-spec__param:focus-visible,
 .akari-command-spec__param.is-active {
-  background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 22%, transparent);
+  background: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 22%, transparent);
   outline: none;
 }
 
@@ -599,6 +618,8 @@ const hasSlot = computed(() => Boolean(slots.default))
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .akari-command-spec,
+  .akari-command-spec__badge,
   .akari-command-spec__param,
   .akari-command-spec__tip {
     transition: none;
