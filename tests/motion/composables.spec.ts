@@ -157,7 +157,7 @@ describe('usePointerLight', () => {
     inner.value!.dispatchEvent(makePointerEvent('pointermove', 'touch', 100, 90))
     expect(rafCallbacks.length).toBe(0)
 
-    // Mouse/pen move near edge writes rim-sweep coordinates, angle, and span in rAF
+    // Mouse/pen move near edge writes contour rim-glow coordinates in rAF
     inner.value!.dispatchEvent(makePointerEvent('pointermove', 'pen', 100, 90))
     expect(rafCallbacks.length).toBe(1)
     rafCallbacks.shift()!(16)
@@ -166,7 +166,6 @@ describe('usePointerLight', () => {
     expect(inner.value!.style.getPropertyValue('--akari-light-y')).toBe('30px')
     expect(inner.value!.style.getPropertyValue('--akari-light-edge-x')).toBe('50px')
     expect(inner.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('40px')
-    expect(inner.value!.style.getPropertyValue('--akari-light-angle')).toBe('180deg')
     expect(outer.value!.style.getPropertyValue('--akari-light-x')).toBe('90px')
     expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('70px')
     expect(Number.parseInt(inner.value!.style.getPropertyValue('--akari-light-alpha'), 10)).toBeGreaterThan(0)
@@ -178,7 +177,7 @@ describe('usePointerLight', () => {
     expect(outerRectSpy).toHaveBeenCalledTimes(1)
     expect(innerRectSpy).toHaveBeenCalledTimes(1)
 
-    // Subsequent frame outside outer left edge clamps edge coordinates, rotates -90deg, and reuses cached rects
+    // Subsequent frame outside outer left edge clamps edge coordinates and reuses cached rects
     surface.value!.dispatchEvent(makePointerEvent('pointermove', 'mouse', -10, 70))
     expect(rafCallbacks.length).toBe(1)
     rafCallbacks.shift()!(32)
@@ -187,9 +186,6 @@ describe('usePointerLight', () => {
     expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('50px')
     expect(outer.value!.style.getPropertyValue('--akari-light-edge-x')).toBe('0px')
     expect(outer.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('50px')
-    expect(outer.value!.style.getPropertyValue('--akari-light-angle')).toBe('-90deg')
-    expect(Number.parseFloat(outer.value!.style.getPropertyValue('--akari-light-span'))).toBeGreaterThanOrEqual(0.32)
-    expect(Number.parseFloat(outer.value!.style.getPropertyValue('--akari-light-span'))).toBeLessThanOrEqual(1)
     expect(outer.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     expect(outerRectSpy).toHaveBeenCalledTimes(1)
     expect(innerRectSpy).toHaveBeenCalledTimes(1)
@@ -256,11 +252,11 @@ describe('usePointerLight', () => {
       return ev
     }
 
-    // Brush top edge -> active at 0deg
+    // Brush top edge -> active
     big.value!.dispatchEvent(makeMove(300, 4))
     rafCallbacks.shift()!(16)
     expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
-    expect(big.value!.style.getPropertyValue('--akari-light-angle')).toBe('0deg')
+    expect(big.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('0px')
 
     // Move to dead center -> turns off cleanly
     big.value!.dispatchEvent(makeMove(300, 200))

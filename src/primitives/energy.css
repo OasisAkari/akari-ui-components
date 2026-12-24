@@ -5,10 +5,11 @@
  * Design & performance principles (Google AI-Era + M3E):
  * - Restrained tonal presence at rest: calm M3E surfaces with subtle physical
  *   3D relief (top specular lip + bottom bevel) and zero colored outline borders.
- * - Edge-snapped rim sweep (`::before`, z-index -2): zero `filter: blur()` and
- *   zero circular halo ball — active `[data-akari-lit-active]` surfaces mount a
- *   slim rotated elliptical ribbon that hugs straight edges & rounded corners
- *   strictly via GPU `translate3d`, `rotate`, `scaleX`, and `opacity`.
+ * - Contour-following outward rim glow (`::before`, z-index -2): shaped by the
+ *   surface's own `border-radius: inherit` (`inset: -3px` / `-3.5px` aurora) and
+ *   lit strictly while `[data-akari-lit-active]` by a localized `no-repeat`
+ *   radial spot diffused softly outward so corners glow concentrically instead
+ *   of along a straight tangent bar.
  * - Crisp `1.5px` rim-only bevel gleam (`::after`, z-index -1): no interior
  *   spotlight wash and no `@property` transition lag.
  *
@@ -98,18 +99,6 @@
   initial-value: 0px;
 }
 
-@property --akari-light-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@property --akari-light-span {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 1;
-}
-
 @property --akari-light-opacity {
   syntax: '<number>';
   inherits: false;
@@ -181,25 +170,18 @@
   }
 }
 
-/* Shared borderless outward rim-sweep + tactile 3D embossed surface. */
+/* Shared borderless contour rim-glow + tactile 3D embossed surface. */
 [data-akari-energy-surface] {
   --_energy-bg: var(
     --akari-energy-surface-bg,
     var(--md-sys-color-surface-container-low, #f7f2fa)
   );
   --_energy-radius: var(--akari-energy-radius, 20px);
-  --_ribbon-w: var(--akari-energy-ribbon-width, 210px);
-  --_ribbon-h: var(--akari-energy-ribbon-height, 20px);
   position: relative;
   isolation: isolate;
   border: none;
   background: transparent;
   overflow: visible;
-}
-
-[data-akari-energy-surface='aurora'] {
-  --_ribbon-w: var(--akari-energy-ribbon-width, 250px);
-  --_ribbon-h: var(--akari-energy-ribbon-height, 24px);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) [data-akari-energy-surface] {
@@ -209,7 +191,7 @@
   );
 }
 
-/* Layer 1 (`::before`, z-index -2): Slim edge-snapped GPU rim-sweep ribbon. */
+/* Layer 1 (`::before`, z-index -2): Contour-following outward rim glow. */
 [data-akari-energy-surface]::before {
   content: none;
 }
@@ -220,46 +202,41 @@
 )::before {
   --akari-light-edge-x: inherit;
   --akari-light-edge-y: inherit;
-  --akari-light-angle: inherit;
-  --akari-light-span: inherit;
   --akari-light-opacity: inherit;
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--_ribbon-w);
-  height: var(--_ribbon-h);
+  inset: -3px;
   z-index: -2;
-  border-radius: 999px;
+  border-radius: inherit;
   pointer-events: none;
-  will-change: transform, opacity;
   opacity: var(--akari-light-opacity, 0);
-  transform: translate3d(
-      calc(var(--akari-light-edge-x, 0px) - 50%),
-      calc(var(--akari-light-edge-y, 0px) - 50%),
-      0
-    )
-    rotate(var(--akari-light-angle, 0deg)) scaleX(var(--akari-light-span, 1));
+  filter: blur(6px);
   background: radial-gradient(
-    ellipse closest-side,
-    color-mix(in oklab, var(--akari-energy-shift) 34%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 16%, transparent) 42%,
-    color-mix(in oklab, var(--akari-energy-base) 5%, transparent) 72%,
-    transparent 96%
-  );
+      circle closest-side,
+      color-mix(in oklab, var(--akari-energy-shift) 52%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 24%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 8%, transparent) 74%,
+      transparent 100%
+    )
+    calc(var(--akari-light-edge-x, -999px) - 87px)
+    calc(var(--akari-light-edge-y, -999px) - 87px) / 180px 180px no-repeat;
 }
 
 :is(
   [data-akari-energy-surface='aurora'][data-akari-lit-active],
   [data-akari-lit-active] > [data-akari-energy-surface='aurora']
 )::before {
+  inset: -3.5px;
+  filter: blur(7px);
   background: radial-gradient(
-    ellipse closest-side,
-    color-mix(in oklab, var(--akari-energy-shift) 42%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 20%, transparent) 42%,
-    color-mix(in oklab, var(--akari-energy-base) 7%, transparent) 72%,
-    transparent 96%
-  );
+      circle closest-side,
+      color-mix(in oklab, var(--akari-energy-shift) 60%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 28%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 10%, transparent) 74%,
+      transparent 100%
+    )
+    calc(var(--akari-light-edge-x, -999px) - 101.5px)
+    calc(var(--akari-light-edge-y, -999px) - 101.5px) / 210px 210px no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -268,12 +245,14 @@
     [data-akari-lit-active] > [data-akari-energy-surface]
   )::before {
   background: radial-gradient(
-    ellipse closest-side,
-    color-mix(in oklab, var(--akari-energy-shift) 44%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 22%, transparent) 42%,
-    color-mix(in oklab, var(--akari-energy-base) 7%, transparent) 72%,
-    transparent 96%
-  );
+      circle closest-side,
+      color-mix(in oklab, var(--akari-energy-shift) 62%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 30%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 10%, transparent) 74%,
+      transparent 100%
+    )
+    calc(var(--akari-light-edge-x, -999px) - 87px)
+    calc(var(--akari-light-edge-y, -999px) - 87px) / 180px 180px no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -282,12 +261,14 @@
     [data-akari-lit-active] > [data-akari-energy-surface='aurora']
   )::before {
   background: radial-gradient(
-    ellipse closest-side,
-    color-mix(in oklab, var(--akari-energy-shift) 52%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 26%, transparent) 42%,
-    color-mix(in oklab, var(--akari-energy-base) 9%, transparent) 72%,
-    transparent 96%
-  );
+      circle closest-side,
+      color-mix(in oklab, var(--akari-energy-shift) 70%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 34%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 12%, transparent) 74%,
+      transparent 100%
+    )
+    calc(var(--akari-light-edge-x, -999px) - 101.5px)
+    calc(var(--akari-light-edge-y, -999px) - 101.5px) / 210px 210px no-repeat;
 }
 
 /* Keyboard focus fallback when no pointer event has excited the surface. */
@@ -297,22 +278,20 @@
 ):not([data-akari-lit-active])::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 50%;
-  width: var(--_ribbon-w);
-  height: var(--_ribbon-h);
+  inset: -3px;
   z-index: -2;
-  border-radius: 999px;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0.7;
-  transform: translate3d(-50%, -50%, 0);
+  filter: blur(6px);
   background: radial-gradient(
-    ellipse closest-side,
-    color-mix(in oklab, var(--akari-energy-shift) 34%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 16%, transparent) 42%,
-    color-mix(in oklab, var(--akari-energy-base) 5%, transparent) 72%,
-    transparent 96%
-  );
+      circle closest-side,
+      color-mix(in oklab, var(--akari-energy-shift) 52%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 24%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 8%, transparent) 74%,
+      transparent 100%
+    )
+    50% -87px / 180px 180px no-repeat;
 }
 
 /* Layer 2 (`::after`, z-index -1): Calm M3E tonal body + subtle 3D relief. */

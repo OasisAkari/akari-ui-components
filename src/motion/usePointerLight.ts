@@ -38,8 +38,6 @@ interface WrittenLight {
   y?: number
   ex?: number
   ey?: number
-  angle?: number
-  span?: number
   alpha?: number
   mid?: number
   sheen?: number
@@ -55,9 +53,8 @@ function isVtCapturing(): boolean {
 
 /**
  * Tracks mouse/pen pointer position in a batched read-before-write rAF loop and
- * writes `--akari-light-x` / `--akari-light-y`, perimeter-snapped rim-sweep
- * coordinates & tangent orientation (`--akari-light-edge-x`,
- * `--akari-light-edge-y`, `--akari-light-angle`, `--akari-light-span`), and
+ * writes `--akari-light-x` / `--akari-light-y`, perimeter-snapped rim-glow
+ * coordinates (`--akari-light-edge-x`, `--akari-light-edge-y`), and
  * proximity-eased excitation intensities onto surfaces whose edges are brushed
  * by the pointer. Pauses automatically while `data-akari-vt-capturing` is active.
  */
@@ -268,11 +265,6 @@ export function usePointerLight(
       const cyCard = Math.min(Math.max(rawLy, rCard), H - rCard)
       const ex = Math.round((cxCard + nx * rCard) * 2) / 2
       const ey = Math.round((cyCard + ny * rCard) * 2) / 2
-      const angle = Math.round(Math.atan2(nx, -ny) * (180 / Math.PI) * 10) / 10
-      const edgeLen = Math.abs(ny) * W + Math.abs(nx) * H
-      const baseSpan = Math.min(1, Math.max(0.32, (edgeLen - rCard * 0.8) / 220))
-      const cornerAtten = 1 - 0.72 * (2 * Math.abs(nx) * Math.abs(ny))
-      const span = Math.round(Math.max(0.24, baseSpan * cornerAtten) * 100) / 100
       const alpha = Math.round(eased * 78)
       const mid = Math.round(eased * 44)
       const sheen = Math.round(eased * 180) / 10
@@ -280,8 +272,6 @@ export function usePointerLight(
 
       if (prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)
       if (prev.ey !== ey) style.setProperty('--akari-light-edge-y', `${ey}px`)
-      if (prev.angle !== angle) style.setProperty('--akari-light-angle', `${angle}deg`)
-      if (prev.span !== span) style.setProperty('--akari-light-span', `${span}`)
       if (prev.alpha !== alpha) style.setProperty('--akari-light-alpha', `${alpha}%`)
       if (prev.mid !== mid) style.setProperty('--akari-light-mid', `${mid}%`)
       if (prev.sheen !== sheen) style.setProperty('--akari-light-sheen', `${sheen.toFixed(1)}%`)
@@ -290,7 +280,7 @@ export function usePointerLight(
       if (!litSet.has(element)) {
         element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
       }
-      lastWritten.set(element, { x: lx, y: ly, ex, ey, angle, span, alpha, mid, sheen, opacity })
+      lastWritten.set(element, { x: lx, y: ly, ex, ey, alpha, mid, sheen, opacity })
       nextLit.add(element)
     }
 

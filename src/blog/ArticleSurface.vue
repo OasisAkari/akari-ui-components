@@ -279,8 +279,6 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   --akari-light-y: inherit;
   --akari-light-edge-x: inherit;
   --akari-light-edge-y: inherit;
-  --akari-light-angle: inherit;
-  --akari-light-span: inherit;
   --akari-light-alpha: inherit;
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
