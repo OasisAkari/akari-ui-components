@@ -1141,22 +1141,15 @@ watch(
 
 .bm-morph-stage {
   position: relative;
+  padding: 22px 24px;
   transition:
     background-color var(--md-sys-motion-spring-slow-effects, 360ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     border-color var(--md-sys-motion-spring-default-effects, 240ms cubic-bezier(0.34, 0.8, 0.34, 1));
 }
 
 .bm-morph-stage--detail {
-  background: color-mix(
-    in srgb,
-    var(--bm-stage-accent, var(--wb-primary)) 8%,
-    var(--wb-surface)
-  );
-  border-color: color-mix(
-    in srgb,
-    var(--bm-stage-accent, var(--wb-primary)) 26%,
-    var(--wb-outline-variant)
-  );
+  background: var(--wb-surface);
+  border-color: var(--wb-outline-variant);
 }
 
 .bm-article-para {

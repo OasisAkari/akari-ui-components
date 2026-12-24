@@ -492,18 +492,35 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 .akari-article-header--type-aurora .akari-article-header__hero {
   --akari-ui-hero-energy: var(--_accent);
+  --akari-ui-hero-text-color: var(--md-sys-color-surface-container-low, #f7f2fa);
+  --akari-ui-hero-media-color: color-mix(
+    in oklab,
+    var(--_accent) 8%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header--type-aurora
+  .akari-article-header__hero {
+  --akari-ui-hero-text-color: var(--md-sys-color-surface-container, #211f26);
+  --akari-ui-hero-media-color: color-mix(
+    in oklab,
+    var(--_accent) 10%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
 }
 
 .akari-article-header--type-aurora .akari-article-header__chip {
   border-color: transparent;
   background: linear-gradient(
     135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 18%, transparent)
+    color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 12%, transparent)
   );
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 52%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 12%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 48%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
 }
 
 .akari-article-header--type-aurora .akari-article-header__chip:hover {

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_LIT_SELECTOR,
   LIT_ACTIVE_ATTRIBUTE,
+  LIT_HOVER_ATTRIBUTE,
   POINTER_HOVER_ATTRIBUTE,
   useContainerTransform,
   usePointerLight,
@@ -84,6 +85,7 @@ describe('usePointerLight', () => {
   it('is SSR-safe and exposes default constants', async () => {
     expect(POINTER_HOVER_ATTRIBUTE).toBe('data-akari-hover')
     expect(LIT_ACTIVE_ATTRIBUTE).toBe('data-akari-lit-active')
+    expect(LIT_HOVER_ATTRIBUTE).toBe('data-akari-lit-hover')
     expect(DEFAULT_LIT_SELECTOR).toBe('[data-akari-lit]')
 
     const App = defineComponent({
@@ -252,17 +254,26 @@ describe('usePointerLight', () => {
       return ev
     }
 
-    // Brush top edge -> active
+    // Brush top edge -> both soft hover glow and rim sweep active
     big.value!.dispatchEvent(makeMove(300, 4))
     rafCallbacks.shift()!(16)
+    expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
     expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(Number.parseFloat(big.value!.style.getPropertyValue('--akari-light-soft'))).toBeGreaterThan(1)
     expect(big.value!.style.getPropertyValue('--akari-light-edge-y')).toBe('0px')
 
-    // Move to dead center -> turns off cleanly
+    // Move to dead center -> rim sweep turns off cleanly while soft hover glow stays active at 1
     big.value!.dispatchEvent(makeMove(300, 200))
     rafCallbacks.shift()!(32)
+    expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('1')
     expect(big.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
     expect(big.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
+
+    // Leave surface -> both soft hover glow and rim sweep reset
+    surface.value!.dispatchEvent(new Event('pointerleave'))
+    expect(big.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(big.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
   })
 })
 

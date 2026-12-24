@@ -99,7 +99,7 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
     <div
       :ref="(el) => setAnchor(surfaceAnchor, el)"
       class="akari-article-surface__plate"
-      :data-akari-energy-surface="resolvedType === 'luminous' ? 'aurora' : undefined"
+      :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
       aria-hidden="true"
     ></div>
 
@@ -141,22 +141,24 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 
 .akari-article-surface__ambient {
   position: absolute;
-  inset: -24px;
+  inset: -10px;
   z-index: 0;
-  border-radius: 36px;
+  border-radius: calc(var(--akari-article-surface-radius) + 10px);
   pointer-events: none;
   background: radial-gradient(
-    ellipse 80% 65% at 50% 18%,
-    color-mix(in srgb, var(--_surface-accent) 16%, transparent) 0%,
-    transparent 74%
+    ellipse 46% 34% at 50% 34%,
+    color-mix(in oklab, var(--_surface-accent) 8%, transparent) 0%,
+    color-mix(in oklab, var(--_surface-accent) 2.5%, transparent) 54%,
+    transparent 100%
   );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-surface__ambient {
   background: radial-gradient(
-    ellipse 80% 65% at 50% 18%,
-    color-mix(in srgb, var(--_surface-accent) 22%, transparent) 0%,
-    transparent 76%
+    ellipse 46% 34% at 50% 34%,
+    color-mix(in oklab, var(--_surface-accent) 11%, transparent) 0%,
+    color-mix(in oklab, var(--_surface-accent) 3.5%, transparent) 54%,
+    transparent 100%
   );
 }
 
@@ -220,63 +222,20 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   background: var(--md-sys-color-surface, #141218);
 }
 
-/* Variant: luminous (borderless multi-lobed aurora halo + cursor 3D emboss) */
+/* Variant: luminous (borderless calm energy sheet + cursor 3D emboss) */
 .akari-article-surface--type-luminous {
   --akari-energy-source: var(--_surface-accent);
   --akari-energy-radius: var(--akari-article-surface-radius);
 }
 
 .akari-article-surface--type-luminous .akari-article-surface__ambient {
-  inset: -36px;
-  border-radius: 48px;
-  background:
-    radial-gradient(
-      ellipse 56% 52% at 16% 14%,
-      color-mix(in oklab, var(--akari-energy-base) 11%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-base) 3.5%, transparent) 38%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 54% 48% at 86% 18%,
-      color-mix(in oklab, var(--akari-energy-shift) 11%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 3.5%, transparent) 38%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 48% 42% at 50% 6%,
-      color-mix(in oklab, var(--akari-energy-spark) 9%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 2.5%, transparent) 40%,
-      transparent 70%
-    );
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-article-surface--type-luminous
-  .akari-article-surface__ambient {
-  background:
-    radial-gradient(
-      ellipse 56% 52% at 16% 14%,
-      color-mix(in oklab, var(--akari-energy-base) 14%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 38%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 54% 48% at 86% 18%,
-      color-mix(in oklab, var(--akari-energy-shift) 13%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 4.5%, transparent) 38%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 48% 42% at 50% 6%,
-      color-mix(in oklab, var(--akari-energy-spark) 11%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 3.5%, transparent) 40%,
-      transparent 70%
-    );
+  display: none;
 }
 
 .akari-article-surface--type-luminous .akari-article-surface__plate {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-soft: inherit;
   --akari-light-edge-x: inherit;
   --akari-light-edge-y: inherit;
   --akari-light-alpha: inherit;
@@ -328,7 +287,7 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 
 @media (max-width: 640px) {
   .akari-article-surface__ambient {
-    inset: -14px;
+    inset: -6px;
   }
 
   .akari-article-surface__content {

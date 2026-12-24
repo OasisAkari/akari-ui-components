@@ -15,6 +15,9 @@ export const POINTER_HOVER_ATTRIBUTE = 'data-akari-hover'
 /** Set on lit surfaces while under or near the pointer so idle elements skip active layers. */
 export const LIT_ACTIVE_ATTRIBUTE = 'data-akari-lit-active'
 
+/** Set on lit surfaces while the pointer hovers or approaches them (soft surface glow). */
+export const LIT_HOVER_ATTRIBUTE = 'data-akari-lit-hover'
+
 /** Default selector matching surfaces whose pattern lights up under the pointer. */
 export const DEFAULT_LIT_SELECTOR = '[data-akari-lit]'
 
@@ -36,6 +39,7 @@ export interface PointerLightOptions {
 interface WrittenLight {
   x?: number
   y?: number
+  soft?: number
   ex?: number
   ey?: number
   alpha?: number
@@ -73,6 +77,7 @@ export function usePointerLight(
   const tracked = new Set<HTMLElement>()
   const rectCache = new Map<HTMLElement, DOMRect>()
   const litSet = new Set<HTMLElement>()
+  const hoveredSet = new Set<HTMLElement>()
   const lastWritten = new WeakMap<HTMLElement, WrittenLight>()
   let rectsDirty = true
   let lastRectReadAt = 0
@@ -83,19 +88,27 @@ export function usePointerLight(
     rectsDirty = true
   }
 
-  function resetLightIntensity(element: HTMLElement): void {
+  function resetRimIntensity(element: HTMLElement): void {
     element.removeAttribute(LIT_ACTIVE_ATTRIBUTE)
     element.style.setProperty('--akari-light-alpha', '0%')
     element.style.setProperty('--akari-light-mid', '0%')
     element.style.setProperty('--akari-light-sheen', '0%')
     element.style.setProperty('--akari-light-opacity', '0')
+  }
+
+  function resetLightIntensity(element: HTMLElement): void {
+    resetRimIntensity(element)
+    element.removeAttribute(LIT_HOVER_ATTRIBUTE)
+    element.style.setProperty('--akari-light-soft', '0')
     lastWritten.delete(element)
   }
 
   function clearLit(): void {
-    for (const element of litSet) {
+    const active = new Set<HTMLElement>([...hoveredSet, ...litSet])
+    for (const element of active) {
       resetLightIntensity(element)
     }
+    hoveredSet.clear()
     litSet.clear()
   }
 
@@ -146,7 +159,9 @@ export function usePointerLight(
       if (!element.isConnected) {
         tracked.delete(element)
         rectCache.delete(element)
-        if (litSet.delete(element)) {
+        const wasLit = litSet.delete(element)
+        const wasHovered = hoveredSet.delete(element)
+        if (wasLit || wasHovered) {
           resetLightIntensity(element)
         }
         continue
@@ -185,6 +200,7 @@ export function usePointerLight(
     const hasViewport = vw > 0 && vh > 0
 
     const nextLit = new Set<HTMLElement>()
+    const nextHovered = new Set<HTMLElement>()
     for (const element of tracked) {
       let box = rectCache.get(element)
       if (!box) {
@@ -239,7 +255,7 @@ export function usePointerLight(
       const vLen = Math.hypot(vx, vy)
       const inDepth = outDist > 0 ? 0 : Math.max(0, rNav - vLen)
 
-      const t =
+      const edgeT =
         outDist > 0
           ? proximityPx > 0
             ? Math.max(0, 1 - outDist / proximityPx)
@@ -247,14 +263,45 @@ export function usePointerLight(
           : innerBand > 0
             ? Math.max(0, 1 - inDepth / innerBand)
             : 0
-      const eased = t * t * (3 - 2 * t)
+      const edgeEased = edgeT * edgeT * (3 - 2 * edgeT)
 
-      if (eased <= 0.004) {
-        if (litSet.has(element)) {
+      const softT =
+        outDist > 0
+          ? proximityPx > 0
+            ? Math.max(0, 1 - outDist / proximityPx)
+            : 0
+          : 1
+      const softBase = softT * softT * (3 - 2 * softT)
+      const soft = Math.round(softBase * (1 + 0.22 * edgeEased) * 100) / 100
+
+      if (soft <= 0.004) {
+        if (hoveredSet.has(element) || litSet.has(element)) {
           resetLightIntensity(element)
         } else {
           lastWritten.set(element, { ...prev, x: lx, y: ly })
         }
+        continue
+      }
+
+      if (prev.soft !== soft) style.setProperty('--akari-light-soft', `${soft}`)
+      if (!hoveredSet.has(element)) {
+        element.setAttribute(LIT_HOVER_ATTRIBUTE, '')
+      }
+      nextHovered.add(element)
+
+      if (edgeEased <= 0.004) {
+        if (litSet.has(element)) {
+          resetRimIntensity(element)
+        }
+        lastWritten.set(element, {
+          x: lx,
+          y: ly,
+          soft,
+          alpha: 0,
+          mid: 0,
+          sheen: 0,
+          opacity: 0,
+        })
         continue
       }
 
@@ -265,10 +312,10 @@ export function usePointerLight(
       const cyCard = Math.min(Math.max(rawLy, rCard), H - rCard)
       const ex = Math.round((cxCard + nx * rCard) * 2) / 2
       const ey = Math.round((cyCard + ny * rCard) * 2) / 2
-      const alpha = Math.round(eased * 78)
-      const mid = Math.round(eased * 44)
-      const sheen = Math.round(eased * 180) / 10
-      const opacity = Math.round(eased * 100) / 100
+      const alpha = Math.round(edgeEased * 68)
+      const mid = Math.round(edgeEased * 38)
+      const sheen = Math.round(edgeEased * 150) / 10
+      const opacity = Math.round(edgeEased * 100) / 100
 
       if (prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)
       if (prev.ey !== ey) style.setProperty('--akari-light-edge-y', `${ey}px`)
@@ -280,18 +327,31 @@ export function usePointerLight(
       if (!litSet.has(element)) {
         element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
       }
-      lastWritten.set(element, { x: lx, y: ly, ex, ey, alpha, mid, sheen, opacity })
+      lastWritten.set(element, { x: lx, y: ly, soft, ex, ey, alpha, mid, sheen, opacity })
       nextLit.add(element)
     }
 
     for (const element of litSet) {
       if (!nextLit.has(element)) {
+        if (nextHovered.has(element)) {
+          resetRimIntensity(element)
+        } else {
+          resetLightIntensity(element)
+        }
+      }
+    }
+    for (const element of hoveredSet) {
+      if (!nextHovered.has(element)) {
         resetLightIntensity(element)
       }
     }
     litSet.clear()
     for (const element of nextLit) {
       litSet.add(element)
+    }
+    hoveredSet.clear()
+    for (const element of nextHovered) {
+      hoveredSet.add(element)
     }
   }
 
