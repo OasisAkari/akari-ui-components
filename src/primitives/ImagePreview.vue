@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { AkariMediaMeta } from '../core'
 
-export type ImagePreviewType = 'tinted' | 'neutral'
+export type ImagePreviewType = 'tinted' | 'neutral' | 'luminous'
 
 export type ImagePreviewProps = {
   /** The picture the preview opens. Optional when wrapping a slotted `<img>`. */
@@ -24,7 +24,7 @@ export type ImagePreviewProps = {
   type?: ImagePreviewType
 }
 
-const IMAGE_PREVIEW_TYPES = ['tinted', 'neutral'] as const
+const IMAGE_PREVIEW_TYPES = ['tinted', 'neutral', 'luminous'] as const
 </script>
 
 <script setup lang="ts">
@@ -124,7 +124,7 @@ const imageMeta = computed<MediaMeta | null>(() => {
   return effectiveMetaKey.value ? uiContext.value.resolveMediaMeta(effectiveMetaKey.value) : null
 })
 
-const useTint = computed(() => resolvedType.value === 'tinted')
+const useTint = computed(() => resolvedType.value === 'tinted' || resolvedType.value === 'luminous')
 
 const thumbState = computed(() =>
   thumbLoaded.value || !mounted.value ? 'loaded' : 'loading',
@@ -918,6 +918,28 @@ onBeforeUnmount(() => {
   cursor: progress;
 }
 
+.akari-image-preview[data-type='luminous'] {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+}
+
+.akari-image-preview[data-type='luminous'] .akari-image-preview__trigger {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 42%, transparent),
+    0 10px 26px -10px color-mix(in oklab, var(--akari-energy-base) 28%, transparent),
+    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+  transition:
+    box-shadow var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-image-preview[data-type='luminous'] .akari-image-preview__trigger:is(:hover, :focus-visible) {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 52%, transparent),
+    0 16px 34px -10px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent),
+    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 28%, transparent);
+}
+
 .akari-image-preview__thumb-loading {
   position: absolute;
   inset: 0;
@@ -1198,6 +1220,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .akari-image-preview__hint,
+  .akari-image-preview__trigger,
   .akari-image-preview__image,
   .akari-image-preview__scale,
   .akari-image-preview__bar,

@@ -92,12 +92,14 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
     :class="`akari-article-surface--type-${resolvedType}`"
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
     :style="accentStyle"
   >
     <div v-if="showAmbient" class="akari-article-surface__ambient" aria-hidden="true"></div>
     <div
       :ref="(el) => setAnchor(surfaceAnchor, el)"
       class="akari-article-surface__plate"
+      :data-akari-energy-surface="resolvedType === 'luminous' ? 'aurora' : undefined"
       aria-hidden="true"
     ></div>
 
@@ -218,14 +220,16 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   background: var(--md-sys-color-surface, #141218);
 }
 
-/* Variant: luminous (AI-era multi-lobed aurora halo & prism rim) */
+/* Variant: luminous (borderless multi-lobed aurora halo + cursor 3D emboss) */
 .akari-article-surface--type-luminous {
   --akari-energy-source: var(--_surface-accent);
+  --akari-energy-radius: var(--akari-article-surface-radius);
 }
 
 .akari-article-surface--type-luminous .akari-article-surface__ambient {
   inset: -32px;
   border-radius: 44px;
+  filter: blur(18px);
   background:
     radial-gradient(
       ellipse 56% 52% at 16% 14%,
@@ -266,62 +270,21 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 }
 
 .akari-article-surface--type-luminous .akari-article-surface__plate {
-  border: 1.5px solid transparent;
-  background:
-    radial-gradient(
-      ellipse 70% 30% at 12% 0%,
-      color-mix(in oklab, var(--akari-energy-base) 10%, transparent) 0%,
-      transparent 70%
-    ) padding-box,
-    radial-gradient(
-      ellipse 64% 28% at 88% 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 10%, transparent) 0%,
-      transparent 70%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #f7f2fa),
-      var(--md-sys-color-surface-container-low, #f7f2fa)
-    ) padding-box,
-    linear-gradient(
-      140deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 64%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 58%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 46%, transparent),
-      color-mix(in oklab, var(--akari-energy-cyan) 42%, transparent)
-    ) border-box;
-  box-shadow:
-    0 12px 34px -12px color-mix(in oklab, var(--akari-energy-base) 22%, transparent),
-    0 4px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  --akari-light-alpha: inherit;
+  --akari-light-mid: inherit;
+  --akari-light-sheen: inherit;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-article-surface--type-luminous
-  .akari-article-surface__plate {
-  background:
-    radial-gradient(
-      ellipse 70% 30% at 12% 0%,
-      color-mix(in oklab, var(--akari-energy-base) 16%, transparent) 0%,
-      transparent 70%
-    ) padding-box,
-    radial-gradient(
-      ellipse 64% 28% at 88% 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 15%, transparent) 0%,
-      transparent 70%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #1d1b20),
-      var(--md-sys-color-surface-container-low, #1d1b20)
-    ) padding-box,
-    linear-gradient(
-      140deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 74%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 68%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 56%, transparent),
-      color-mix(in oklab, var(--akari-energy-cyan) 50%, transparent)
-    ) border-box;
-  box-shadow:
-    0 16px 40px -12px color-mix(in oklab, var(--md-sys-color-shadow, #000) 54%, transparent),
-    0 6px 20px -6px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+.akari-article-surface--type-luminous .akari-article-surface__header {
+  overflow: visible;
 }
 
 .akari-article-surface__header {

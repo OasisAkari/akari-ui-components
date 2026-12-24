@@ -13,7 +13,9 @@ import {
   InlineTagList,
   provideReferenceData,
   type AliasBarType,
+  type ApiCatalogSurface,
   type ApiCatalogType,
+  type CapabilityMatrixSurface,
   type CapabilityMatrixType,
   type CliOptionsTableType,
   type CommandSpecSyntax,
@@ -122,10 +124,12 @@ const schemaLocationHint = ref('Override per environment via `APP_CONFIG_PATH`.'
 
 // 4. CapabilityMatrix controls
 const capType = ref<'inherit' | CapabilityMatrixType>('inherit')
+const capSurface = ref<'inherit' | CapabilityMatrixSurface>('inherit')
 const capTarget = ref<TargetFilter>('all')
 
 // 5. ApiCatalog controls
 const apiType = ref<'inherit' | ApiCatalogType>('inherit')
+const apiSurface = ref<'inherit' | ApiCatalogSurface>('inherit')
 
 // 6. DependencyList controls
 const depType = ref<'inherit' | DependencyListType>('inherit')
@@ -419,6 +423,7 @@ const cmdTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'card',
   'inline',
+  'luminous',
 ]
 const cmdSyntaxOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
@@ -430,17 +435,24 @@ const cliTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'table',
   'list',
+  'luminous',
 ]
 const schemaTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'table',
   'cards',
+  'luminous',
 ]
 const capTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'auto',
   'matrix',
   'single',
+]
+const capSurfaceOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'plain',
+  'luminous',
 ]
 const capTargetOptions: WbSelectOption[] = [
   { value: 'all', label: 'All' },
@@ -453,31 +465,41 @@ const apiTypeOptions: WbSelectOption[] = [
   'detailed',
   'compact',
 ]
+const apiSurfaceOptions: WbSelectOption[] = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  'plain',
+  'luminous',
+]
 const depTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'auto',
   'collapsible',
   'pills',
+  'luminous',
 ]
 const entityTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'card',
   'inline',
+  'luminous',
 ]
 const aliasTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'inline',
   'pills',
+  'luminous',
 ]
 const factTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'subtle',
   'tinted',
+  'luminous',
 ]
 const tagTypeOptions: WbSelectOption[] = [
   { value: 'inherit', label: 'inherit (preset)' },
   'conjunction',
   'chips',
+  'luminous',
 ]
 </script>
 
@@ -662,6 +684,13 @@ const tagTypeOptions: WbSelectOption[] = [
           />
           <WbSelect
             compact
+            :model-value="capSurface"
+            label="surface"
+            :options="capSurfaceOptions"
+            @update:model-value="(v) => (capSurface = v as 'inherit' | CapabilityMatrixSurface)"
+          />
+          <WbSelect
+            compact
             :model-value="capTarget"
             label="target"
             :options="capTargetOptions"
@@ -677,6 +706,7 @@ const tagTypeOptions: WbSelectOption[] = [
             :notes="capabilityNotes"
             :hints="capabilityHints"
             :type="optional(capType)"
+            :surface="optional(capSurface)"
           />
         </div>
       </m3e-card>
@@ -703,12 +733,20 @@ const tagTypeOptions: WbSelectOption[] = [
             :options="apiTypeOptions"
             @update:model-value="(v) => (apiType = v as 'inherit' | ApiCatalogType)"
           />
+          <WbSelect
+            compact
+            :model-value="apiSurface"
+            label="surface"
+            :options="apiSurfaceOptions"
+            @update:model-value="(v) => (apiSurface = v as 'inherit' | ApiCatalogSurface)"
+          />
         </div>
 
         <div class="wb-stage">
           <ApiCatalog
             :groups="isContextMode ? undefined : apiGroupsFixture"
             :type="optional(apiType)"
+            :surface="optional(apiSurface)"
           />
         </div>
       </m3e-card>

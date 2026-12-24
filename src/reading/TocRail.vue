@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { TocItem } from './toc'
 
-export type TocRailType = 'indicator' | 'minimal'
+export type TocRailType = 'indicator' | 'minimal' | 'luminous'
 
 export interface TocRailProps {
   enabled?: boolean
@@ -34,7 +34,7 @@ import {
   readTocHeadings,
 } from './toc'
 
-const TOC_RAIL_TYPES: readonly TocRailType[] = ['indicator', 'minimal']
+const TOC_RAIL_TYPES: readonly TocRailType[] = ['indicator', 'minimal', 'luminous']
 
 // Beyond this many entries the list scrolls inside the table of contents.
 const MAX_VISIBLE_ITEMS = 15
@@ -302,6 +302,7 @@ defineExpose({
     v-if="visible"
     class="akari-toc"
     :data-type="resolvedVariant.type"
+    :data-akari-energy="resolvedVariant.type === 'luminous' ? '' : undefined"
     :aria-labelledby="titleId"
   >
     <p :id="titleId" class="akari-toc__overline">{{ effectiveOverline }}</p>
@@ -325,7 +326,7 @@ defineExpose({
         </li>
       </ul>
       <div
-        v-if="resolvedVariant.type === 'indicator' && headings.length"
+        v-if="(resolvedVariant.type === 'indicator' || resolvedVariant.type === 'luminous') && headings.length"
         class="akari-toc__indicator"
         :class="{ 'is-animated': indicatorAnimated }"
         :style="{
@@ -477,6 +478,36 @@ defineExpose({
   border: 1px solid var(--md-sys-color-outline, #79747e);
   border-radius: var(--md-sys-shape-corner-large-increased, 20px);
   pointer-events: none;
+}
+
+.akari-toc[data-type='luminous'] {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item[aria-current] {
+  color: var(--akari-energy-base);
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__indicator {
+  border: none;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 14%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__indicator {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 44%, transparent),
+    0 8px 20px -6px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent);
 }
 
 .akari-toc__indicator.is-animated {

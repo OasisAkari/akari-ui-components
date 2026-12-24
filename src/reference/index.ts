@@ -30,9 +30,15 @@ export {
 export {
   default as CapabilityMatrix,
   type CapabilityMatrixProps,
+  type CapabilityMatrixSurface,
   type CapabilityMatrixType,
 } from './CapabilityMatrix.vue'
-export { default as ApiCatalog, type ApiCatalogProps, type ApiCatalogType } from './ApiCatalog.vue'
+export {
+  default as ApiCatalog,
+  type ApiCatalogProps,
+  type ApiCatalogSurface,
+  type ApiCatalogType,
+} from './ApiCatalog.vue'
 export {
   default as DependencyList,
   type DependencyListProps,

@@ -94,6 +94,7 @@ function toggle(): void {
     :data-kind="props.kind"
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
     :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <button
@@ -206,96 +207,28 @@ function toggle(): void {
   background: color-mix(in srgb, var(--callout-color) 11%, var(--md-sys-color-surface-container-low, #1d1b20));
 }
 
-/* Variant: luminous (AI-era hue-shifted energy) */
+/* Variant: luminous (borderless outward energy + cursor-driven 3D emboss) */
 .callout-box--type-luminous {
   --akari-energy-source: var(--callout-color);
-  --akari-light-x: 18%;
-  --akari-light-y: 24%;
+  --akari-energy-radius: var(--callout-radius);
+  overflow: visible;
+}
+
+.callout-box--type-luminous.callout-box--collapsible .callout-box__toggle {
   position: relative;
-  isolation: isolate;
-  border: 1.5px solid transparent;
-  background:
-    radial-gradient(
-      ellipse 68% 92% at 0% 0%,
-      color-mix(in oklab, var(--akari-energy-base) 16%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 62% 84% at 100% 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 15%, transparent) 0%,
-      transparent 64%
-    ) padding-box,
-    radial-gradient(
-      ellipse 44% 62% at 50% 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 10%, transparent) 0%,
-      transparent 72%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #f7f2fa),
-      var(--md-sys-color-surface-container-low, #f7f2fa)
-    ) padding-box,
-    linear-gradient(
-      135deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 62%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 56%, transparent)
-    ) border-box;
-  box-shadow:
-    0 6px 20px -10px color-mix(in oklab, var(--akari-energy-base) 20%, transparent),
-    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+  z-index: 1;
+  border-start-start-radius: var(--callout-radius);
+  border-start-end-radius: var(--callout-radius);
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark) .callout-box--type-luminous {
-  background:
-    radial-gradient(
-      ellipse 68% 92% at 0% 0%,
-      color-mix(in oklab, var(--akari-energy-base) 22%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 62% 84% at 100% 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
-      transparent 64%
-    ) padding-box,
-    radial-gradient(
-      ellipse 44% 62% at 50% 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 15%, transparent) 0%,
-      transparent 72%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #1d1b20),
-      var(--md-sys-color-surface-container-low, #1d1b20)
-    ) padding-box,
-    linear-gradient(
-      135deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 76%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 70%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 64%, transparent)
-    ) border-box;
-  box-shadow:
-    0 10px 26px -10px color-mix(in oklab, var(--md-sys-color-shadow, #000) 48%, transparent),
-    0 2px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+.callout-box--type-luminous.callout-box--collapsible.callout-box--collapsed .callout-box__toggle {
+  border-radius: var(--callout-radius);
 }
 
-.callout-box--type-luminous::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    circle 260px at var(--akari-light-x) var(--akari-light-y),
-    color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 8%, transparent) 44%,
-    transparent 74%
-  );
-  transition: opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1));
-}
-
-:root[data-akari-hover] .callout-box--type-luminous:hover::after {
-  opacity: 1;
+.callout-box--type-luminous .callout-box__header,
+.callout-box--type-luminous .callout-box__body-shell {
+  position: relative;
+  z-index: 1;
 }
 
 .callout-box--type-luminous .callout-box__icon {
@@ -307,17 +240,17 @@ function toggle(): void {
     color-mix(in oklab, var(--akari-energy-base) 18%, transparent),
     color-mix(in oklab, var(--akari-energy-shift) 20%, transparent)
   );
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 60%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
 }
 
-.callout-box--type-luminous.callout-box--collapsible .callout-box__toggle {
-  position: relative;
-  z-index: 1;
-}
-
-.callout-box--type-luminous .callout-box__body-shell {
-  position: relative;
-  z-index: 1;
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .callout-box--type-luminous
+  .callout-box__icon {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent);
 }
 
 .callout-box__header {
@@ -463,25 +396,12 @@ function toggle(): void {
 
 @media (prefers-reduced-motion: reduce) {
   .callout-box,
-  .callout-box::after,
   .callout-box__toggle,
   .callout-box__chevron,
   .callout-box__body-shell,
   .callout-box__body-clip,
   .callout-box__body {
     transition: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .callout-box--type-luminous {
-    border-color: CanvasText;
-    background: Canvas;
-    box-shadow: none;
-  }
-
-  .callout-box--type-luminous::after {
-    display: none;
   }
 }
 </style>

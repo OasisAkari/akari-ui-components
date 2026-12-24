@@ -620,4 +620,53 @@ describe('reference subpackage zero-coupling guard', () => {
       }
     }
   })
+
+  it('supports luminous variants and surface props across reference components', async () => {
+    const variants: AkariVariantMap = {
+      AliasBar: { type: 'luminous' },
+      FactLine: { type: 'luminous' },
+      InlineTagList: { type: 'luminous' },
+      EntityMeta: { type: 'luminous' },
+      CliOptionsTable: { type: 'luminous' },
+      ConfigSchemaTable: { type: 'luminous' },
+      CapabilityMatrix: { type: 'auto', surface: 'luminous' },
+      ApiCatalog: { type: 'detailed', surface: 'luminous' },
+      DependencyList: { type: 'luminous' },
+    }
+    const aliasHtml = await renderWithProviders(AliasBar, { names: ['a', 'b'] }, { variants })
+    expect(aliasHtml).toContain('data-type="luminous"')
+    expect(aliasHtml).toContain('data-akari-energy')
+
+    const factHtml = await renderWithProviders(FactLine, { text: 'Hello `world`' }, { variants })
+    expect(factHtml).toContain('data-type="luminous"')
+    expect(factHtml).toContain('data-akari-energy-surface')
+
+    const tagsHtml = await renderWithProviders(InlineTagList, { items: ['Vue', 'M3E'] }, { variants })
+    expect(tagsHtml).toContain('data-type="luminous"')
+    expect(tagsHtml).toContain('akari-inline-tag-list__chip')
+
+    const entityHtml = await renderWithProviders(
+      EntityMeta,
+      { items: [{ name: 'worker', note: 'Runs jobs' }] },
+      { variants },
+    )
+    expect(entityHtml).toContain('data-type="luminous"')
+    expect(entityHtml).toContain('data-akari-energy-surface')
+
+    const capHtml = await renderWithProviders(
+      CapabilityMatrix,
+      { targets: [{ key: 'node', features: { esm: true } }] },
+      { variants },
+    )
+    expect(capHtml).toContain('data-surface="luminous"')
+    expect(capHtml).toContain('data-akari-energy-surface')
+
+    const apiHtml = await renderWithProviders(
+      ApiCatalog,
+      { groups: [{ name: 'Core', entries: [{ name: 'run', kind: 'function' }] }] },
+      { variants },
+    )
+    expect(apiHtml).toContain('data-surface="luminous"')
+    expect(apiHtml).toContain('data-akari-energy-surface')
+  })
 })

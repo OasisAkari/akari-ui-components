@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { AkariSearchTriggerRole } from './types'
+import type { AkariSearchDockVariant, AkariSearchTriggerRole } from './types'
 
 export interface SearchTriggerProps {
   role?: AkariSearchTriggerRole
@@ -13,7 +13,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import '@m3e/web/icon'
 import '@m3e/icons/outlined/search'
 
-import { useComponentI18n } from '../core'
+import { useComponentI18n, useUiVariant } from '../core'
+import { SEARCH_DOCK_VARIANTS } from './dock'
 import { SEARCH_LOCALES } from './i18n'
 import { useSearch } from './useSearch'
 
@@ -24,6 +25,15 @@ const props = withDefaults(defineProps<SearchTriggerProps>(), {
 
 const { t } = useComponentI18n('search', SEARCH_LOCALES)
 const search = useSearch()
+const dockVariant = useUiVariant(
+  'SearchDock',
+  {} as { variant?: AkariSearchDockVariant },
+  { variant: 'bar' as AkariSearchDockVariant },
+  { variant: SEARCH_DOCK_VARIANTS },
+)
+const presetVariant = computed(() =>
+  props.role === 'home' ? dockVariant.value.variant : undefined,
+)
 const { isOpen, openSearch, setActiveTrigger, setTrigger } = search
 const trigger = ref<HTMLButtonElement | null>(null)
 
@@ -72,6 +82,8 @@ onUnmounted(() => setTrigger(null, props.role))
     type="button"
     class="akari-search-trigger"
     :data-role="props.role"
+    :data-preset-variant="presetVariant"
+    :data-akari-energy="presetVariant === 'luminous' ? '' : undefined"
     :aria-label="ariaLabel"
     :aria-keyshortcuts="shortcutKeys"
     :aria-expanded="isOpen"
@@ -177,6 +189,46 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
+}
+
+.akari-search-trigger[data-preset-variant='luminous'] {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  border-color: transparent;
+  background: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  color: var(--md-sys-color-on-surface);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 28%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger[data-preset-variant='luminous'] {
+  background: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container, #211f26)),
+    color-mix(in oklab, var(--akari-energy-shift) 12%, var(--md-sys-color-surface-container-high, #2b2930))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
+    0 8px 22px -6px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent);
+}
+
+.akari-search-trigger[data-preset-variant='luminous']:hover {
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 86%, transparent),
+    0 8px 24px -6px color-mix(in oklab, var(--akari-energy-shift) 40%, transparent);
+}
+
+.akari-search-trigger[data-preset-variant='luminous'] .akari-search-trigger__kbd {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
 }
 
 .akari-search-trigger m3e-icon {

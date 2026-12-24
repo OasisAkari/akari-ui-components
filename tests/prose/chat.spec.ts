@@ -506,4 +506,24 @@ describe('ChatTranscript', () => {
     expect(body).toContain('margin: 0;')
     expect(body).toContain('border-radius: 0;')
   })
+
+  it('supports luminous variant sharing IM alignment and luminous LinkCard surface', async () => {
+    const html = await renderChat({
+      type: 'luminous',
+      messages: [
+        { role: 'user', text: 'hi', hint: 'User hint' },
+        { role: 'assistant', text: 'hey', hint: 'Reply hint' },
+      ],
+      card: {
+        title: 'Energy Card',
+        url: 'https://example.com/energy',
+      },
+    })
+    expect(html).toContain('data-type="luminous"')
+    expect(html).toContain('data-akari-energy')
+    expect(html).toContain('chat-transcript__avatar')
+    expect(html).toContain('position="above-after"')
+    expect(html).toContain('position="above-before"')
+    expect(html).toContain('data-surface="luminous"')
+  })
 })

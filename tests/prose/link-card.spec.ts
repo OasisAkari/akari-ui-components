@@ -305,5 +305,19 @@ describe('LinkCard', () => {
     )
     expect(fromProp).toContain('data-surface="tonal"')
     expect(fromProp).not.toContain('data-akari-energy')
+
+    const coverMetaHtml = await renderLinkCard({
+      title: 'Cover Meta Card',
+      type: 'cover',
+      date: '2026-12-23',
+      readingTime: '4 min',
+      tags: ['vue3', 'm3e'],
+      image: '/covers/spring-curves.svg',
+    })
+    expect(coverMetaHtml).toContain('link-card__meta')
+    expect(coverMetaHtml).toContain('2026-12-23')
+    expect(coverMetaHtml).toContain('4 min')
+    expect(coverMetaHtml).toContain('link-card__tags')
+    expect(coverMetaHtml).not.toContain('link-card__footer')
   })
 })

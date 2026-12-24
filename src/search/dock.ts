@@ -14,6 +14,7 @@ export const SEARCH_DOCK_BOX: Record<
   pill: { width: 240, height: 40 },
   icon: { width: 56, height: 56 },
   hero: { width: 420, height: 56 },
+  luminous: { width: 420, height: 56 },
 }
 
 export const SEARCH_DOCK_VARIANTS: readonly AkariSearchDockVariant[] = [
@@ -21,6 +22,7 @@ export const SEARCH_DOCK_VARIANTS: readonly AkariSearchDockVariant[] = [
   'pill',
   'icon',
   'hero',
+  'luminous',
 ]
 
 export const SEARCH_DOCK_ALIGNS: readonly AkariSearchDockAlign[] = [

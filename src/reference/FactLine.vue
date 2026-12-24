@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { FactSegment } from './commandParser'
 
-export type FactLineType = 'subtle' | 'tinted'
+export type FactLineType = 'subtle' | 'tinted' | 'luminous'
 
 export interface FactLineProps {
   segments?: FactSegment[]
@@ -27,7 +27,7 @@ const variant = useUiVariant(
   'FactLine',
   props,
   { type: 'subtle' as FactLineType },
-  { type: ['subtle', 'tinted'] as const },
+  { type: ['subtle', 'tinted', 'luminous'] as const },
 )
 
 const uiContext = useUiContext()
@@ -56,6 +56,9 @@ const lines = computed<InlineNode[][]>(() => {
     :class="`akari-fact-line--${resolvedType}`"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <p v-for="(line, lineIndex) in lines" :key="lineIndex" class="akari-fact-line__text">
       <template v-for="(node, index) in line" :key="index">
@@ -98,6 +101,16 @@ const lines = computed<InlineNode[][]>(() => {
     var(--md-sys-color-primary-container, #eaddff) 55%,
     var(--md-sys-color-surface-container-low, #f7f2fa)
   );
+}
+
+.akari-fact-line--luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--akari-ui-fact-radius, var(--md-sys-shape-corner-large, 20px));
+}
+
+.akari-fact-line--luminous > * {
+  position: relative;
+  z-index: 1;
 }
 
 .akari-fact-line__text {

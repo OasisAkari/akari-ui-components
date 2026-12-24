@@ -6,8 +6,10 @@ import {
   useUiContext,
   type AkariVariantMap,
 } from '../../../src/core'
+import { SiteNotice, type SiteNoticeItem } from '../../../src/blog'
+import { DocHint, WavyDivider } from '../../../src/primitives'
 import { CalloutBox, LinkCard } from '../../../src/prose'
-import { DocHint } from '../../../src/primitives'
+import { FactLine, InlineTagList } from '../../../src/reference'
 
 const props = defineProps<{
   presetId: string
@@ -22,11 +24,22 @@ const presetJson = computed(() => JSON.stringify(props.presetMap, null, 2))
 const backdropNames = computed(() => registry.heroBackdrops.list())
 const layoutNames = computed(() => Object.keys(registry.layouts))
 
-const sampleThumb =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="24" fill="#6750A4"/><circle cx="60" cy="52" r="24" fill="#EADDFF"/><path d="M24 98c10-20 62-20 72 0" fill="#D0BCFF"/></svg>',
-  )
+const sampleNotices: readonly SiteNoticeItem[] = [
+  {
+    id: 'energy-preview',
+    kind: 'release',
+    badge: 'AI Energy',
+    title: 'Borderless Outward Glow',
+    text: 'Move your cursor across any surface to illuminate its 3D embossed bevel and outward plume.',
+  },
+  {
+    id: 'preset-preview',
+    kind: 'tip',
+    badge: 'Presets',
+    title: 'Full-Library Inheritance',
+    text: 'Every primitive, prose, reference, search, reading, and blog block follows the active preset.',
+  },
+]
 </script>
 
 <template>
@@ -103,6 +116,8 @@ const sampleThumb =
       </div>
       <m3e-divider />
       <div class="wb-stage">
+        <SiteNotice :notices="sampleNotices" :dismissible="false" />
+
         <CalloutBox kind="info" title="Preset Inheritance Preview">
           Switch the global preset in the top bar (or pick <code>zh-TW</code> / <code>de-DE</code>
           to see locale-scoped <code>provideUiMessages()</code> overrides in action).
@@ -113,11 +128,22 @@ const sampleThumb =
           />
         </CalloutBox>
 
+        <WavyDivider />
+
+        <FactLine
+          text="Reference blocks inherit the active preset seamlessly. Explore `energy.css` and `usePointerLight()` tokens."
+        />
+
+        <p style="margin: 0; font-size: 0.9rem; line-height: 1.7">
+          Powered by <InlineTagList :items="['Vue 3', 'M3E', 'OKLCH', '3D Emboss']" />.
+        </p>
+
         <LinkCard
           title="akari-ui-components Architecture"
           description="Framework-agnostic Vue 3 primitives, prose, technical reference, fluid walls, and annotation review tools."
-          href="#overview"
-          :image="sampleThumb"
+          url="#workbench/primitives"
+          domain="akari-ui-components"
+          image="/covers/spring-curves.svg"
           date="2026-12-23"
           reading-time="4 min"
           :tags="['vue3', 'm3e', 'tokens']"

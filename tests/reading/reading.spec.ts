@@ -526,6 +526,24 @@ describe('TocRail', () => {
     expect(ssr).toContain('Beta')
     expect(ssr).not.toContain('akari-toc__indicator')
 
+    const luminousSsr = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ TocRail: { type: 'luminous' } })
+            return () =>
+              h(TocRail, {
+                overline: 'Outline',
+                headings: [{ id: 'a', text: 'Alpha', level: 2 }],
+              })
+          },
+        }),
+      ),
+    )
+    expect(luminousSsr).toContain('data-type="luminous"')
+    expect(luminousSsr).toContain('data-akari-energy')
+    expect(luminousSsr).toContain('akari-toc__indicator')
+
     // Live DOM scan + exposed refresh/activeId
     const article = document.createElement('article')
     article.id = 'toc-scan-target'

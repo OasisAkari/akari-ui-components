@@ -12,7 +12,7 @@ export type DocHintPosition =
   | 'below-before'
   | 'below-after'
 export type DocHintExpandDirection = 'auto' | 'start' | 'end'
-export type DocHintType = 'pill' | 'badge' | 'icon' | 'underline'
+export type DocHintType = 'pill' | 'badge' | 'icon' | 'underline' | 'luminous'
 
 export type DocHintProps = {
   label?: string
@@ -24,7 +24,7 @@ export type DocHintProps = {
   type?: DocHintType
 }
 
-const DOC_HINT_TYPES = ['pill', 'badge', 'icon', 'underline'] as const
+const DOC_HINT_TYPES = ['pill', 'badge', 'icon', 'underline', 'luminous'] as const
 
 // Track the single currently open hint per Vue App instance across tooltips and sheets.
 const appClosers = new WeakMap<App, () => void>()
@@ -828,6 +828,7 @@ onBeforeUnmount(() => {
       { 'doc-hint--open': isOpen, 'doc-hint--align-end': alignEnd },
     ]"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
     @click.capture="onRootClickCapture"
     @pointerenter.capture="onRootPointerEnterCapture"
     @pointerleave.capture="onRootPointerLeaveCapture"
@@ -848,7 +849,7 @@ onBeforeUnmount(() => {
       <template v-if="resolvedType === 'underline'">
         <span class="doc-hint__underline-text">{{ resolvedLabel }}</span>
       </template>
-      <template v-else-if="resolvedType === 'badge'">
+      <template v-else-if="resolvedType === 'badge' || resolvedType === 'luminous'">
         <m3e-icon class="doc-hint__icon" :name="kindIcon" aria-hidden="true"></m3e-icon>
         <span class="doc-hint__label">{{ resolvedLabel }}</span>
         <m3e-icon class="doc-hint__cue" name="keyboard_arrow_down" aria-hidden="true"></m3e-icon>
@@ -1101,14 +1102,16 @@ onBeforeUnmount(() => {
   padding: 3px;
 }
 
-/* Variant: badge (in-flow pill with label visible by default). */
-.doc-hint--type-badge {
+/* Variant: badge & luminous (in-flow pill with label visible by default). */
+.doc-hint--type-badge,
+.doc-hint--type-luminous {
   inline-size: auto;
   block-size: auto;
   vertical-align: middle;
 }
 
-.doc-hint--type-badge .doc-hint__trigger {
+.doc-hint--type-badge .doc-hint__trigger,
+.doc-hint--type-luminous .doc-hint__trigger {
   position: relative;
   inset: auto;
   inline-size: auto;
@@ -1119,20 +1122,55 @@ onBeforeUnmount(() => {
   padding-inline: 5px 4px;
 }
 
-.doc-hint--type-badge.doc-hint--align-end .doc-hint__trigger {
+.doc-hint--type-badge.doc-hint--align-end .doc-hint__trigger,
+.doc-hint--type-luminous.doc-hint--align-end .doc-hint__trigger {
   flex-direction: row-reverse;
   padding-inline: 4px 5px;
 }
 
-.doc-hint--type-badge .doc-hint__label {
+.doc-hint--type-badge .doc-hint__label,
+.doc-hint--type-luminous .doc-hint__label {
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   padding-inline: 0;
 }
 
-.doc-hint--type-badge .doc-hint__cue {
+.doc-hint--type-badge .doc-hint__cue,
+.doc-hint--type-luminous .doc-hint__cue {
   padding-inline: 0;
+}
+
+.doc-hint--type-luminous {
+  --akari-energy-source: var(--doc-hint-accent);
+}
+
+.doc-hint--type-luminous .doc-hint__trigger {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 16%, var(--doc-hint-bg)),
+    color-mix(in oklab, var(--akari-energy-shift) 20%, var(--doc-hint-bg))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 65%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    0 2px 8px -2px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+}
+
+.doc-hint--type-luminous .doc-hint__trigger:hover,
+.doc-hint--type-luminous.doc-hint--open .doc-hint__trigger {
+  filter:
+    drop-shadow(0 0 8px color-mix(in oklab, var(--akari-energy-shift) 42%, transparent))
+    drop-shadow(0 2px 5px color-mix(in oklab, var(--akari-energy-base) 28%, transparent));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .doc-hint--type-luminous
+  .doc-hint__trigger {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
+    0 3px 10px -2px color-mix(in oklab, var(--akari-energy-shift) 30%, transparent);
 }
 
 /* Variant: underline (editorial inline dotted/dashed text trigger). */

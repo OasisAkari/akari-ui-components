@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { EntityMetaItem, ResolvedEntityBadge } from './context'
 
-export type EntityMetaType = 'card' | 'inline'
+export type EntityMetaType = 'card' | 'inline' | 'luminous'
 
 export interface EntityMetaProps {
   items: EntityMetaItem[]
@@ -31,7 +31,7 @@ const variant = useUiVariant(
   'EntityMeta',
   props,
   { type: 'card' as EntityMetaType },
-  { type: ['card', 'inline'] as const },
+  { type: ['card', 'inline', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
@@ -59,6 +59,9 @@ const resolvedItems = computed<ResolvedEntityMetaItem[]>(() =>
     :aria-label="t('entityMetaAriaLabel')"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <div v-for="item in resolvedItems" :key="item.name" class="akari-entity-meta__item">
       <div class="akari-entity-meta__name">
@@ -120,6 +123,27 @@ const resolvedItems = computed<ResolvedEntityMetaItem[]>(() =>
   padding: 0;
   border: none;
   background: transparent;
+}
+
+.akari-entity-meta--luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--akari-ui-entity-meta-radius, var(--md-sys-shape-corner-extra-large, 28px));
+  padding: 12px 18px;
+  border-radius: var(--akari-ui-entity-meta-radius, var(--md-sys-shape-corner-extra-large, 28px));
+}
+
+.akari-entity-meta--luminous > * {
+  position: relative;
+  z-index: 1;
+}
+
+.akari-entity-meta--luminous .akari-entity-meta__item + .akari-entity-meta__item {
+  border-top: 1px dashed color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 55%, transparent);
+}
+
+.akari-entity-meta--luminous .akari-meta-badge {
+  border-color: transparent;
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent);
 }
 
 .akari-entity-meta__item {

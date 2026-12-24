@@ -10,8 +10,8 @@ import {
 import { AKARI_UI_CONTEXT_KEY, AKARI_UI_VARIANTS_KEY } from './symbols'
 
 export interface AkariComponentVariants {
-  DocHint?: { type?: 'pill' | 'badge' | 'icon' | 'underline'; [key: string]: unknown }
-  ImagePreview?: { type?: 'tinted' | 'neutral'; [key: string]: unknown }
+  DocHint?: { type?: 'pill' | 'badge' | 'icon' | 'underline' | 'luminous'; [key: string]: unknown }
+  ImagePreview?: { type?: 'tinted' | 'neutral' | 'luminous'; [key: string]: unknown }
   CalloutBox?: { type?: 'tonal' | 'outlined' | 'accent-bar' | 'luminous'; [key: string]: unknown }
   LinkCard?: {
     type?: 'compact' | 'cover' | 'post'
@@ -19,26 +19,34 @@ export interface AkariComponentVariants {
     imageFit?: 'contain' | 'cover' | 'pixelated'
     [key: string]: unknown
   }
-  ChatTranscript?: { type?: 'im' | 'minimal' | 'terminal'; [key: string]: unknown }
-  CommandSpec?: { type?: 'card' | 'inline'; syntax?: 'cli' | 'prefix' | 'pattern'; [key: string]: unknown }
-  CliOptionsTable?: { type?: 'table' | 'list'; [key: string]: unknown }
-  ConfigSchemaTable?: { type?: 'table' | 'cards'; [key: string]: unknown }
-  CapabilityMatrix?: { type?: 'auto' | 'matrix' | 'single'; [key: string]: unknown }
-  ApiCatalog?: { type?: 'detailed' | 'compact'; [key: string]: unknown }
-  DependencyList?: { type?: 'auto' | 'collapsible' | 'pills'; [key: string]: unknown }
-  EntityMeta?: { type?: 'card' | 'inline'; [key: string]: unknown }
-  AliasBar?: { type?: 'inline' | 'pills'; [key: string]: unknown }
-  FactLine?: { type?: 'subtle' | 'tinted'; [key: string]: unknown }
-  InlineTagList?: { type?: 'conjunction' | 'chips'; [key: string]: unknown }
+  ChatTranscript?: { type?: 'im' | 'minimal' | 'terminal' | 'luminous'; [key: string]: unknown }
+  CommandSpec?: { type?: 'card' | 'inline' | 'luminous'; syntax?: 'cli' | 'prefix' | 'pattern'; [key: string]: unknown }
+  CliOptionsTable?: { type?: 'table' | 'list' | 'luminous'; [key: string]: unknown }
+  ConfigSchemaTable?: { type?: 'table' | 'cards' | 'luminous'; [key: string]: unknown }
+  CapabilityMatrix?: {
+    type?: 'auto' | 'matrix' | 'single'
+    surface?: 'plain' | 'luminous'
+    [key: string]: unknown
+  }
+  ApiCatalog?: {
+    type?: 'detailed' | 'compact'
+    surface?: 'plain' | 'luminous'
+    [key: string]: unknown
+  }
+  DependencyList?: { type?: 'auto' | 'collapsible' | 'pills' | 'luminous'; [key: string]: unknown }
+  EntityMeta?: { type?: 'card' | 'inline' | 'luminous'; [key: string]: unknown }
+  AliasBar?: { type?: 'inline' | 'pills' | 'luminous'; [key: string]: unknown }
+  FactLine?: { type?: 'subtle' | 'tinted' | 'luminous'; [key: string]: unknown }
+  InlineTagList?: { type?: 'conjunction' | 'chips' | 'luminous'; [key: string]: unknown }
   FluidWall?: { type?: 'interactive' | 'ambient' | 'static'; [key: string]: unknown }
-  ReviewTool?: { type?: 'floating' | 'compact'; [key: string]: unknown }
+  ReviewTool?: { type?: 'floating' | 'compact' | 'luminous'; [key: string]: unknown }
   SearchDock?: {
-    variant?: 'bar' | 'pill' | 'icon' | 'hero'
+    variant?: 'bar' | 'pill' | 'icon' | 'hero' | 'luminous'
     align?: 'start' | 'center' | 'end'
     [key: string]: unknown
   }
-  WavyDivider?: { type?: 'wavy' | 'hairline'; [key: string]: unknown }
-  TocRail?: { type?: 'indicator' | 'minimal'; [key: string]: unknown }
+  WavyDivider?: { type?: 'wavy' | 'hairline' | 'luminous'; [key: string]: unknown }
+  TocRail?: { type?: 'indicator' | 'minimal' | 'luminous'; [key: string]: unknown }
   PagePager?: { type?: 'cards' | 'minimal' | 'luminous'; [key: string]: unknown }
   PageHero?: { type?: 'split' | 'banner' | 'minimal' | 'aurora'; [key: string]: unknown }
   PostCard?: {

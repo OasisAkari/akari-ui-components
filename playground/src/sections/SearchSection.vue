@@ -71,6 +71,7 @@ const dockVariantOptions = [
   { value: 'pill', label: 'pill' },
   { value: 'icon', label: 'icon' },
   { value: 'hero', label: 'hero' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const dockAlignOptions = [
   { value: '', label: 'inherit (preset)' },

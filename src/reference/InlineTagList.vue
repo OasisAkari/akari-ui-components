@@ -1,5 +1,5 @@
 <script lang="ts">
-export type InlineTagListType = 'conjunction' | 'chips'
+export type InlineTagListType = 'conjunction' | 'chips' | 'luminous'
 
 export interface InlineTagListProps {
   items: string[]
@@ -19,7 +19,7 @@ const variant = useUiVariant(
   'InlineTagList',
   props,
   { type: 'conjunction' as InlineTagListType },
-  { type: ['conjunction', 'chips'] as const },
+  { type: ['conjunction', 'chips', 'luminous'] as const },
 )
 
 const { locale, t } = useComponentI18n('reference', REFERENCE_LOCALES)
@@ -60,11 +60,12 @@ const fallbackText = computed(() => props.emptyText ?? t('emptyList'))
     :class="`akari-inline-tag-list--${resolvedType}`"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
   >
     <span v-if="!normalizedItems.length" class="akari-inline-tag-list__empty">{{
       fallbackText
     }}</span>
-    <template v-else-if="resolvedType === 'chips'">
+    <template v-else-if="resolvedType === 'chips' || resolvedType === 'luminous'">
       <span v-for="item in normalizedItems" :key="item" class="akari-inline-tag-list__chip">
         <code class="akari-inline-tag-list__code">{{ item }}</code>
       </span>
@@ -92,6 +93,27 @@ const fallbackText = computed(() => props.emptyText ?? t('emptyList'))
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+.akari-inline-tag-list--luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.akari-inline-tag-list--luminous .akari-inline-tag-list__chip {
+  border-color: transparent;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    0 3px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
 }
 
 .akari-inline-tag-list__chip {

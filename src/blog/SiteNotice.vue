@@ -388,6 +388,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
     :data-kind="activeNotice.kind"
     :data-paused="isPaused ? '' : undefined"
     :data-akari-energy="resolvedType === 'aurora' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'aurora' ? 'aurora' : undefined"
     :data-akari-lit="resolvedType === 'aurora' ? 'custom' : undefined"
     :data-akari-pattern="effectivePattern ?? undefined"
     role="region"
@@ -677,88 +678,31 @@ onBeforeUnmount(() => clearRotationTimer(false))
     0 2px 6px color-mix(in srgb, var(--_notice-accent) 18%, transparent);
 }
 
-/* Variant: aurora (AI-era multi-hue luminous prism banner) */
+/* Variant: aurora (borderless outward aurora energy + cursor 3D emboss) */
 .akari-site-notice--type-aurora {
   --akari-energy-source: var(--_notice-accent);
-  --akari-light-x: 16%;
-  --akari-light-y: 50%;
+  --akari-energy-radius: var(--md-sys-shape-corner-extra-large, 24px);
   gap: 14px;
   padding: 14px 16px 14px 18px;
-  border: 1.5px solid transparent;
   border-radius: var(--md-sys-shape-corner-extra-large, 24px);
-  background:
-    radial-gradient(
-      ellipse 64% 110% at 8% 12%,
-      color-mix(in oklab, var(--akari-energy-base) 18%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 62% 110% at 92% 88%,
-      color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 46% 90% at 52% 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 14%, transparent) 0%,
-      transparent 72%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #f7f2fa),
-      var(--md-sys-color-surface-container-low, #f7f2fa)
-    ) padding-box,
-    linear-gradient(
-      125deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 74%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 72%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 66%, transparent),
-      color-mix(in oklab, var(--akari-energy-cyan) 64%, transparent)
-    ) border-box;
-  box-shadow:
-    0 12px 32px -12px color-mix(in oklab, var(--akari-energy-base) 28%, transparent),
-    0 4px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+  overflow: visible;
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--type-aurora {
-  background:
-    radial-gradient(
-      ellipse 64% 110% at 8% 12%,
-      color-mix(in oklab, var(--akari-energy-base) 24%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 62% 110% at 92% 88%,
-      color-mix(in oklab, var(--akari-energy-shift) 24%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 46% 90% at 52% 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 20%, transparent) 0%,
-      transparent 72%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #1d1b20),
-      var(--md-sys-color-surface-container-low, #1d1b20)
-    ) padding-box,
-    linear-gradient(
-      125deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 84%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 80%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 72%, transparent),
-      color-mix(in oklab, var(--akari-energy-cyan) 70%, transparent)
-    ) border-box;
-  box-shadow:
-    0 16px 38px -12px color-mix(in oklab, var(--md-sys-color-shadow, #000) 56%, transparent),
-    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 28%, transparent);
+.akari-site-notice--type-aurora .akari-site-notice__glow,
+.akari-site-notice--type-aurora .akari-site-notice__pattern {
+  border-radius: inherit;
 }
 
 .akari-site-notice--type-aurora .akari-site-notice__glow {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
   background: radial-gradient(
-    circle 260px at var(--akari-light-x) var(--akari-light-y),
-    color-mix(in oklab, var(--akari-energy-shift) 22%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 12%, transparent) 42%,
+    circle 260px at var(--akari-light-x, 16%) var(--akari-light-y, 50%),
+    color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-spark) 10%, transparent) 42%,
     transparent 74%
   );
-  opacity: 0.72;
+  opacity: 0.6;
 }
 
 :root[data-akari-hover] .akari-site-notice--type-aurora:hover .akari-site-notice__glow {
@@ -1199,18 +1143,6 @@ onBeforeUnmount(() => clearRotationTimer(false))
   .akari-site-notice__dot-fill,
   .akari-site-notice__progress-bar {
     transform: scaleX(1);
-  }
-}
-
-@media (forced-colors: active) {
-  .akari-site-notice--type-aurora {
-    border-color: CanvasText;
-    background: Canvas;
-    box-shadow: none;
-  }
-
-  .akari-site-notice--type-aurora .akari-site-notice__glow {
-    display: none;
   }
 }
 </style>

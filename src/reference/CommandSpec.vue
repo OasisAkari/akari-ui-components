@@ -3,7 +3,7 @@ import type { ParamSpec } from './commandParser'
 import type { EntityBadge } from './context'
 
 export type CommandSpecSyntax = 'cli' | 'prefix' | 'pattern'
-export type CommandSpecType = 'card' | 'inline'
+export type CommandSpecType = 'card' | 'inline' | 'luminous'
 
 export interface CommandSpecOption {
   flag: string
@@ -54,7 +54,7 @@ const variant = useUiVariant(
   'CommandSpec',
   props,
   { type: 'card' as CommandSpecType },
-  { type: ['card', 'inline'] as const },
+  { type: ['card', 'inline', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
@@ -213,6 +213,9 @@ const hasSlot = computed(() => Boolean(slots.default))
     data-akari-block="flow"
     :data-syntax="effectiveSyntax"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <p v-if="resolvedBadges.length" class="akari-command-spec__meta">
       <span
@@ -335,6 +338,23 @@ const hasSlot = computed(() => Boolean(slots.default))
   padding: 0;
   border: none;
   background: transparent;
+}
+
+.akari-command-spec--luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--akari-ui-command-spec-radius, var(--md-sys-shape-corner-large, 20px));
+  padding: var(--akari-ui-command-spec-padding, 14px 18px);
+  border-radius: var(--akari-ui-command-spec-radius, var(--md-sys-shape-corner-large, 20px));
+}
+
+.akari-command-spec--luminous > * {
+  position: relative;
+  z-index: 1;
+}
+
+.akari-command-spec--luminous .akari-command-spec__badge {
+  border-color: transparent;
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent);
 }
 
 .akari-command-spec__meta {

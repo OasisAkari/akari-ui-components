@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { usePointerLight } from '../../../src/motion'
 import {
   LoadingBar,
   PATTERN_NAMES,
@@ -86,9 +85,6 @@ const HERO_DARK_SVG = svgDataUrl(`
 `)
 
 // 1. PageHero & Pattern Light
-const heroSurface = ref<HTMLElement | null>(null)
-usePointerLight(heroSurface)
-
 const heroType = ref('inherit')
 const heroPattern = ref<string>('dots')
 const heroFit = ref<'cover' | 'contain'>('cover')
@@ -126,6 +122,7 @@ const dividerTypeOptions = [
   { value: 'inherit', label: 'inherit (preset)' },
   { value: 'wavy', label: 'wavy' },
   { value: 'hairline', label: 'hairline' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const resolvedDividerType = computed<WavyDividerType | undefined>(() =>
   dividerType.value === 'inherit' ? undefined : (dividerType.value as WavyDividerType),
@@ -168,6 +165,7 @@ const tocTypeOptions = [
   { value: 'inherit', label: 'inherit (preset)' },
   { value: 'indicator', label: 'indicator' },
   { value: 'minimal', label: 'minimal' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const pagerTypeOptions = [
   { value: 'inherit', label: 'inherit (preset)' },
@@ -224,8 +222,6 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
 }
 
 // 5. Pointer light surface for standalone cards
-const litSurface = ref<HTMLElement | null>(null)
-usePointerLight(litSurface)
 </script>
 
 <template>
@@ -261,7 +257,6 @@ usePointerLight(litSurface)
       </div>
 
       <div
-        ref="heroSurface"
         class="wb-stage rs-hero-stage"
         :data-akari-pattern="resolvedPattern ?? undefined"
       >
@@ -340,7 +335,6 @@ usePointerLight(litSurface)
       </div>
 
       <div
-        ref="litSurface"
         class="wb-stage rs-lit-grid"
         :data-akari-pattern="resolvedPattern ?? 'dots'"
       >

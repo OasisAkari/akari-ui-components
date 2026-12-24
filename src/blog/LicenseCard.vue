@@ -66,6 +66,8 @@ const permalinkIsExternal = computed(
     data-akari-block="flow"
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
   >
     <div class="akari-license-card__header">
       <m3e-icon class="akari-license-card__icon" name="copyright" aria-hidden="true"></m3e-icon>
@@ -142,61 +144,10 @@ const permalinkIsExternal = computed(
   background: transparent;
 }
 
-/* Variant: luminous (AI-era hue-shifted energy) */
+/* Variant: luminous (borderless outward energy + cursor-driven 3D emboss) */
 .akari-license-card--type-luminous {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
-  border: 1.5px solid transparent;
-  background:
-    radial-gradient(
-      ellipse 68% 80% at 6% 0%,
-      color-mix(in oklab, var(--akari-energy-base) 13%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 56% 72% at 96% 100%,
-      color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #f7f2fa),
-      var(--md-sys-color-surface-container-low, #f7f2fa)
-    ) padding-box,
-    linear-gradient(
-      135deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 58%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 56%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 46%, transparent)
-    ) border-box;
-  box-shadow:
-    0 8px 22px -12px color-mix(in oklab, var(--akari-energy-base) 20%, transparent),
-    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark) .akari-license-card--type-luminous {
-  background:
-    radial-gradient(
-      ellipse 68% 80% at 6% 0%,
-      color-mix(in oklab, var(--akari-energy-base) 20%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    radial-gradient(
-      ellipse 56% 72% at 96% 100%,
-      color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    linear-gradient(
-      var(--md-sys-color-surface-container-low, #1d1b20),
-      var(--md-sys-color-surface-container-low, #1d1b20)
-    ) padding-box,
-    linear-gradient(
-      135deg var(--akari-in-oklch),
-      color-mix(in oklab, var(--akari-energy-base) 68%, transparent),
-      color-mix(in oklab, var(--akari-energy-shift) 64%, transparent),
-      color-mix(in oklab, var(--akari-energy-spark) 54%, transparent)
-    ) border-box;
-  box-shadow:
-    0 12px 26px -12px color-mix(in oklab, var(--md-sys-color-shadow, #000) 48%, transparent),
-    0 4px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent);
+  --akari-energy-radius: var(--md-sys-shape-corner-large-increased, 20px);
 }
 
 .akari-license-card--type-luminous .akari-license-card__icon {
@@ -210,7 +161,17 @@ const permalinkIsExternal = computed(
     color-mix(in oklab, var(--akari-energy-base) 18%, transparent),
     color-mix(in oklab, var(--akari-energy-shift) 20%, transparent)
   );
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 60%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-license-card--type-luminous
+  .akari-license-card__icon {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent);
 }
 
 .akari-license-card__header {
@@ -299,14 +260,6 @@ const permalinkIsExternal = computed(
   .akari-license-card__row {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
-  }
-}
-
-@media (forced-colors: active) {
-  .akari-license-card--type-luminous {
-    border-color: CanvasText;
-    background: Canvas;
-    box-shadow: none;
   }
 }
 </style>

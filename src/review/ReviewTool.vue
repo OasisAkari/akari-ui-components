@@ -1,5 +1,5 @@
 <script lang="ts">
-export type ReviewToolType = 'floating' | 'compact'
+export type ReviewToolType = 'floating' | 'compact' | 'luminous'
 
 export interface ReviewToolProps {
   type?: ReviewToolType
@@ -23,7 +23,7 @@ const resolvedVariant = useUiVariant(
   'ReviewTool',
   props as Record<string, unknown> & { type?: ReviewToolType },
   { type: 'floating' },
-  { type: ['floating', 'compact'] },
+  { type: ['floating', 'compact', 'luminous'] },
 )
 
 const uiContext = useUiContext()
@@ -555,7 +555,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="akari-review" :data-type="resolvedVariant.type">
+  <div
+    class="akari-review"
+    :data-type="resolvedVariant.type"
+    :data-akari-energy="resolvedVariant.type === 'luminous' ? '' : undefined"
+  >
     <div
       v-if="isCompact"
       class="akari-review__compact-bar"
@@ -751,6 +755,36 @@ onUnmounted(() => {
 
 .akari-review__viewer {
   z-index: calc(var(--_z-overlay) + 1);
+}
+
+.akari-review[data-type='luminous'] {
+  --akari-energy-source: var(--_primary);
+}
+
+.akari-review[data-type='luminous'] .akari-review__editor,
+.akari-review[data-type='luminous'] .akari-review__viewer {
+  border: none;
+  background: linear-gradient(
+    145deg var(--akari-in-oklab),
+    var(--_surface-high),
+    color-mix(in oklab, var(--akari-energy-base) 6%, var(--_surface-low))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 16px 38px -10px color-mix(in oklab, var(--akari-energy-shift) 30%, color-mix(in oklab, #000 18%, transparent));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-review[data-type='luminous']
+  .akari-review__editor,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-review[data-type='luminous']
+  .akari-review__viewer {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
+    0 18px 42px -10px color-mix(in oklab, #000000 60%, var(--akari-energy-shift) 28%);
 }
 
 .akari-review__editor--compact,

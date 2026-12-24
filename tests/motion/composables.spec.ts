@@ -160,6 +160,13 @@ describe('usePointerLight', () => {
     expect(inner.value!.style.getPropertyValue('--akari-light-y')).toBe('30px')
     expect(outer.value!.style.getPropertyValue('--akari-light-x')).toBe('90px')
     expect(outer.value!.style.getPropertyValue('--akari-light-y')).toBe('70px')
+    expect(inner.value!.style.getPropertyValue('--akari-light-alpha')).toBe('92%')
+    expect(outer.value!.style.getPropertyValue('--akari-light-alpha')).toBe('92%')
+
+    // Proximity outside outer resets cleanly on pointerleave
+    surface.value!.dispatchEvent(new Event('pointerleave'))
+    expect(inner.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
+    expect(outer.value!.style.getPropertyValue('--akari-light-alpha')).toBe('0%')
 
     // Pending rAF is cancelled and hover attribute removed on unmount
     inner.value!.dispatchEvent(makePointerEvent('pointermove', 'mouse', 120, 80))

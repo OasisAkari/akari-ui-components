@@ -1,5 +1,5 @@
 <script lang="ts">
-export type AliasBarType = 'inline' | 'pills'
+export type AliasBarType = 'inline' | 'pills' | 'luminous'
 
 export interface AliasBarProps {
   names?: string | string[]
@@ -23,7 +23,7 @@ const variant = useUiVariant(
   'AliasBar',
   props,
   { type: 'inline' as AliasBarType },
-  { type: ['inline', 'pills'] as const },
+  { type: ['inline', 'pills', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
@@ -40,6 +40,7 @@ const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
     :class="`akari-alias-bar--${resolvedType}`"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
   >
     <span class="akari-alias-bar__label">
       <m3e-icon class="akari-alias-bar__icon" name="sell" aria-hidden="true"></m3e-icon>
@@ -92,5 +93,24 @@ const resolvedLabel = computed(() => props.label ?? t('aliasLabel'))
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-color: var(--md-sys-color-surface-container, #f3edf7);
+}
+
+.akari-alias-bar--luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+}
+
+.akari-alias-bar--luminous .akari-alias-bar__code {
+  padding: 2px 10px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    0 3px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
 }
 </style>

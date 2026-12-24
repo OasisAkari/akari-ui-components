@@ -495,12 +495,15 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header--type-aurora .akari-article-header__chip {
-  border-color: color-mix(in oklab, var(--akari-energy-shift) 36%, transparent);
+  border-color: transparent;
   background: linear-gradient(
     135deg var(--akari-in-oklch),
     color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
     color-mix(in oklab, var(--akari-energy-shift) 18%, transparent)
   );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 52%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 12%, transparent);
 }
 
 .akari-article-header--type-aurora .akari-article-header__chip:hover {

@@ -28,62 +28,9 @@ import {
 import WbSelect from '../components/WbSelect.vue'
 import WbSwitch from '../components/WbSwitch.vue'
 
-function svgDataUrl(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
-
-const LANDSCAPE_SVG = svgDataUrl(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#6750A4"/>
-      <stop offset="55%" stop-color="#9A82DB"/>
-      <stop offset="100%" stop-color="#EADDFF"/>
-    </linearGradient>
-    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#4F378B"/>
-      <stop offset="100%" stop-color="#21005D"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#sky)"/>
-  <circle cx="490" cy="110" r="56" fill="#FFD8E4" opacity="0.92"/>
-  <path d="M0 250 Q160 175 320 235 T640 205 L640 360 L0 360 Z" fill="#381E72" opacity="0.72"/>
-  <path d="M0 285 Q210 215 410 278 T640 245 L640 360 L0 360 Z" fill="url(#hill)"/>
-  <text x="28" y="48" font-family="system-ui,sans-serif" font-size="22" font-weight="600" fill="#FFFFFF" opacity="0.9">SVG Landscape · 640×360</text>
-</svg>
-`)
-
-const TEAL_DIAGRAM_SVG = svgDataUrl(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 320">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#006874"/>
-      <stop offset="100%" stop-color="#4FD8EB"/>
-    </linearGradient>
-  </defs>
-  <rect width="560" height="320" fill="url(#bg)"/>
-  <rect x="44" y="96" width="132" height="128" rx="20" fill="#FFFFFF" opacity="0.92"/>
-  <rect x="214" y="96" width="132" height="128" rx="20" fill="#97F0FF" opacity="0.92"/>
-  <rect x="384" y="96" width="132" height="128" rx="20" fill="#001F24" opacity="0.88"/>
-  <path d="M176 160 H214 M346 160 H384" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
-  <text x="110" y="166" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#00363D">Input</text>
-  <text x="280" y="166" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#00363D">Tokens</text>
-  <text x="450" y="166" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">Surface</text>
-  <text x="28" y="44" font-family="system-ui,sans-serif" font-size="20" font-weight="600" fill="#FFFFFF">Token Flow Diagram · #006874</text>
-</svg>
-`)
-
-const BADGE_ICON_SVG = svgDataUrl(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" shape-rendering="crispEdges">
-  <rect width="128" height="128" rx="16" fill="#F3EDF7"/>
-  <rect x="24" y="24" width="32" height="32" fill="#6750A4"/>
-  <rect x="56" y="24" width="32" height="32" fill="#9A82DB"/>
-  <rect x="88" y="24" width="16" height="32" fill="#D0BCFF"/>
-  <rect x="24" y="56" width="32" height="32" fill="#006874"/>
-  <rect x="56" y="56" width="32" height="32" fill="#4FD8EB"/>
-  <rect x="24" y="88" width="64" height="16" fill="#7D5260"/>
-</svg>
-`)
+const LANDSCAPE_SVG = '/covers/spring-curves.svg'
+const TEAL_DIAGRAM_SVG = '/covers/shared-anchors.svg'
+const BADGE_ICON_SVG = '/covers/editorial.svg'
 
 // 1. DocHint controls
 const hintTypeOptions = [
@@ -92,6 +39,7 @@ const hintTypeOptions = [
   { value: 'badge', label: 'badge' },
   { value: 'icon', label: 'icon' },
   { value: 'underline', label: 'underline' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const hintKindOptions: readonly DocHintKind[] = ['detail', 'tip', 'rule', 'limit']
 const hintPositionOptions: readonly DocHintPosition[] = [
@@ -119,6 +67,7 @@ const previewTypeOptions = [
   { value: 'inherit', label: 'inherit (preset)' },
   { value: 'tinted', label: 'tinted' },
   { value: 'neutral', label: 'neutral' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const previewType = ref<string>('inherit')
 const controlledOpen = ref(false)
@@ -195,6 +144,7 @@ const chatTypeOptions = [
   { value: 'im', label: 'im' },
   { value: 'minimal', label: 'minimal' },
   { value: 'terminal', label: 'terminal' },
+  { value: 'luminous', label: 'luminous' },
 ]
 const chatType = ref<string>('inherit')
 const chatOneShot = ref(false)

@@ -2,6 +2,7 @@
 import type { FieldHintInput, ReferenceCapabilityTarget } from './context'
 
 export type CapabilityMatrixType = 'auto' | 'matrix' | 'single'
+export type CapabilityMatrixSurface = 'plain' | 'luminous'
 
 export interface CapabilityMatrixProps {
   target?: string
@@ -10,6 +11,7 @@ export interface CapabilityMatrixProps {
   notes?: Record<string, FieldHintInput>
   hints?: FieldHintInput[]
   type?: CapabilityMatrixType
+  surface?: CapabilityMatrixSurface
 }
 </script>
 
@@ -24,15 +26,23 @@ const props = defineProps<CapabilityMatrixProps>()
 
 const variant = useUiVariant(
   'CapabilityMatrix',
-  props,
-  { type: 'auto' as CapabilityMatrixType },
-  { type: ['auto', 'matrix', 'single'] as const },
+  {
+    get type() {
+      return props.type
+    },
+    get surface() {
+      return props.surface
+    },
+  },
+  { type: 'auto' as CapabilityMatrixType, surface: 'plain' as CapabilityMatrixSurface },
+  { type: ['auto', 'matrix', 'single'] as const, surface: ['plain', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()
 
 const resolvedType = computed<CapabilityMatrixType>(() => variant.value.type)
+const resolvedSurface = computed<CapabilityMatrixSurface>(() => variant.value.surface)
 
 const allTargets = computed<ReferenceCapabilityTarget[]>(() => {
   if (props.targets !== undefined) {
@@ -152,9 +162,16 @@ const singleStatuses = computed(() =>
 <template>
   <div
     class="akari-capability-matrix"
-    :class="`akari-capability-matrix--${effectiveMode}`"
+    :class="[
+      `akari-capability-matrix--${effectiveMode}`,
+      `akari-capability-matrix--surface-${resolvedSurface}`,
+    ]"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-surface="resolvedSurface"
+    :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
+    :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+    :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
   >
     <p v-if="!rows.length" class="akari-capability-matrix__empty">
       {{ t('capabilityMissing') }}
@@ -288,5 +305,27 @@ const singleStatuses = computed(() =>
 .akari-capability-matrix--single th:last-child,
 .akari-capability-matrix--single td:last-child {
   min-inline-size: 11rem;
+}
+
+.akari-capability-matrix--surface-luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--md-sys-shape-corner-large, 20px);
+  padding: 14px 18px;
+  border-radius: var(--md-sys-shape-corner-large, 20px);
+  overflow: visible;
+}
+
+.akari-capability-matrix--surface-luminous > * {
+  position: relative;
+  z-index: 1;
+}
+
+.akari-capability-matrix--surface-luminous .akari-capability-matrix__table th,
+.akari-capability-matrix--surface-luminous .akari-capability-matrix__table td {
+  border-block-end-color: color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 45%, transparent);
+}
+
+.akari-capability-matrix--surface-luminous .akari-capability-matrix__supported {
+  color: var(--akari-energy-base);
 }
 </style>

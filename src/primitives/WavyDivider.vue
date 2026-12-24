@@ -1,12 +1,12 @@
 <script lang="ts">
-export type WavyDividerType = 'wavy' | 'hairline'
+export type WavyDividerType = 'wavy' | 'hairline' | 'luminous'
 
 export type WavyDividerProps = {
   type?: WavyDividerType
   color?: string
 }
 
-const WAVY_DIVIDER_TYPES = ['wavy', 'hairline'] as const
+const WAVY_DIVIDER_TYPES = ['wavy', 'hairline', 'luminous'] as const
 </script>
 
 <script setup lang="ts">
@@ -36,6 +36,7 @@ const style = computed<Record<string, string> | undefined>(() =>
     class="akari-wavy-divider"
     :class="`akari-wavy-divider--${variant.type}`"
     :data-type="variant.type"
+    :data-akari-energy="variant.type === 'luminous' ? '' : undefined"
     :style="style"
     role="separator"
   ></div>
@@ -66,9 +67,28 @@ const style = computed<Record<string, string> | undefined>(() =>
   height: 1px;
 }
 
+.akari-wavy-divider--luminous {
+  --akari-energy-source: var(--akari-wavy-divider-color, var(--md-sys-color-primary, #6750a4));
+  height: 8px;
+  background: linear-gradient(
+    90deg var(--akari-in-oklch),
+    var(--akari-energy-base),
+    var(--akari-energy-shift),
+    var(--akari-energy-spark),
+    var(--akari-energy-cyan),
+    var(--akari-energy-base)
+  );
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--akari-energy-shift) 42%, transparent));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='8'%3E%3Cpath d='M0 4c5.333 4.667 10.667 4.667 16 0s10.667-4.667 16 0' fill='none' stroke='black' stroke-width='1.75'/%3E%3C/svg%3E")
+    left center / 32px 8px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='8'%3E%3Cpath d='M0 4c5.333 4.667 10.667 4.667 16 0s10.667-4.667 16 0' fill='none' stroke='black' stroke-width='1.75'/%3E%3C/svg%3E")
+    left center / 32px 8px repeat-x;
+}
+
 @media (forced-colors: active) {
   .akari-wavy-divider {
-    background-color: CanvasText;
+    background: CanvasText;
+    filter: none;
   }
 }
 </style>

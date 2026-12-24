@@ -427,4 +427,16 @@ describe('DocHint', () => {
     )
     assertBadge(fromPage, 'Page badge')
   })
+
+  it('supports luminous variant via prop and preset', async () => {
+    const html = await renderDocHint(
+      { kind: 'tip', label: 'AI Note', text: 'Body' },
+      { variants: { DocHint: { type: 'luminous' } } },
+    )
+    expect(html).toContain('data-type="luminous"')
+    expect(html).toContain('doc-hint--type-luminous')
+    expect(html).toContain('data-akari-energy')
+    expect(html).toContain('AI Note')
+    expect(html).not.toContain('class="doc-hint__expand"')
+  })
 })

@@ -2,10 +2,12 @@
 import type { ReferenceApiGroup } from './context'
 
 export type ApiCatalogType = 'detailed' | 'compact'
+export type ApiCatalogSurface = 'plain' | 'luminous'
 
 export interface ApiCatalogProps {
   groups?: ReferenceApiGroup[]
   type?: ApiCatalogType
+  surface?: ApiCatalogSurface
 }
 </script>
 
@@ -25,15 +27,23 @@ const props = defineProps<ApiCatalogProps>()
 
 const variant = useUiVariant(
   'ApiCatalog',
-  props,
-  { type: 'detailed' as ApiCatalogType },
-  { type: ['detailed', 'compact'] as const },
+  {
+    get type() {
+      return props.type
+    },
+    get surface() {
+      return props.surface
+    },
+  },
+  { type: 'detailed' as ApiCatalogType, surface: 'plain' as ApiCatalogSurface },
+  { type: ['detailed', 'compact'] as const, surface: ['plain', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
 const refData = useReferenceData()
 
 const resolvedType = computed<ApiCatalogType>(() => variant.value.type)
+const resolvedSurface = computed<ApiCatalogSurface>(() => variant.value.surface)
 const resolvedGroups = computed<ReferenceApiGroup[]>(() => props.groups ?? refData.value.apis ?? [])
 
 const KIND_KEYS: Record<ReferenceApiEntryKind, keyof ReferenceMessages & string> = {
@@ -62,9 +72,10 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
 <template>
   <div
     class="akari-api-catalog"
-    :class="`akari-api-catalog--${resolvedType}`"
+    :class="[`akari-api-catalog--${resolvedType}`, `akari-api-catalog--surface-${resolvedSurface}`]"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-surface="resolvedSurface"
   >
     <p v-if="!resolvedGroups.length" class="akari-api-catalog__empty">
       {{ t('apiEmpty') }}
@@ -75,6 +86,9 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
         v-for="group in resolvedGroups"
         :key="group.name"
         class="akari-api-catalog__group"
+        :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
+        :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+        :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
       >
         <h2 class="akari-api-catalog__group-title">{{ group.name }}</h2>
         <table class="akari-api-catalog__table">
@@ -119,12 +133,18 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
         v-for="group in resolvedGroups"
         :key="group.name"
         class="akari-api-catalog__group"
+        :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
+        :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+        :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
       >
         <h2 class="akari-api-catalog__group-title">{{ group.name }}</h2>
         <article
           v-for="entry in group.entries"
           :key="entry.name"
           class="akari-api-catalog__entry"
+          :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
+          :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+          :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
         >
           <h3 class="akari-api-catalog__entry-title">
             <code class="akari-api-catalog__code">{{ entry.name }}</code>
@@ -315,6 +335,36 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
 
 .akari-api-catalog__empty {
   color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+.akari-api-catalog--surface-luminous .akari-api-catalog__group {
+  display: grid;
+  gap: 14px;
+}
+
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__group,
+.akari-api-catalog--surface-luminous .akari-api-catalog__entry {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--md-sys-shape-corner-large, 20px);
+  padding: 16px 20px;
+  border-block-start: none;
+  border-radius: var(--md-sys-shape-corner-large, 20px);
+}
+
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__group > *,
+.akari-api-catalog--surface-luminous .akari-api-catalog__entry > * {
+  position: relative;
+  z-index: 1;
+}
+
+.akari-api-catalog--surface-luminous .akari-api-catalog__kind {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 16%, transparent)
+  );
+  color: var(--akari-energy-base);
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent);
 }
 
 @media (max-width: 640px) {

@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { FieldHintInput, ReferenceConfigField } from './context'
 
-export type ConfigSchemaTableType = 'table' | 'cards'
+export type ConfigSchemaTableType = 'table' | 'cards' | 'luminous'
 
 export interface ConfigSchemaTableProps {
   schema?: string
@@ -35,7 +35,7 @@ const variant = useUiVariant(
   'ConfigSchemaTable',
   props,
   { type: 'table' as ConfigSchemaTableType },
-  { type: ['table', 'cards'] as const },
+  { type: ['table', 'cards', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
@@ -145,7 +145,7 @@ const rows = computed(() =>
           :label="t('schemaLocationLabel')"
           :text="resolvedLocationHint"
         />
-        <template v-if="resolvedType === 'cards'">
+        <template v-if="resolvedType === 'cards' || resolvedType === 'luminous'">
           <DocHint
             v-for="(hint, idx) in tableHints"
             :key="idx"
@@ -156,8 +156,15 @@ const rows = computed(() =>
         </template>
       </div>
 
-      <div v-if="resolvedType === 'cards'" class="akari-config-schema__cards">
-        <article v-for="row in rows" :key="row.name" class="akari-config-schema__card">
+      <div v-if="resolvedType === 'cards' || resolvedType === 'luminous'" class="akari-config-schema__cards">
+        <article
+          v-for="row in rows"
+          :key="row.name"
+          class="akari-config-schema__card"
+          :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+          :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+          :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
+        >
           <div class="akari-config-schema__card-head">
             <code class="akari-config-schema__code">{{ row.name }}</code>
             <span v-if="row.type" class="akari-config-schema__card-type">{{ row.type }}</span>
@@ -380,5 +387,22 @@ const rows = computed(() =>
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 0.875rem;
   line-height: 1.5;
+}
+
+.akari-config-schema--luminous .akari-config-schema__cards {
+  gap: 14px;
+}
+
+.akari-config-schema--luminous .akari-config-schema__card {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--md-sys-shape-corner-large, 16px);
+  border: none;
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+  background: transparent;
+}
+
+.akari-config-schema--luminous .akari-config-schema__card > * {
+  position: relative;
+  z-index: 1;
 }
 </style>

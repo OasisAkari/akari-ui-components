@@ -308,4 +308,17 @@ describe('enhanceLazyMedia & useLazyMedia', () => {
     app.unmount()
     host.remove()
   })
+
+  it('supports luminous variant on WavyDivider', async () => {
+    const html = await renderToString(
+      createSSRApp(
+        defineComponent({
+          render: () => h(WavyDivider, { type: 'luminous' }),
+        }),
+      ),
+    )
+    expect(html).toContain('data-type="luminous"')
+    expect(html).toContain('akari-wavy-divider--luminous')
+    expect(html).toContain('data-akari-energy')
+  })
 })

@@ -3,7 +3,7 @@ import type MarkdownIt from 'markdown-it'
 import type { Component } from 'vue'
 import { isExternalUrl, isSafeUrl } from '../core'
 
-export type ChatTranscriptType = 'im' | 'minimal' | 'terminal'
+export type ChatTranscriptType = 'im' | 'minimal' | 'terminal' | 'luminous'
 
 export interface ChatTranscriptProps {
   /** Shorthand lines (`user: ...`, `assistant: ...`, or custom participant aliases). */
@@ -212,7 +212,7 @@ import {
 } from './chat'
 import { CHAT_TRANSCRIPT_LOCALES } from './i18n'
 
-const CHAT_TRANSCRIPT_TYPES: readonly ChatTranscriptType[] = ['im', 'minimal', 'terminal']
+const CHAT_TRANSCRIPT_TYPES: readonly ChatTranscriptType[] = ['im', 'minimal', 'terminal', 'luminous']
 
 const props = withDefaults(defineProps<ChatTranscriptProps>(), {
   log: () => [],
@@ -230,6 +230,7 @@ const props = withDefaults(defineProps<ChatTranscriptProps>(), {
 const uiContext = useUiContext()
 const variant = useUiVariant('ChatTranscript', props, { type: 'im' }, { type: CHAT_TRANSCRIPT_TYPES })
 const resolvedType = computed<ChatTranscriptType>(() => variant.value.type)
+const isImLike = computed(() => resolvedType.value === 'im' || resolvedType.value === 'luminous')
 const { t } = useComponentI18n('chat', CHAT_TRANSCRIPT_LOCALES)
 
 const participantMap = computed<Record<string, ChatParticipant>>(() => {
@@ -687,6 +688,7 @@ function terminalPrompt(role: string): string {
         :style="imageWidthStyle"
         data-akari-media="managed"
         :data-type="resolvedType"
+        :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
         :aria-label="t('label')"
         :aria-busy="pending"
       >
@@ -751,7 +753,7 @@ function terminalPrompt(role: string): string {
             :data-role="bubble.role"
           >
             <span
-              v-if="resolvedType === 'im' && bubble.align === 'start'"
+              v-if="isImLike && bubble.align === 'start'"
               class="chat-transcript__avatar"
               :class="`chat-transcript__avatar--${bubble.role}`"
               aria-hidden="true"
@@ -779,14 +781,14 @@ function terminalPrompt(role: string): string {
                 :title="hint.title"
                 :text="hint.text"
                 :kind="hint.kind"
-                :position="resolvedType === 'im' ? 'above-after' : 'above'"
-                :expand-direction="resolvedType === 'im' ? 'start' : 'auto'"
+                :position="isImLike ? 'above-after' : 'above'"
+                :expand-direction="isImLike ? 'start' : 'auto'"
               />
             </div>
 
             <div class="chat-transcript__message-col">
               <span
-                v-if="resolvedType === 'minimal' || (resolvedType === 'im' && showImLabels)"
+                v-if="resolvedType === 'minimal' || (isImLike && showImLabels)"
                 class="chat-transcript__speaker"
               >
                 {{ labelFor(bubble.role) }}
@@ -855,13 +857,13 @@ function terminalPrompt(role: string): string {
                 :title="hint.title"
                 :text="hint.text"
                 :kind="hint.kind"
-                :position="resolvedType === 'im' ? 'above-before' : 'above'"
-                :expand-direction="resolvedType === 'im' ? 'end' : 'auto'"
+                :position="isImLike ? 'above-before' : 'above'"
+                :expand-direction="isImLike ? 'end' : 'auto'"
               />
             </div>
 
             <span
-              v-if="resolvedType === 'im' && bubble.align === 'end'"
+              v-if="isImLike && bubble.align === 'end'"
               class="chat-transcript__avatar"
               :class="`chat-transcript__avatar--${bubble.role}`"
               aria-hidden="true"
@@ -910,7 +912,7 @@ function terminalPrompt(role: string): string {
           data-role="assistant"
         >
           <span
-            v-if="resolvedType === 'im'"
+            v-if="isImLike"
             class="chat-transcript__avatar chat-transcript__avatar--assistant"
             aria-hidden="true"
           >
@@ -925,7 +927,11 @@ function terminalPrompt(role: string): string {
               <m3e-icon v-else :name="stringIconName('assistant') ?? 'smart_toy'"></m3e-icon>
             </slot>
           </span>
-          <LinkCard v-bind="cardView" :type="cardView.type ?? 'compact'" />
+          <LinkCard
+            v-bind="cardView"
+            :type="cardView.type ?? 'compact'"
+            :surface="resolvedType === 'luminous' ? 'luminous' : undefined"
+          />
         </div>
 
         <div
@@ -934,7 +940,7 @@ function terminalPrompt(role: string): string {
           aria-hidden="true"
         >
           <span
-            v-if="resolvedType === 'im'"
+            v-if="isImLike"
             class="chat-transcript__avatar chat-transcript__avatar--assistant"
           >
             <slot
@@ -1118,7 +1124,9 @@ function terminalPrompt(role: string): string {
 }
 
 .chat-transcript--type-im .chat-transcript__hints--start,
-.chat-transcript--type-im .chat-transcript__hints--end {
+.chat-transcript--type-im .chat-transcript__hints--end,
+.chat-transcript--type-luminous .chat-transcript__hints--start,
+.chat-transcript--type-luminous .chat-transcript__hints--end {
   margin-block-end: 10px;
 }
 
@@ -1220,9 +1228,110 @@ function terminalPrompt(role: string): string {
 }
 
 .chat-transcript--type-im .chat-transcript__row--align-start .chat-transcript__bubble.chat-transcript__bubble--image,
-.chat-transcript--type-im .chat-transcript__row--align-end .chat-transcript__bubble.chat-transcript__bubble--image {
+.chat-transcript--type-im .chat-transcript__row--align-end .chat-transcript__bubble.chat-transcript__bubble--image,
+.chat-transcript--type-luminous .chat-transcript__row--align-start .chat-transcript__bubble.chat-transcript__bubble--image,
+.chat-transcript--type-luminous .chat-transcript__row--align-end .chat-transcript__bubble.chat-transcript__bubble--image {
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
+}
+
+/* Variant: luminous (borderless 3D-embossed bubbles + outward chromatic glow) */
+.chat-transcript--type-luminous {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+}
+
+.chat-transcript--type-luminous .chat-transcript__avatar {
+  border: none;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__row--align-start .chat-transcript__bubble {
+  border-end-start-radius: 6px;
+  background: linear-gradient(
+    145deg var(--akari-in-oklab),
+    var(--md-sys-color-surface-container-low, #f7f2fa),
+    color-mix(in oklab, var(--akari-energy-base) 5%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 6px 18px -8px color-mix(in oklab, var(--akari-energy-base) 16%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__row--align-start
+  .chat-transcript__bubble {
+  background: linear-gradient(
+    145deg var(--akari-in-oklab),
+    var(--md-sys-color-surface-container, #211f26),
+    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container-high, #2b2930))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 50%, transparent),
+    0 8px 22px -8px color-mix(in oklab, #000000 48%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__row--align-end .chat-transcript__bubble {
+  border-end-end-radius: 6px;
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 18%, var(--md-sys-color-primary-container, #eaddff)),
+    color-mix(in oklab, var(--akari-energy-shift) 20%, var(--md-sys-color-primary-container, #eaddff))
+  );
+  color: var(--md-sys-color-on-primary-container, #21005d);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
+    0 8px 22px -8px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__row--align-end
+  .chat-transcript__bubble {
+  background: linear-gradient(
+    135deg var(--akari-in-oklch),
+    color-mix(in oklab, var(--akari-energy-base) 28%, var(--md-sys-color-primary-container, #4f378b)),
+    color-mix(in oklab, var(--akari-energy-shift) 26%, var(--md-sys-color-primary-container, #4f378b))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 46%, transparent),
+    0 10px 26px -8px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__button {
+  border-color: transparent;
+  background: linear-gradient(
+    135deg var(--akari-in-oklab),
+    var(--md-sys-color-surface-container-low, #f7f2fa),
+    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 78%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__button:hover:not(:disabled),
+.chat-transcript--type-luminous .chat-transcript__button:focus-visible {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
+    0 6px 18px -4px color-mix(in oklab, var(--akari-energy-shift) 38%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__reset {
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 66%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-base) 22%, transparent);
 }
 
 /* Variant: minimal */

@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { ReferenceCliCommand } from './context'
 
-export type CliOptionsTableType = 'table' | 'list'
+export type CliOptionsTableType = 'table' | 'list' | 'luminous'
 
 export interface CliOptionsTableProps {
   command?: string
@@ -26,7 +26,7 @@ const variant = useUiVariant(
   'CliOptionsTable',
   props,
   { type: 'table' as CliOptionsTableType },
-  { type: ['table', 'list'] as const },
+  { type: ['table', 'list', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
@@ -105,11 +105,14 @@ function optionDefault(option: ReferenceCliOption): string {
         </span>
       </div>
 
-      <dl v-if="options.length && resolvedType === 'list'" class="akari-cli-options__list">
+      <dl v-if="options.length && (resolvedType === 'list' || resolvedType === 'luminous')" class="akari-cli-options__list">
         <div
           v-for="(option, index) in options"
           :key="optionNames(option) || index"
           class="akari-cli-options__list-item"
+          :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+          :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+          :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
         >
           <dt class="akari-cli-options__list-term">
             <code class="akari-cli-options__code">{{ optionNames(option) }}</code>
@@ -312,5 +315,24 @@ function optionDefault(option: ReferenceCliOption): string {
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 0.875rem;
   line-height: 1.55;
+}
+
+.akari-cli-options--luminous .akari-cli-options__usage {
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+}
+
+.akari-cli-options--luminous .akari-cli-options__list-item {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--md-sys-shape-corner-medium, 12px);
+  border: none;
+  background: transparent;
+}
+
+.akari-cli-options--luminous .akari-cli-options__list-item > * {
+  position: relative;
+  z-index: 1;
 }
 </style>

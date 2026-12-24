@@ -1,5 +1,5 @@
 <script lang="ts">
-export type DependencyListType = 'auto' | 'collapsible' | 'pills'
+export type DependencyListType = 'auto' | 'collapsible' | 'pills' | 'luminous'
 
 export interface DependencyListProps {
   package?: string
@@ -36,7 +36,7 @@ const variant = useUiVariant(
   'DependencyList',
   props,
   { type: 'auto' as DependencyListType },
-  { type: ['auto', 'collapsible', 'pills'] as const },
+  { type: ['auto', 'collapsible', 'pills', 'luminous'] as const },
 )
 
 const { t } = useComponentI18n('reference', REFERENCE_LOCALES)
@@ -96,12 +96,23 @@ function toggleOpen(): void {
 <template>
   <div
     class="akari-dependency-list"
-    :class="`akari-dependency-list--${shouldFold ? 'collapsible' : 'pills'}`"
+    :class="[
+      `akari-dependency-list--${shouldFold ? 'collapsible' : 'pills'}`,
+      { 'akari-dependency-list--luminous': resolvedType === 'luminous' },
+    ]"
     :aria-label="titleLabel"
     data-akari-block="flow"
     :data-type="resolvedType"
+    :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
   >
-    <div v-if="shouldFold" class="akari-dependency-list__card" :class="{ 'is-open': isOpen }">
+    <div
+      v-if="shouldFold"
+      class="akari-dependency-list__card"
+      :class="{ 'is-open': isOpen }"
+      :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+      :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+      :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
+    >
       <div class="akari-dependency-list__surface">
         <button
           type="button"
@@ -484,6 +495,39 @@ function toggleOpen(): void {
   font-size: 0.71875rem;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
+}
+
+.akari-dependency-list--luminous .akari-dependency-list__card {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --akari-energy-radius: var(--_card-radius);
+}
+
+.akari-dependency-list--luminous .akari-dependency-list__card::after {
+  opacity: 1;
+}
+
+.akari-dependency-list--luminous .akari-dependency-list__surface {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+.akari-dependency-list--luminous .akari-dependency-list__tile {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
+}
+
+.akari-dependency-list--luminous .akari-dependency-list__pill {
+  background: linear-gradient(
+    135deg var(--akari-in-oklab),
+    var(--md-sys-color-surface-container-low, #f7f2fa),
+    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 3px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
