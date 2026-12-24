@@ -1409,19 +1409,23 @@ describe('ghost topbar SearchTrigger regressions', () => {
     await nextTick()
   }
 
-  async function parkDock(showDock: ReturnType<typeof ref<boolean>>) {
+  async function parkDock(
+    showDock: ReturnType<typeof ref<boolean>>,
+    opts: { dockVariant?: 'bar' | 'luminous'; variants?: AkariVariantMap } = {},
+  ) {
     let searchApi!: AkariSearchApi
     let dockApi!: AkariSearchDockApi
 
     const container = mount(() => {
       const Tree = defineComponent({
         setup() {
+          if (opts.variants) provideUiVariants(opts.variants)
           searchApi = provideSearch({ search: async () => [] })
           dockApi = provideSearchDock(searchApi, { homeSlotAlign: 'end' })
           return () =>
             h('div', { dir: 'ltr' }, [
               h(SearchTrigger, { role: 'home' }),
-              showDock.value ? h(SearchDock, { variant: 'bar' }) : null,
+              showDock.value ? h(SearchDock, { variant: opts.dockVariant ?? 'bar' }) : null,
               h(SearchDockLayer),
               h(SearchDialog),
             ])
@@ -1581,5 +1585,199 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(extractShadows(dockSrc, ".akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:active) {")).toBe(4)
     expect(dockSrc).toMatch(/:is\(\[scheme='dark'\],\s*\[data-theme='dark'\],\s*\.dark\)[\s\S]*?\.akari-search-dock\[data-variant='luminous'\]\s*:deep\(\.akari-search-trigger:is\(:hover,\s*:focus-visible\)\)/)
     expect(dockSrc).toMatch(/\.akari-search-dock\[data-variant='luminous'\]\s*:deep\(\.akari-search-trigger\)\s*\{[\s\S]*?background-color:\s*transparent;/)
+  })
+
+  it('uses data-akari-lit="custom" soft glow on luminous triggers and immersive field without touching ::before/::after spacers', async () => {
+    const triggerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchTrigger.vue'),
+      'utf8',
+    )
+    const layerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+    const fieldSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockField.vue'),
+      'utf8',
+    )
+
+    expect(triggerSrc).toContain('radial-gradient(')
+    expect(triggerSrc).toContain("[data-preset-variant='luminous'][data-akari-lit-hover]")
+    expect(triggerSrc).not.toMatch(/akari-search-trigger[^\n{]*::(?:before|after)/)
+    expect(layerSrc).toContain(':deep(.akari-search-trigger[data-akari-lit-hover])')
+    expect(layerSrc).toContain(":lit=\"dock.variant.value === 'luminous'\"")
+    expect(fieldSrc).toContain(":data-akari-lit=\"dock.variant.value === 'luminous' ? 'custom' : undefined\"")
+
+    // Luminous SearchTrigger renders data-akari-lit="custom"
+    const host = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants({ SearchDock: { variant: 'luminous' } })
+          const searchApi = provideSearch({ search: async () => [] })
+          provideSearchDock(searchApi)
+          return () => h(SearchTrigger, { role: 'home' })
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+    const btn = host.querySelector<HTMLButtonElement>('.akari-search-trigger')!
+    expect(btn.getAttribute('data-preset-variant')).toBe('luminous')
+    expect(btn.getAttribute('data-akari-lit')).toBe('custom')
+
+    // Immersive luminous SearchDockField renders data-akari-lit="custom" when dock is luminous
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const fieldHost = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants({ SearchDock: { variant: 'luminous' } })
+          const searchApi = provideSearch({ search: async () => [] })
+          const dockApi = provideSearchDock(searchApi)
+          return () =>
+            h('div', [
+              h(SearchDock, { variant: 'luminous', immersive: true }),
+              dockApi.active.value ? h(SearchDockField) : null,
+            ])
+        },
+      })
+      return h(Tree)
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    await flushMicrotasks()
+    const fieldEl = fieldHost.querySelector('.akari-search-field')
+    if (fieldEl) {
+      expect(fieldEl.getAttribute('data-akari-lit')).toBe('custom')
+    }
+    vi.useRealTimers()
+  })
+
+  it('retains luminous variant and 4-layer bevel across dock return flight (data-leaving and data-fading)', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const showDock = ref(true)
+    const { layerField, dockApi } = await parkDock(showDock, {
+      dockVariant: 'luminous',
+      variants: { SearchDock: { variant: 'luminous' } },
+    })
+
+    expect(dockApi.active.value).toBe(true)
+    expect(dockApi.variant.value).toBe('luminous')
+    expect(layerField.hasAttribute('data-akari-energy')).toBe(true)
+
+    // Leave anchor -> flight begins: must stay luminous
+    showDock.value = false
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(100)
+    await flushMicrotasks()
+    expect(dockApi.leaving.value).toBe(true)
+    expect(dockApi.variant.value).toBe('luminous')
+    expect(layerField.hasAttribute('data-leaving')).toBe(true)
+    expect(layerField.hasAttribute('data-akari-energy')).toBe(true)
+
+    // Advance into data-fading window: must still stay luminous
+    await vi.advanceTimersByTimeAsync(600)
+    await flushMicrotasks()
+    if (layerField.hasAttribute('data-fading')) {
+      expect(dockApi.variant.value).toBe('luminous')
+      expect(layerField.hasAttribute('data-akari-energy')).toBe(true)
+    }
+
+    // Complete fade: resets cleanly to home variant ('luminous')
+    await vi.advanceTimersByTimeAsync(600)
+    await flushMicrotasks()
+    expect(dockApi.active.value).toBe(false)
+    expect(dockApi.leaving.value).toBe(false)
+    expect(dockApi.variant.value).toBe('luminous')
+
+    // Style contract: [data-variant='luminous'][data-leaving] keeps 4-layer box-shadow
+    const layerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+    const idx = layerSrc.indexOf(".akari-search-dock[data-variant='luminous'][data-leaving]")
+    expect(idx).toBeGreaterThan(-1)
+    const shadowMatch = /box-shadow:\s*([\s\S]*?);/.exec(layerSrc.slice(idx))
+    expect(shadowMatch).not.toBeNull()
+    const layerCount = shadowMatch![1]!
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => /^(inset\s+|0\s+)/.test(line)).length
+    expect(layerCount).toBe(4)
+  })
+
+  it('latches SearchDialog luminous surface and data-akari-lit on panel and bar until close finishes', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const variantPreset = ref<AkariVariantMap>({ SearchDock: { variant: 'luminous' } })
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants(variantPreset)
+          searchApi = provideSearch({ search: async () => [] })
+          provideSearchDock(searchApi)
+          return () => h('div', [h(SearchTrigger, { role: 'home' }), h(SearchDialog)])
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    searchApi.openSearch()
+    await flushMicrotasks()
+
+    const dialog = container.querySelector<HTMLDialogElement>('.akari-search-dialog')!
+    const panel = container.querySelector<HTMLElement>('.akari-search-dialog__panel')!
+    const bar = container.querySelector<HTMLElement>('.akari-search-dialog__bar')!
+
+    expect(dialog.getAttribute('data-surface')).toBe('luminous')
+    expect(dialog.hasAttribute('data-akari-energy')).toBe(true)
+    expect(dialog.hasAttribute('data-akari-energy-m3e')).toBe(true)
+    expect(panel.getAttribute('data-akari-lit')).toBe('custom')
+    expect(bar.getAttribute('data-akari-lit')).toBe('custom')
+
+    // Flip preset to non-luminous while open & closing: must stay latched until onClosed
+    variantPreset.value = { SearchDock: { variant: 'bar' } }
+    await nextTick()
+    expect(dialog.getAttribute('data-surface')).toBe('luminous')
+
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    // After close finishes (onClosed ran), latch syncs to live preset ('default')
+    expect(dialog.getAttribute('data-surface')).toBe('default')
+    expect(panel.hasAttribute('data-akari-lit')).toBe(false)
+    expect(bar.hasAttribute('data-akari-lit')).toBe(false)
+  })
+
+  it('syncs hidden SearchDockLayer variant and clears data-akari-energy immediately on preset switch', async () => {
+    const variantPreset = ref<AkariVariantMap>({ SearchDock: { variant: 'luminous' } })
+    let dockApi!: AkariSearchDockApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants(variantPreset)
+          const searchApi = provideSearch({ search: async () => [] })
+          dockApi = provideSearchDock(searchApi)
+          return () => h('div', [h(SearchTrigger, { role: 'home' }), h(SearchDockLayer)])
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    const layer = container.querySelector<HTMLElement>('.akari-search-dock')!
+    expect(dockApi.active.value).toBe(false)
+    expect(dockApi.leaving.value).toBe(false)
+    expect(layer.getAttribute('data-variant')).toBe('luminous')
+    expect(layer.hasAttribute('data-akari-energy')).toBe(true)
+
+    variantPreset.value = { SearchDock: { variant: 'bar' } }
+    await nextTick()
+    await nextTick()
+    expect(layer.getAttribute('data-variant')).toBe('bar')
+    expect(layer.hasAttribute('data-akari-energy')).toBe(false)
   })
 })

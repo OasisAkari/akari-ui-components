@@ -157,6 +157,8 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     FluidWall: { type: 'interactive' },
     ReviewTool: { type: 'luminous' },
     SearchDock: { variant: 'luminous', align: 'center' },
+    SearchDialog: { surface: 'luminous' },
+    ThemeSettingsPanel: { surface: 'luminous' },
     WavyDivider: { type: 'luminous' },
     TocRail: { type: 'luminous' },
     PagePager: { type: 'luminous' },
@@ -689,7 +691,12 @@ onBeforeUnmount(() => {
     :contrast="contrast"
     :motion="motionScheme"
   >
-    <div ref="shellRef" class="wb-shell">
+    <div
+      ref="shellRef"
+      class="wb-shell"
+      :data-akari-energy="presetId === 'ai-energy' ? '' : undefined"
+      :data-akari-energy-m3e="presetId === 'ai-energy' ? '' : undefined"
+    >
       <header class="wb-topbar">
         <div class="wb-topbar__bar">
           <div class="wb-topbar__brand-group">

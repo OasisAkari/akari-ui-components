@@ -5,6 +5,7 @@ export interface SearchTriggerProps {
   role?: AkariSearchTriggerRole
   placeholder?: string
   showShortcut?: boolean
+  lit?: boolean
 }
 </script>
 
@@ -34,6 +35,7 @@ const dockVariant = useUiVariant(
 const presetVariant = computed(() =>
   props.role === 'home' ? dockVariant.value.variant : undefined,
 )
+const isLuminous = computed(() => props.lit || presetVariant.value === 'luminous')
 const { isOpen, openSearch, setActiveTrigger, setTrigger } = search
 const trigger = ref<HTMLButtonElement | null>(null)
 
@@ -84,6 +86,7 @@ onUnmounted(() => setTrigger(null, props.role))
     :data-role="props.role"
     :data-preset-variant="presetVariant"
     :data-akari-energy="presetVariant === 'luminous' ? '' : undefined"
+    :data-akari-lit="isLuminous ? 'custom' : undefined"
     :aria-label="ariaLabel"
     :aria-keyshortcuts="shortcutKeys"
     :aria-expanded="isOpen"
@@ -209,6 +212,41 @@ onUnmounted(() => setTrigger(null, props.role))
     0 2px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
 }
 
+.akari-search-trigger[data-preset-variant='luminous'][data-akari-lit-hover] {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 16%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 10%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 4%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      135deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 6%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+      color-mix(in oklab, var(--akari-energy-shift) 7%, var(--md-sys-color-surface-container, #f3edf7))
+    );
+  background-position:
+    calc(var(--akari-light-x, -999px) - 180px) calc(var(--akari-light-y, -999px) - 180px),
+    0 0;
+  background-size:
+    360px 360px,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+
 .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible) {
   border-color: transparent;
   background-color: transparent;
@@ -242,6 +280,32 @@ onUnmounted(() => setTrigger(null, props.role))
     inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
     0 4px 14px -6px color-mix(in oklab, #000000 32%, transparent),
     0 2px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger[data-preset-variant='luminous'][data-akari-lit-hover] {
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 20%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 12.5%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 5%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      135deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 10%, var(--md-sys-color-surface-container, #211f26)),
+      color-mix(in oklab, var(--akari-energy-shift) 10%, var(--md-sys-color-surface-container-high, #2b2930))
+    );
+  background-position:
+    calc(var(--akari-light-x, -999px) - 180px) calc(var(--akari-light-y, -999px) - 180px),
+    0 0;
+  background-size:
+    360px 360px,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)

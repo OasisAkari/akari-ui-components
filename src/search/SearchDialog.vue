@@ -9,10 +9,13 @@ export interface SearchDialogProps {
   type?: SearchDialogType
   /** Layout used on compact viewports (`max-width: 767px`) when `type` is `'auto'`. */
   mobileLayout?: SearchDialogMobileLayout
+  /** Surface appearance: `'auto'` inherits luminous style when opened from a luminous trigger/preset. */
+  surface?: 'auto' | 'default' | 'luminous'
 }
 
 const SEARCH_DIALOG_TYPES = ['auto', 'modal', 'fullscreen', 'top-sheet'] as const
 const SEARCH_DIALOG_MOBILE_LAYOUTS = ['fullscreen', 'top-sheet', 'modal'] as const
+const SEARCH_DIALOG_SURFACES = ['auto', 'default', 'luminous'] as const
 </script>
 
 <script setup lang="ts">
@@ -36,15 +39,17 @@ import {
   useMediaQuery,
   useUiVariant,
 } from '../core'
-import { useContainerTransform } from '../motion'
+import { useContainerTransform, usePointerLight } from '../motion'
+import { SEARCH_DOCK_VARIANTS } from './dock'
 import { splitHighlight } from './highlight'
 import {
   pluralCategory,
   SEARCH_LOCALES,
   splitMessageTemplate,
 } from './i18n'
-import type { AkariSearchResult } from './types'
+import type { AkariSearchDockVariant, AkariSearchResult } from './types'
 import { useOptionalSearch } from './useSearch'
+import { useOptionalSearchDock } from './useSearchDock'
 
 const props = defineProps<SearchDialogProps>()
 
@@ -57,12 +62,23 @@ const variant = useUiVariant(
     get mobileLayout() {
       return props.mobileLayout
     },
+    get surface() {
+      return props.surface
+    },
   },
-  { type: 'auto', mobileLayout: 'fullscreen' },
+  { type: 'auto', mobileLayout: 'fullscreen', surface: 'auto' },
   {
     type: SEARCH_DIALOG_TYPES,
     mobileLayout: SEARCH_DIALOG_MOBILE_LAYOUTS,
+    surface: SEARCH_DIALOG_SURFACES,
   },
+)
+
+const dockPreset = useUiVariant(
+  'SearchDock',
+  {} as { variant?: AkariSearchDockVariant },
+  { variant: 'bar' as AkariSearchDockVariant },
+  { variant: SEARCH_DOCK_VARIANTS },
 )
 
 const isCompact = useMediaQuery('(max-width: 767px)')
@@ -77,8 +93,24 @@ const isFullscreen = computed(() => effectiveLayout.value === 'fullscreen')
 
 const { t, localeTag } = useComponentI18n('search', SEARCH_LOCALES)
 const search = useOptionalSearch()
+const dock = useOptionalSearchDock()
+
+const liveLuminous = computed<boolean>(() => {
+  if (variant.value.surface === 'luminous') return true
+  if (variant.value.surface === 'default') return false
+  const trigger = search?.getTrigger()
+  if (trigger?.getAttribute('data-preset-variant') === 'luminous') return true
+  if (trigger?.closest('.akari-search-dock')?.getAttribute('data-variant') === 'luminous') {
+    return true
+  }
+  if (dock?.active.value && dock.variant.value === 'luminous') return true
+  return dockPreset.value.variant === 'luminous'
+})
+const latchedLuminous = ref(false)
+const isLuminous = computed(() => latchedLuminous.value)
 
 const dialog = ref<HTMLDialogElement | null>(null)
+usePointerLight(dialog)
 const panel = ref<HTMLElement | null>(null)
 const scrim = ref<HTMLElement | null>(null)
 const ghostHost = ref<HTMLElement | null>(null)
@@ -140,7 +172,10 @@ const { open: openDialog, close: closeDialog } = useContainerTransform({
   trigger: () => search?.getTrigger() ?? null,
   motion: () => search?.motion.value ?? 'expressive',
   focus: focusInput,
-  onClosed: () => search?.finalizeClose(),
+  onClosed: () => {
+    search?.finalizeClose()
+    latchedLuminous.value = liveLuminous.value
+  },
 })
 
 const viewportTop = ref<number | null>(null)
@@ -211,6 +246,7 @@ function syncScrollLock(shouldLock: boolean): void {
 watch(
   () => search?.isOpen.value ?? false,
   (open) => {
+    if (open) latchedLuminous.value = liveLuminous.value
     syncScrollLock(open)
     if (open) attachViewport()
     else detachViewport()
@@ -228,8 +264,12 @@ watch(
   () => search?.isOpen.value ?? false,
   (open) => {
     if (!search) return
-    if (open) void openDialog()
-    else void closeDialog()
+    if (open) {
+      latchedLuminous.value = liveLuminous.value
+      void openDialog()
+    } else {
+      void closeDialog()
+    }
   },
   { flush: 'post' },
 )
@@ -294,6 +334,9 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     class="akari-morph-dialog akari-search-dialog"
     :data-type="variant.type"
     :data-layout="effectiveLayout"
+    :data-surface="isLuminous ? 'luminous' : 'default'"
+    :data-akari-energy="isLuminous ? '' : undefined"
+    :data-akari-energy-m3e="isLuminous ? '' : undefined"
     :data-keyboard-open="keyboardOpen ? '' : undefined"
     :style="dialogStyle"
     tabindex="-1"
@@ -309,6 +352,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     <section
       ref="panel"
       class="akari-morph-dialog__panel akari-search-dialog__panel"
+      :data-akari-lit="isLuminous ? 'custom' : undefined"
       tabindex="-1"
       @click.stop
     >
@@ -324,7 +368,11 @@ function parts(text: string | undefined, result: AkariSearchResult) {
             <m3e-icon name="arrow_back"></m3e-icon>
           </m3e-icon-button>
 
-          <m3e-search-bar ref="bar" class="akari-search-dialog__bar">
+          <m3e-search-bar
+            ref="bar"
+            class="akari-search-dialog__bar"
+            :data-akari-lit="isLuminous ? 'custom' : undefined"
+          >
             <m3e-icon
               v-if="!isFullscreen"
               slot="leading"
@@ -936,6 +984,270 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   .akari-search-dialog[data-layout='modal'] .akari-search-state {
     padding: 16px;
   }
+}
+
+/* Luminous surface */
+.akari-search-dialog[data-surface='luminous'] {
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+}
+
+.akari-search-dialog[data-surface='luminous'] .akari-search-dialog__panel {
+  border: 0;
+  background-color: transparent;
+  background-image: linear-gradient(
+    145deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 5%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 5%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 12px 26px -10px color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, var(--akari-energy-shift) 12%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog[data-surface='luminous']
+  .akari-search-dialog__panel {
+  background-color: transparent;
+  background-image: linear-gradient(
+    145deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container, #211f26)),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container-high, #2b2930))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 48%, transparent),
+    0 14px 28px -10px color-mix(in oklab, #000000 50%, var(--akari-energy-shift) 14%);
+}
+
+.akari-search-dialog[data-surface='luminous'] .akari-search-dialog__panel[data-akari-lit-hover] {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 10%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 6%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 2.4%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      145deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 5%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+      color-mix(in oklab, var(--akari-energy-shift) 5%, var(--md-sys-color-surface-container, #f3edf7))
+    );
+  background-position:
+    calc(var(--akari-light-x, -999px) - 220px) calc(var(--akari-light-y, -999px) - 220px),
+    0 0;
+  background-size:
+    440px 440px,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog[data-surface='luminous']
+  .akari-search-dialog__panel[data-akari-lit-hover] {
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 13.5%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 8%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 3.2%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      145deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container, #211f26)),
+      color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container-high, #2b2930))
+    );
+  background-position:
+    calc(var(--akari-light-x, -999px) - 220px) calc(var(--akari-light-y, -999px) - 220px),
+    0 0;
+  background-size:
+    440px 440px,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+
+.akari-search-dialog[data-surface='luminous'][data-layout='fullscreen'] .akari-search-dialog__panel {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog[data-surface='luminous'][data-layout='fullscreen']
+  .akari-search-dialog__panel {
+  box-shadow: none;
+}
+
+.akari-search-dialog:not([data-layout='fullscreen'])[data-surface='luminous']
+  .akari-search-dialog__bar {
+  border-color: transparent;
+  background-color: transparent;
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, var(--akari-energy-base) 4%),
+    0 8px 22px -10px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    0 3px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
+}
+
+.akari-search-dialog:not([data-layout='fullscreen'])[data-surface='luminous']
+  .akari-search-dialog__bar:is(:hover, :focus-within) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 5%),
+    0 12px 28px -10px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent),
+    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 16%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog:not([data-layout='fullscreen'])[data-surface='luminous']
+  .akari-search-dialog__bar {
+  border-color: transparent;
+  background-color: transparent;
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container, #211f26)),
+    color-mix(in oklab, var(--akari-energy-shift) 12%, var(--md-sys-color-surface-container-high, #2b2930))
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 46%, transparent),
+    0 8px 24px -10px color-mix(in oklab, #000000 38%, var(--akari-energy-base) 12%),
+    0 3px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog:not([data-layout='fullscreen'])[data-surface='luminous']
+  .akari-search-dialog__bar:is(:hover, :focus-within) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
+    0 12px 30px -10px color-mix(in oklab, #000000 42%, var(--akari-energy-shift) 24%),
+    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 18%, transparent);
+}
+
+.akari-search-dialog:not([data-layout='fullscreen'])[data-surface='luminous']
+  .akari-search-dialog__bar[data-akari-lit-hover] {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 16%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 10%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 4%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      135deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
+      color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
+    );
+  background-position:
+    calc(var(--akari-light-x, -999px) - 180px) calc(var(--akari-light-y, -999px) - 180px),
+    0 0;
+  background-size:
+    360px 360px,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog:not([data-layout='fullscreen'])[data-surface='luminous']
+  .akari-search-dialog__bar[data-akari-lit-hover] {
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 21%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 13%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 5%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      135deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container, #211f26)),
+      color-mix(in oklab, var(--akari-energy-shift) 12%, var(--md-sys-color-surface-container-high, #2b2930))
+    );
+  background-position:
+    calc(var(--akari-light-x, -999px) - 180px) calc(var(--akari-light-y, -999px) - 180px),
+    0 0;
+  background-size:
+    360px 360px,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+}
+
+.akari-search-dialog[data-surface='luminous'] .akari-search-result.is-active {
+  --m3e-list-item-container-color: color-mix(in oklab, var(--akari-energy-base) 12%, transparent);
+  --m3e-list-item-label-text-color: var(--md-sys-color-on-surface);
+  --m3e-list-item-overline-color: var(--akari-energy-base);
+  --m3e-list-item-supporting-text-color: var(--md-sys-color-on-surface-variant);
+  --m3e-list-item-leading-color: var(--akari-energy-base);
+}
+
+.akari-search-dialog[data-surface='luminous'] .akari-search-result mark {
+  border-radius: 4px;
+  padding: 0 3px;
+  background-color: color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+  color: var(--md-sys-color-on-surface);
+}
+
+.akari-search-dialog[data-surface='luminous'] .akari-search-dialog__hints kbd,
+.akari-search-dialog[data-surface='luminous'] .akari-search-state__hint kbd {
+  border-color: transparent;
+  background-color: color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 50%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog[data-surface='luminous']
+  :is(.akari-search-dialog__hints kbd, .akari-search-state__hint kbd) {
+  background-color: color-mix(in oklab, var(--akari-energy-base) 16%, transparent);
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent);
+}
+
+.akari-search-dialog[data-surface='luminous'] .akari-search-dialog__footer {
+  border-block-start-color: color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
+}
+
+.akari-search-dialog[data-surface='luminous'][data-layout='fullscreen']
+  .akari-search-dialog__header {
+  border-block-end-color: color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

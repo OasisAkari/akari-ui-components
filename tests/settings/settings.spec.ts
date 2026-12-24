@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { createApp, createSSRApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { provideUiContext } from '../../src/core'
+import { provideUiContext, provideUiVariants, type AkariVariantMap } from '../../src/core'
 import {
   DEFAULT_SETTINGS,
   NIGHT_ENDS_AT,
@@ -278,6 +278,69 @@ describe('ThemeSettingsPanel', () => {
       expect(emitted.at(-1)?.[key]).toBe(val)
       expect(changes.at(-1)).toEqual([key, val])
     }
+
+    app.unmount()
+    host.remove()
+  })
+
+  it('resolves surface via 4-tier useUiVariant and toggles luminous energy attrs reactively', async () => {
+    const preset = ref<AkariVariantMap>({})
+    const pageVariants = ref<AkariVariantMap>({})
+    const explicitSurface = ref<'default' | 'luminous' | undefined>(undefined)
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiContext(() => ({ pageVariants: pageVariants.value }))
+          provideUiVariants(preset)
+          return () =>
+            h(ThemeSettingsPanel, {
+              modelValue: DEFAULT_SETTINGS,
+              surface: explicitSurface.value,
+            })
+        },
+      }),
+    )
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    app.mount(host)
+
+    const root = host.querySelector('.akari-settings')!
+    // Default tier
+    expect(root.getAttribute('data-surface')).toBe('default')
+    expect(root.hasAttribute('data-akari-energy')).toBe(false)
+    expect(root.hasAttribute('data-akari-energy-m3e')).toBe(false)
+
+    // Preset tier (ai-energy)
+    preset.value = { ThemeSettingsPanel: { surface: 'luminous' } }
+    await nextTick()
+    expect(root.getAttribute('data-surface')).toBe('luminous')
+    expect(root.hasAttribute('data-akari-energy')).toBe(true)
+    expect(root.hasAttribute('data-akari-energy-m3e')).toBe(true)
+
+    // Page variant overrides preset
+    pageVariants.value = { ThemeSettingsPanel: { surface: 'default' } }
+    await nextTick()
+    expect(root.getAttribute('data-surface')).toBe('default')
+    expect(root.hasAttribute('data-akari-energy')).toBe(false)
+    expect(root.hasAttribute('data-akari-energy-m3e')).toBe(false)
+
+    // Explicit prop overrides page & preset
+    explicitSurface.value = 'luminous'
+    await nextTick()
+    expect(root.getAttribute('data-surface')).toBe('luminous')
+    expect(root.hasAttribute('data-akari-energy')).toBe(true)
+    expect(root.hasAttribute('data-akari-energy-m3e')).toBe(true)
+
+    // Switching back to non-luminous preset clears energy attrs cleanly
+    explicitSurface.value = undefined
+    pageVariants.value = {}
+    preset.value = {}
+    await nextTick()
+    expect(root.getAttribute('data-surface')).toBe('default')
+    expect(root.hasAttribute('data-akari-energy')).toBe(false)
+    expect(root.hasAttribute('data-akari-energy-m3e')).toBe(false)
 
     app.unmount()
     host.remove()

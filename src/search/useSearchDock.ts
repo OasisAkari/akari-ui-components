@@ -9,13 +9,14 @@ import {
   ref,
   watch,
 } from 'vue'
-import { useUiContext } from '../core'
+import { useUiContext, useUiVariant } from '../core'
 import { prefersReducedMotion, readFlightMotion } from '../motion'
 import {
   normalizeSearchDockAnchor,
   searchDockHasRoom,
   SEARCH_DOCK_ANCHOR_ATTR,
   SEARCH_DOCK_ANCHORED_ATTR,
+  SEARCH_DOCK_VARIANTS,
   supportsSearchDockAnchor,
 } from './dock'
 import { AKARI_SEARCH_DOCK_KEY } from './symbols'
@@ -77,6 +78,14 @@ export function provideSearchDock(
   options: SearchDockProviderOptions = {},
 ): AkariSearchDockApi {
   const uiContext = useUiContext()
+  const homePreset = getCurrentInstance()
+    ? useUiVariant(
+        'SearchDock',
+        {} as { variant?: AkariSearchDockVariant },
+        { variant: 'bar' as AkariSearchDockVariant },
+        { variant: SEARCH_DOCK_VARIANTS },
+      )
+    : null
   const routePath = options.routePath ?? (() => uiContext.value.pagePath)
   const onBeforeNavigate =
     options.onBeforeNavigate ?? uiContext.value.onBeforeNavigate
@@ -87,7 +96,7 @@ export function provideSearchDock(
     options.pageSelector ?? (uiContext.value.contentSelector || 'main')
 
   const active = ref(false)
-  const variant = ref<AkariSearchDockVariant>('bar')
+  const variant = ref<AkariSearchDockVariant>(homePreset?.value.variant ?? 'bar')
   const align = ref<AkariSearchDockAlign>('start')
   const placeholder = ref<string | null>(null)
   const immersive = ref(false)
@@ -106,6 +115,8 @@ export function provideSearchDock(
 
   let roomObserver: IntersectionObserver | null = null
   let roomSizeObserver: ResizeObserver | null = null
+  let homeVariantObserver: MutationObserver | null = null
+  let observedHomeElement: HTMLElement | null = null
 
   let dockElement: HTMLElement | null = null
   const canAnchor = supportsSearchDockAnchor()
@@ -140,6 +151,37 @@ export function provideSearchDock(
 
   function homeElement(): HTMLElement | null {
     return search.getTrigger('home')
+  }
+
+  function syncHomeVariantObserver(): void {
+    if (typeof MutationObserver === 'undefined') return
+    const element = homeElement()
+    if (element === observedHomeElement) return
+    homeVariantObserver?.disconnect()
+    observedHomeElement = element
+    if (!element) return
+    if (!homeVariantObserver) {
+      homeVariantObserver = new MutationObserver(() => {
+        if (!active.value && !leaving.value) {
+          variant.value = resolveHomeVariant()
+        }
+      })
+    }
+    homeVariantObserver.observe(element, {
+      attributes: true,
+      attributeFilter: ['data-preset-variant'],
+    })
+    if (!active.value && !leaving.value) {
+      variant.value = resolveHomeVariant()
+    }
+  }
+
+  function resolveHomeVariant(): AkariSearchDockVariant {
+    const raw = homeElement()?.getAttribute('data-preset-variant')
+    if (raw && (SEARCH_DOCK_VARIANTS as readonly string[]).includes(raw)) {
+      return raw as AkariSearchDockVariant
+    }
+    return homePreset?.value.variant ?? 'bar'
   }
 
   function measureHomeRestingBox(
@@ -767,7 +809,6 @@ export function provideSearchDock(
     const element = dockElement
     if (!element || !leaving.value) return
 
-    variant.value = 'bar'
     element.setAttribute('data-fading', '')
     setHomeSlot(true)
     hideHome(false)
@@ -801,6 +842,7 @@ export function provideSearchDock(
     dockElement?.removeAttribute('data-morphing')
     setHomeSlot(true, instantSlot)
     hideHome(false)
+    variant.value = resolveHomeVariant()
     search.setActiveTrigger('home')
   }
 
@@ -826,7 +868,11 @@ export function provideSearchDock(
     leaving.value = true
     element.setAttribute('data-leaving', '')
     element.setAttribute('data-morphing', '')
-    variant.value = 'bar'
+    const homeVariant = resolveHomeVariant()
+    variant.value =
+      variant.value === 'luminous' || homeVariant === 'luminous'
+        ? 'luminous'
+        : homeVariant
     align.value = 'start'
     placeholder.value = null
     immersive.value = false
@@ -853,6 +899,7 @@ export function provideSearchDock(
 
   function sync(animate: boolean): void {
     if (!mounted || activationPending || search.isOpen.value) return
+    syncHomeVariantObserver()
 
     if (currentElement && !currentElement.isConnected) {
       currentElement = null
@@ -1045,6 +1092,7 @@ export function provideSearchDock(
     onMounted(() => {
       mounted = true
 
+      syncHomeVariantObserver()
       measureHomeBox()
       sync(false)
       initialPlacement = false
@@ -1095,6 +1143,18 @@ export function provideSearchDock(
       { flush: 'sync' },
     )
 
+    if (homePreset) {
+      watch(
+        () => homePreset.value.variant,
+        (next) => {
+          if (!active.value && !leaving.value) {
+            variant.value = next ?? resolveHomeVariant()
+          }
+        },
+        { flush: 'post' },
+      )
+    }
+
     stopBeforeNavigate = onBeforeNavigate(() => {
       if (active.value && !leaving.value && !search.isOpen.value) {
         deactivate(true)
@@ -1131,6 +1191,9 @@ export function provideSearchDock(
       unwatchAnchorRoom()
       roomSizeObserver?.disconnect()
       roomSizeObserver = null
+      homeVariantObserver?.disconnect()
+      homeVariantObserver = null
+      observedHomeElement = null
       if (frame) cancelAnimationFrame(frame)
       if (scheduleTimer) window.clearTimeout(scheduleTimer)
       if (settleFrame) cancelAnimationFrame(settleFrame)

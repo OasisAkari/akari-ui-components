@@ -191,6 +191,7 @@ onUnmounted(() => {
   <div
     ref="root"
     class="akari-search-trigger akari-search-field"
+    :data-akari-lit="dock.variant.value === 'luminous' ? 'custom' : undefined"
     :data-panel-above="panelAbove ? '' : undefined"
     :data-panel-end="panelEnd ? '' : undefined"
     role="search"

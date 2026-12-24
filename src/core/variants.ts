@@ -45,6 +45,16 @@ export interface AkariComponentVariants {
     align?: 'start' | 'center' | 'end'
     [key: string]: unknown
   }
+  SearchDialog?: {
+    type?: 'auto' | 'modal' | 'fullscreen' | 'top-sheet'
+    mobileLayout?: 'fullscreen' | 'top-sheet' | 'modal'
+    surface?: 'auto' | 'default' | 'luminous'
+    [key: string]: unknown
+  }
+  ThemeSettingsPanel?: {
+    surface?: 'default' | 'luminous'
+    [key: string]: unknown
+  }
   WavyDivider?: { type?: 'wavy' | 'hairline' | 'luminous'; [key: string]: unknown }
   TocRail?: { type?: 'indicator' | 'minimal' | 'luminous'; [key: string]: unknown }
   PagePager?: { type?: 'cards' | 'minimal' | 'luminous'; [key: string]: unknown }

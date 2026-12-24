@@ -6,6 +6,7 @@ export interface ThemeSettingsPanelProps {
   sections?: readonly SettingsSectionKey[]
   labels?: Partial<Record<SettingsSectionKey, string>>
   idPrefix?: string
+  surface?: 'default' | 'luminous'
 }
 </script>
 
@@ -19,7 +20,7 @@ import '@m3e/icons/outlined/format_textdirection_l_to_r'
 import '@m3e/icons/outlined/format_textdirection_r_to_l'
 
 import { computed, nextTick } from 'vue'
-import { useComponentI18n } from '../core'
+import { useComponentI18n, useUiVariant } from '../core'
 import {
   CONTRAST_OPTIONS,
   CONTRAST_VALUES,
@@ -51,7 +52,19 @@ const emit = defineEmits<{
   change: [key: keyof AkariThemeSettings, value: AkariThemeSettings[keyof AkariThemeSettings]]
 }>()
 
+const SURFACE_OPTIONS = ['default', 'luminous'] as const
+
 const { t } = useComponentI18n('settings', SETTINGS_LOCALES)
+const resolvedVariant = useUiVariant(
+  'ThemeSettingsPanel',
+  {
+    get surface() {
+      return props.surface
+    },
+  },
+  { surface: 'default' },
+  { surface: SURFACE_OPTIONS },
+)
 
 const headingIds = computed<Record<SettingsSectionKey, string>>(() => ({
   color: `${props.idPrefix}-color`,
@@ -159,7 +172,13 @@ function onTextSizeChange(event: Event): void {
 </script>
 
 <template>
-  <div v-bind="$attrs" class="akari-settings">
+  <div
+    v-bind="$attrs"
+    class="akari-settings"
+    :data-surface="resolvedVariant.surface"
+    :data-akari-energy="resolvedVariant.surface === 'luminous' ? '' : undefined"
+    :data-akari-energy-m3e="resolvedVariant.surface === 'luminous' ? '' : undefined"
+  >
     <template v-for="section in sections" :key="section">
       <ThemeSettingsSection
         v-if="section === 'color'"

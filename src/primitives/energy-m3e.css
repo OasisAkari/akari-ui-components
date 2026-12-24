@@ -1,0 +1,847 @@
+/*
+ * Restrained AI-era luminous ("Energy") adaptation for @m3e/web custom elements.
+ *
+ * Scoped under `:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])`
+ * so default themes stay untouched. Zero `::part()` selectors are used because
+ * `@m3e/web` exposes Shadow DOM styling through `--m3e-*` custom properties.
+ *
+ * Hygiene rules:
+ * - No `::before` / `::after` inside `:is(...)`.
+ * - No bare dark-mode selectors without a target subject.
+ * - Always use `in oklab` (or `var(--akari-in-oklab)` in gradients) when mixing
+ *   with white, black, neutrals, or `transparent`.
+ * - Strictly matched `box-shadow` tuple lengths & `inset` positions across
+ *   rest / `:hover` / `:focus-visible` / `:active` in both light and dark mode.
+ */
+
+/* ---------------------------------------------------------------------------
+ * m3e-button
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button {
+  transition:
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='filled'] {
+  --m3e-filled-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 86%,
+    var(--akari-energy-shift)
+  );
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  box-shadow:
+    0 2px 8px -3px color-mix(in oklab, var(--akari-energy-base) 26%, transparent),
+    0 1px 3px -1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='filled'][shape='square'] {
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='filled']:is(:hover, :focus-visible) {
+  box-shadow:
+    0 4px 14px -4px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent),
+    0 2px 5px -1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 16%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='filled']:active {
+  box-shadow:
+    0 1px 4px -2px color-mix(in oklab, var(--akari-energy-base) 22%, transparent),
+    0 1px 2px -1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='filled'] {
+  box-shadow:
+    0 2px 10px -3px color-mix(in oklab, var(--akari-energy-base) 30%, transparent),
+    0 1px 4px -1px color-mix(in oklab, #000000 38%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='filled']:is(:hover, :focus-visible) {
+  box-shadow:
+    0 4px 16px -4px color-mix(in oklab, var(--akari-energy-shift) 40%, transparent),
+    0 2px 6px -1px color-mix(in oklab, #000000 42%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='filled']:active {
+  box-shadow:
+    0 1px 4px -2px color-mix(in oklab, var(--akari-energy-base) 24%, transparent),
+    0 1px 2px -1px color-mix(in oklab, #000000 36%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='tonal'] {
+  --m3e-tonal-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 12%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+  --m3e-tonal-button-icon-color: var(--akari-energy-base);
+  --m3e-tonal-button-hover-state-layer-color: var(--akari-energy-shift);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='elevated'] {
+  --m3e-elevated-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --m3e-elevated-button-icon-color: var(--akari-energy-base);
+  --m3e-elevated-button-hover-state-layer-color: var(--akari-energy-shift);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='tonal'] {
+  --m3e-tonal-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 18%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='elevated'] {
+  --m3e-elevated-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 10%,
+    var(--md-sys-color-surface-container, #211f26)
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='outlined'] {
+  --m3e-outlined-button-outline-color: transparent;
+  --m3e-outlined-button-hover-outline-color: transparent;
+  --m3e-outlined-button-focus-outline-color: transparent;
+  --m3e-outlined-button-pressed-outline-color: transparent;
+  --m3e-button-outline-thickness: 0px;
+  --m3e-outlined-button-hover-state-layer-color: var(--akari-energy-shift);
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 7%,
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 8%,
+      var(--md-sys-color-surface-container, #f3edf7)
+    ) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 78%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='outlined'][shape='square'] {
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='outlined']:is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 86%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='outlined']:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 60%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 9%, transparent),
+    0 1px 4px -2px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='outlined'] {
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 12%,
+      var(--md-sys-color-surface-container, #211f26)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 12%,
+      var(--md-sys-color-surface-container-high, #2b2930)
+    ) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 32%, transparent),
+    0 3px 10px -4px color-mix(in oklab, #000000 36%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='outlined']:is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 36%, transparent),
+    0 5px 14px -4px color-mix(in oklab, var(--akari-energy-shift) 22%, #000000 32%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[variant='outlined']:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 14%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
+    0 1px 4px -2px color-mix(in oklab, #000000 34%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+ * m3e-icon-button
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button {
+  --m3e-standard-icon-button-hover-state-layer-color: var(--akari-energy-shift);
+  transition:
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='filled'] {
+  --m3e-filled-icon-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 86%,
+    var(--akari-energy-shift)
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='tonal'] {
+  --m3e-tonal-icon-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 12%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+  --m3e-tonal-icon-button-icon-color: var(--akari-energy-base);
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 70%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 2px 6px -3px color-mix(in oklab, var(--akari-energy-base) 9%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='tonal']:is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 3px 10px -3px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='tonal']:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 1px 3px -2px color-mix(in oklab, var(--akari-energy-base) 8%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='outlined'] {
+  --m3e-outlined-icon-button-outline-color: transparent;
+  --m3e-outlined-button-outline-color: transparent;
+  --m3e-button-outline-thickness: 0px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 6%,
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 7%,
+      var(--md-sys-color-surface-container, #f3edf7)
+    ) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 2px 6px -3px color-mix(in oklab, var(--akari-energy-base) 9%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='outlined']:is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 3px 10px -3px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='outlined']:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 9%, transparent),
+    0 1px 3px -2px color-mix(in oklab, var(--akari-energy-base) 9%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-icon-button[variant='tonal'], m3e-icon-button[variant='outlined']) {
+  --m3e-tonal-icon-button-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 18%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, #000000 32%, transparent),
+    0 2px 8px -3px color-mix(in oklab, #000000 34%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-icon-button[variant='tonal'], m3e-icon-button[variant='outlined']):is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 25%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, #000000 36%, transparent),
+    0 4px 12px -3px color-mix(in oklab, var(--akari-energy-shift) 20%, #000000 30%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-icon-button[variant='tonal'], m3e-icon-button[variant='outlined']):active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 14%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
+    0 1px 3px -2px color-mix(in oklab, #000000 32%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[variant='outlined'] {
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 11%,
+      var(--md-sys-color-surface-container, #211f26)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 11%,
+      var(--md-sys-color-surface-container-high, #2b2930)
+    ) 100%
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * m3e-segmented-button & m3e-button-segment
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-segmented-button, m3e-button-segment) {
+  --m3e-segmented-button-outline-thickness: 0px;
+  --m3e-segmented-button-outline-color: transparent;
+  --m3e-segmented-button-selected-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 18%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --m3e-segmented-button-selected-container-hover-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 24%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --m3e-segmented-button-selected-icon-color: var(--akari-energy-base);
+  --m3e-segmented-button-unselected-container-hover-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 8%,
+    transparent
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-segmented-button {
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-image: linear-gradient(
+    180deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 5%,
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 6%,
+      var(--md-sys-color-surface-container, #f3edf7)
+    ) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-base) 8%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-segmented-button, m3e-button-segment) {
+  --m3e-segmented-button-selected-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 26%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  --m3e-segmented-button-selected-container-hover-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 32%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-segmented-button {
+  background-image: linear-gradient(
+    180deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 9%,
+      var(--md-sys-color-surface-container, #211f26)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 10%,
+      var(--md-sys-color-surface-container-high, #2b2930)
+    ) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 32%, transparent),
+    0 2px 10px -4px color-mix(in oklab, #000000 34%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+ * Chips (preserve explicit consumer inline --m3e-chip-container-color)
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip) {
+  --m3e-outlined-chip-outline-color: transparent;
+  --m3e-outlined-chip-outline-thickness: 0px;
+  --m3e-chip-selected-outline-thickness: 0px;
+  --m3e-chip-selected-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 16%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --m3e-chip-selected-container-hover-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 22%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --m3e-chip-icon-color: var(--akari-energy-base);
+  border-radius: var(--m3e-chip-container-shape, var(--md-sys-shape-corner-small, 8px));
+  transition:
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip):not(
+    [style*='--m3e-chip-container-color']
+  ) {
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 6%,
+      var(--md-sys-color-surface-container-low, #f7f2fa)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 7%,
+      var(--md-sys-color-surface-container, #f3edf7)
+    ) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 2px 6px -3px color-mix(in oklab, var(--akari-energy-base) 9%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip):not(
+    [style*='--m3e-chip-container-color']
+  ):is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 3px 10px -3px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip):not(
+    [style*='--m3e-chip-container-color']
+  ):active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 1px 3px -2px color-mix(in oklab, var(--akari-energy-base) 9%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip) {
+  --m3e-chip-selected-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 24%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  --m3e-chip-selected-container-hover-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 30%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip):not(
+    [style*='--m3e-chip-container-color']
+  ) {
+  background-image: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base) 10%,
+      var(--md-sys-color-surface-container, #211f26)
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift) 11%,
+      var(--md-sys-color-surface-container-high, #2b2930)
+    ) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 17%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, #000000 32%, transparent),
+    0 2px 8px -3px color-mix(in oklab, #000000 34%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip):not(
+    [style*='--m3e-chip-container-color']
+  ):is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 24%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, #000000 36%, transparent),
+    0 4px 12px -3px color-mix(in oklab, var(--akari-energy-shift) 20%, #000000 30%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip):not(
+    [style*='--m3e-chip-container-color']
+  ):active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 13%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
+    0 1px 3px -2px color-mix(in oklab, #000000 32%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+ * m3e-card (skip cards that opt into [data-akari-energy-surface])
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-card:not([data-akari-energy-surface]) {
+  --m3e-outlined-card-outline-color: transparent;
+  --m3e-outlined-card-hover-outline-color: transparent;
+  --m3e-outlined-card-focus-outline-color: transparent;
+  --m3e-outlined-card-pressed-outline-color: transparent;
+  --m3e-outlined-card-outline-thickness: 0px;
+  --m3e-outlined-card-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 4%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --m3e-filled-card-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
+  --m3e-elevated-card-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 4%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --_m3e-card-rest:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 14px -8px color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-shadow, #000) 7%);
+  --_m3e-card-hover:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 6px 18px -8px color-mix(in oklab, var(--akari-energy-shift) 14%, var(--md-sys-color-shadow, #000) 9%);
+  --_m3e-card-pressed:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 2px 8px -6px color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-shadow, #000) 7%);
+  --m3e-outlined-card-container-elevation: var(--_m3e-card-rest);
+  --m3e-outlined-card-hover-container-elevation: var(--_m3e-card-hover);
+  --m3e-outlined-card-focus-container-elevation: var(--_m3e-card-hover);
+  --m3e-outlined-card-pressed-container-elevation: var(--_m3e-card-pressed);
+  --m3e-filled-card-container-elevation: var(--_m3e-card-rest);
+  --m3e-filled-card-hover-container-elevation: var(--_m3e-card-hover);
+  --m3e-filled-card-focus-container-elevation: var(--_m3e-card-hover);
+  --m3e-filled-card-pressed-container-elevation: var(--_m3e-card-pressed);
+  --m3e-elevated-card-container-elevation: var(--_m3e-card-rest);
+  --m3e-elevated-card-hover-container-elevation: var(--_m3e-card-hover);
+  --m3e-elevated-card-focus-container-elevation: var(--_m3e-card-hover);
+  --m3e-elevated-card-pressed-container-elevation: var(--_m3e-card-pressed);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-card:not([data-akari-energy-surface]) {
+  --m3e-outlined-card-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    var(--md-sys-color-surface-container, #211f26)
+  );
+  --m3e-filled-card-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 9%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  --m3e-elevated-card-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    var(--md-sys-color-surface-container, #211f26)
+  );
+  --_m3e-card-rest:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 15%, var(--akari-energy-shift) 4%),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 28%, transparent),
+    0 6px 18px -10px color-mix(in oklab, #000000 42%, var(--akari-energy-base) 6%);
+  --_m3e-card-hover:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 21%, var(--akari-energy-shift) 6%),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 32%, transparent),
+    0 8px 22px -10px color-mix(in oklab, #000000 44%, var(--akari-energy-shift) 12%);
+  --_m3e-card-pressed:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 12%, var(--akari-energy-shift) 3%),
+    inset 0 -1px 1px color-mix(in oklab, #000000 34%, transparent),
+    0 3px 10px -8px color-mix(in oklab, #000000 40%, var(--akari-energy-base) 5%);
+}
+
+/* ---------------------------------------------------------------------------
+ * m3e-switch & m3e-slider
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-switch {
+  --m3e-switch-track-outline-color: color-mix(in oklab, var(--akari-energy-base) 22%, transparent);
+  --m3e-switch-selected-track-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 82%,
+    var(--akari-energy-shift)
+  );
+  --m3e-switch-selected-hover-track-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 86%,
+    var(--akari-energy-base)
+  );
+  --m3e-switch-selected-focus-track-color: var(--m3e-switch-selected-hover-track-color);
+  --m3e-switch-selected-pressed-track-color: var(--akari-energy-base);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-slider {
+  --m3e-slider-active-track-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 82%,
+    var(--akari-energy-shift)
+  );
+  --m3e-slider-inactive-track-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 14%,
+    var(--md-sys-color-surface-container-highest, #e6e0e9)
+  );
+  --m3e-slider-thumb-color: var(--akari-energy-base);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-slider {
+  --m3e-slider-inactive-track-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 18%,
+    var(--md-sys-color-surface-container-highest, #36343b)
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * m3e-form-field (NO :host background/inset shadow — preserves .outline-notch)
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-form-field {
+  --m3e-form-field-outline-color: color-mix(in oklab, var(--akari-energy-base) 20%, transparent);
+  --m3e-form-field-focused-outline-color: var(--akari-energy-shift);
+  --m3e-form-field-focused-color: var(--akari-energy-base);
+  --m3e-form-field-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    var(--md-sys-color-surface-container-highest, #e6e0e9)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-form-field {
+  --m3e-form-field-outline-color: color-mix(in oklab, var(--akari-energy-base) 26%, transparent);
+  --m3e-form-field-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 10%,
+    var(--md-sys-color-surface-container-highest, #36343b)
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Menus, navigation items, list items, tooltips & loading indicator
+ * ------------------------------------------------------------------------ */
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-menu {
+  --m3e-menu-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 4%,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
+  --m3e-menu-container-elevation:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 10px 28px -10px color-mix(in oklab, var(--akari-energy-base) 14%, var(--md-sys-color-shadow, #000) 14%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-menu {
+  --m3e-menu-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 8%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  --m3e-menu-container-elevation:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1.2px color-mix(in oklab, #000000 32%, transparent),
+    0 12px 32px -10px color-mix(in oklab, #000000 54%, var(--akari-energy-base) 10%);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-nav-menu-item {
+  --m3e-nav-menu-item-open-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 10%,
+    transparent
+  );
+  --m3e-nav-menu-item-open-container-hover-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 14%,
+    transparent
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-nav-item {
+  --m3e-nav-item-active-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 14%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  --m3e-nav-item-active-hover-state-layer-color: var(--akari-energy-shift);
+  --m3e-nav-item-active-icon-color: var(--akari-energy-base);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-list-action, m3e-list-item) {
+  --m3e-list-item-hover-state-layer-color: var(--akari-energy-shift);
+  --m3e-list-item-focus-state-layer-color: var(--akari-energy-shift);
+  --m3e-list-item-selected-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 12%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(m3e-tooltip, m3e-rich-tooltip) {
+  --m3e-tooltip-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 12%,
+    var(--md-sys-color-inverse-surface, #322f35)
+  );
+  --m3e-rich-tooltip-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    var(--md-sys-color-surface-container, #f3edf7)
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-loading-indicator {
+  --m3e-loading-indicator-active-indicator-color: var(--akari-energy-base);
+  --m3e-loading-indicator-contained-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 14%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Accessibility & reduced motion
+ * ------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+    :is(m3e-button, m3e-icon-button, m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip) {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+    :is(
+      m3e-button,
+      m3e-icon-button,
+      m3e-segmented-button,
+      m3e-chip,
+      m3e-filter-chip,
+      m3e-assist-chip,
+      m3e-input-chip,
+      m3e-suggestion-chip
+    ) {
+    background-image: none;
+    box-shadow: none;
+    --m3e-outlined-button-outline-color: ButtonText;
+    --m3e-outlined-icon-button-outline-color: ButtonText;
+    --m3e-button-outline-thickness: 1px;
+    --m3e-segmented-button-outline-thickness: 1px;
+    --m3e-segmented-button-outline-color: ButtonText;
+    --m3e-outlined-chip-outline-thickness: 1px;
+    --m3e-outlined-chip-outline-color: ButtonText;
+    --m3e-outlined-card-outline-thickness: 1px;
+    --m3e-outlined-card-outline-color: CanvasText;
+  }
+}

@@ -1,6 +1,7 @@
 import './lazy-media.css'
 import './patterns.css'
 import './energy.css'
+import './energy-m3e.css'
 
 export {
   default as DocHint,

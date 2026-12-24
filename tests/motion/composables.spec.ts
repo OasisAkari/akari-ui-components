@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_LIT_SELECTOR,
   DEFAULT_SOFT_RADIUS_PX,
+  LIGHT_SCOPE_ATTRIBUTE,
   LIT_ACTIVE_ATTRIBUTE,
   LIT_HOVER_ATTRIBUTE,
   POINTER_HOVER_ATTRIBUTE,
@@ -857,5 +858,198 @@ describe('useContainerTransform', () => {
     await closePromise
     expect(triggerA.style.visibility).toBe('')
     expect(triggerB.style.visibility).toBe('')
+  })
+
+  it('copies background-image, background-size, and background-position onto the morph ghost during open and close', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList)
+
+    vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(() => ({
+      finished: Promise.resolve(),
+      cancel: vi.fn(),
+    }) as unknown as Animation)
+
+    const rect = (left: number, top: number, width: number, height: number): DOMRect => ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    }) as DOMRect
+
+    const dialogEl = document.createElement('dialog')
+    Object.defineProperty(dialogEl, 'showModal', {
+      configurable: true,
+      value() {
+        this.setAttribute('open', '')
+      },
+    })
+    Object.defineProperty(dialogEl, 'close', {
+      configurable: true,
+      value() {
+        this.removeAttribute('open')
+      },
+    })
+    const panelEl = document.createElement('div')
+    const contentEl = document.createElement('div')
+    const scrimEl = document.createElement('div')
+    const ghostHostEl = document.createElement('div')
+    const anchorEl = document.createElement('div')
+    const triggerEl = document.createElement('button')
+
+    triggerEl.style.backgroundImage = 'linear-gradient(135deg, rgb(100, 120, 240), rgb(180, 90, 200))'
+    triggerEl.style.backgroundSize = '360px 360px'
+    triggerEl.style.backgroundPosition = '12px 24px'
+
+    panelEl.getBoundingClientRect = () => rect(200, 100, 600, 400)
+    anchorEl.getBoundingClientRect = () => rect(220, 120, 560, 48)
+    triggerEl.getBoundingClientRect = () => rect(100, 20, 160, 40)
+
+    document.body.append(dialogEl, triggerEl)
+    dialogEl.append(scrimEl, panelEl, ghostHostEl)
+    panelEl.append(anchorEl, contentEl)
+    cleanups.push(() => {
+      dialogEl.remove()
+      triggerEl.remove()
+    })
+
+    const observedGhostBg: Array<{ image: string; size: string; position: string }> = []
+    const origAppend = ghostHostEl.appendChild.bind(ghostHostEl)
+    ghostHostEl.appendChild = (<T extends Node>(node: T): T => {
+      const el = node as unknown as HTMLElement
+      observedGhostBg.push({
+        image: el.style?.backgroundImage ?? '',
+        size: el.style?.backgroundSize ?? '',
+        position: el.style?.backgroundPosition ?? '',
+      })
+      return origAppend(node)
+    }) as typeof ghostHostEl.appendChild
+
+    let transform!: ReturnType<typeof useContainerTransform>
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          transform = useContainerTransform({
+            dialog: ref(dialogEl),
+            panel: ref(panelEl),
+            content: ref(contentEl),
+            scrim: ref(scrimEl),
+            ghostHost: ref(ghostHostEl),
+            anchor: ref(anchorEl),
+            fadingParts: () => [contentEl],
+            trigger: () => triggerEl,
+            motion: () => 'standard',
+            focus: () => {},
+            onClosed: () => {},
+          })
+          return () => h('div')
+        },
+      }),
+    )
+    app.mount(host)
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    await transform.open()
+    await transform.close()
+
+    expect(observedGhostBg.length).toBeGreaterThanOrEqual(2)
+    for (const snap of observedGhostBg) {
+      expect(snap.image).toContain('linear-gradient')
+      expect(snap.size).toBe('360px 360px')
+      expect(snap.position).toBe('12px 24px')
+    }
+  })
+})
+
+describe('usePointerLight nested scopes', () => {
+  it('isolates nested [data-akari-light-scope] containers from outer tracking and decays outer glow', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+
+    const outerScope = ref<HTMLElement | null>(null)
+    const outerCard = ref<HTMLElement | null>(null)
+    const innerScope = ref<HTMLElement | null>(null)
+    const innerCard = ref<HTMLElement | null>(null)
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(outerScope, { leaveDecayMs: 0 })
+          usePointerLight(innerScope, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: outerScope }, [
+              h('div', { ref: outerCard, 'data-akari-lit': 'custom' }),
+              h('dialog', { ref: innerScope, open: '' }, [
+                h('div', { ref: innerCard, 'data-akari-lit': 'custom' }),
+              ]),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    expect(outerScope.value!.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(true)
+    expect(innerScope.value!.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(true)
+
+    outerCard.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }) as DOMRect
+    innerCard.value!.getBoundingClientRect = () =>
+      ({ left: 20, top: 20, width: 200, height: 100, right: 220, bottom: 120 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // Moving over the outer card lights only the outer card
+    outerCard.value!.dispatchEvent(makeMove(100, 10))
+    while (rafCallbacks.length) rafCallbacks.shift()!(16)
+    expect(outerCard.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(innerCard.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+
+    // Moving inside the nested scope lights innerCard and clears/decays outerCard (no double-tracking)
+    innerCard.value!.dispatchEvent(makeMove(100, 28))
+    while (rafCallbacks.length) rafCallbacks.shift()!(32)
+    expect(innerCard.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(outerCard.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(outerCard.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+
+    const outerEl = outerScope.value!
+    const innerEl = innerScope.value!
+    app.unmount()
+    host.remove()
+    expect(outerEl.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(false)
+    expect(innerEl.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(false)
   })
 })

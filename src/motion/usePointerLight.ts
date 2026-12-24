@@ -22,6 +22,9 @@ export const LIT_HOVER_ATTRIBUTE = 'data-akari-lit-hover'
 /** Default selector matching surfaces whose pattern lights up under the pointer. */
 export const DEFAULT_LIT_SELECTOR = '[data-akari-lit]'
 
+/** Set on a `usePointerLight` container so nested scopes (e.g. dialogs) isolate pointer lighting. */
+export const LIGHT_SCOPE_ATTRIBUTE = 'data-akari-light-scope'
+
 /** Default distance in CSS pixels outside a surface that still excites its edge sweep. */
 export const DEFAULT_LIGHT_PROXIMITY_PX = 88
 
@@ -417,12 +420,18 @@ export function usePointerLight(
 
   function rebuildTracked(): void {
     const nextTracked = new Set<HTMLElement>()
+    const inScope = (element: HTMLElement): boolean =>
+      element === attached ||
+      (element.parentElement?.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) ?? null) === attached
+
     if (attached) {
       if (attached.matches(selector)) {
         nextTracked.add(attached)
       }
       for (const element of attached.querySelectorAll<HTMLElement>(selector)) {
-        nextTracked.add(element)
+        if (inScope(element)) {
+          nextTracked.add(element)
+        }
       }
     }
 
@@ -465,7 +474,9 @@ export function usePointerLight(
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: simpleAttr ? [simpleAttr] : ['class', 'data-akari-lit'],
+        attributeFilter: simpleAttr
+          ? [simpleAttr, LIGHT_SCOPE_ATTRIBUTE]
+          : ['class', 'data-akari-lit', LIGHT_SCOPE_ATTRIBUTE],
       })
       if (typeof document !== 'undefined') {
         rootObserver = new MutationObserver(() => {
@@ -863,6 +874,17 @@ export function usePointerLight(
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
     if (isVtCapturing()) return
     if (!(event.target instanceof Element)) return
+    if (attached && event.target.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) !== attached) {
+      if (frame && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
+      pointer = null
+      if (!decayFrame && (litSet.size > 0 || hoveredSet.size > 0)) {
+        startDecay()
+      }
+      return
+    }
     cancelDecay()
     pointer = { target: event.target, x: event.clientX, y: event.clientY }
     if (!frame && typeof requestAnimationFrame === 'function') {
@@ -888,11 +910,15 @@ export function usePointerLight(
       prev?.removeEventListener('pointermove', onMove)
       prev?.removeEventListener('pointerleave', onLeave)
       if (prev && prev !== element) {
+        prev.removeAttribute(LIGHT_SCOPE_ATTRIBUTE)
         cancelDecay()
         detachObservers()
         clearLit()
       }
       attached = element
+      if (element) {
+        element.setAttribute(LIGHT_SCOPE_ATTRIBUTE, '')
+      }
       rebuildTracked()
       if (element) {
         attachObservers(element)
@@ -921,6 +947,7 @@ export function usePointerLight(
     detachObservers()
     attached?.removeEventListener('pointermove', onMove)
     attached?.removeEventListener('pointerleave', onLeave)
+    attached?.removeAttribute(LIGHT_SCOPE_ATTRIBUTE)
     attached = null
     tracked.clear()
     rectCache.clear()
