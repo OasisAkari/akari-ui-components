@@ -44,6 +44,8 @@ export interface PointerLightOptions {
 interface WrittenLight {
   x?: number
   y?: number
+  rx?: number
+  ry?: number
   soft?: number
   ex?: number
   ey?: number
@@ -219,6 +221,9 @@ export function usePointerLight(
       rawLy: number
       W: number
       H: number
+      rx: number
+      ry: number
+      rCorner: number
       vx: number
       vy: number
       vLen: number
@@ -279,27 +284,41 @@ export function usePointerLight(
         soft = 0
       }
 
-      // Project pointer onto a smooth rounded-rect contour and fade rim in card interior.
+      // Scale rim ellipse axes and trigger distances proportionally to container size.
       const W = Math.max(1, box.width)
       const H = Math.max(1, box.height)
+      const rx = Math.round(Math.min(110, Math.max(28, W * 0.82)))
+      const ry = Math.round(Math.min(110, Math.max(28, H * 0.82)))
+      const minAxis = Math.min(rx, ry)
+      const outerReach =
+        proximityPx > 0 ? Math.min(proximityPx, Math.max(24, minAxis * 0.92)) : 0
+      const innerReach = Math.max(proximityPx, minAxis)
+      const rCorner = Math.min(20, W * 0.5, H * 0.5)
+      const qx = Math.abs(rawLx - W * 0.5) - (W * 0.5 - rCorner)
+      const qy = Math.abs(rawLy - H * 0.5) - (H * 0.5 - rCorner)
+      const sdf =
+        Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) +
+        Math.min(Math.max(qx, qy), 0) -
+        rCorner
+      const inDepth = outDist > 0 ? 0 : Math.max(0, -sdf)
+
+      // Keep projected edge-x/y populated for contour-snapped callers.
       const rNav = Math.min(68, W * 0.46, H * 0.46)
-      const innerBand = Math.max(8, rNav * 0.92)
       const cxNav = Math.min(Math.max(rawLx, rNav), W - rNav)
       const cyNav = Math.min(Math.max(rawLy, rNav), H - rNav)
       const vx = rawLx - cxNav
       const vy = rawLy - cyNav
       const vLen = Math.hypot(vx, vy)
-      const inDepth = outDist > 0 ? 0 : Math.max(0, rNav - vLen)
 
       let rawEdge = 0
-      if (outDist <= proximityPx) {
+      if (outDist <= outerReach) {
         const edgeT =
           outDist > 0
-            ? proximityPx > 0
-              ? Math.max(0, 1 - outDist / proximityPx)
+            ? outerReach > 0
+              ? Math.max(0, 1 - outDist / outerReach)
               : 0
-            : innerBand > 0
-              ? Math.max(0, 1 - inDepth / innerBand)
+            : innerReach > 0
+              ? Math.max(0, 1 - inDepth / innerReach)
               : 0
         rawEdge = edgeT * edgeT * (3 - 2 * edgeT)
         if (ancestorRank !== undefined && ancestorRank > 0) {
@@ -327,6 +346,9 @@ export function usePointerLight(
         rawLy,
         W,
         H,
+        rx,
+        ry,
+        rCorner,
         vx,
         vy,
         vLen,
@@ -344,7 +366,8 @@ export function usePointerLight(
     const nextHovered = new Set<HTMLElement>()
 
     for (const candidate of candidates) {
-      const { element, lx, ly, rawLx, rawLy, W, H, vx, vy, vLen, rawEdge, soft } = candidate
+      const { element, lx, ly, rawLx, rawLy, W, H, rx, ry, rCorner, vx, vy, vLen, rawEdge, soft } =
+        candidate
       const prev = lastWritten.get(element) ?? {}
       const style = element.style
 
@@ -382,16 +405,17 @@ export function usePointerLight(
 
       const nx = vLen > 1e-4 ? vx / vLen : 0
       const ny = vLen > 1e-4 ? vy / vLen : -1
-      const rCard = Math.min(20, W * 0.5, H * 0.5)
-      const cxCard = Math.min(Math.max(rawLx, rCard), W - rCard)
-      const cyCard = Math.min(Math.max(rawLy, rCard), H - rCard)
-      const ex = Math.round((cxCard + nx * rCard) * 2) / 2
-      const ey = Math.round((cyCard + ny * rCard) * 2) / 2
+      const cxCard = Math.min(Math.max(rawLx, rCorner), W - rCorner)
+      const cyCard = Math.min(Math.max(rawLy, rCorner), H - rCorner)
+      const ex = Math.round((cxCard + nx * rCorner) * 2) / 2
+      const ey = Math.round((cyCard + ny * rCorner) * 2) / 2
       const alpha = Math.round(edgeEased * 34)
       const mid = Math.round(edgeEased * 19)
       const sheen = Math.round(edgeEased * 75) / 10
       const opacity = Math.round(edgeEased * 100) / 100
 
+      if (prev.rx !== rx) style.setProperty('--akari-light-rx', `${rx}px`)
+      if (prev.ry !== ry) style.setProperty('--akari-light-ry', `${ry}px`)
       if (prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)
       if (prev.ey !== ey) style.setProperty('--akari-light-edge-y', `${ey}px`)
       if (prev.alpha !== alpha) style.setProperty('--akari-light-alpha', `${alpha}%`)
@@ -405,6 +429,8 @@ export function usePointerLight(
       lastWritten.set(element, {
         x: lx,
         y: ly,
+        rx,
+        ry,
         soft: soft > 0.004 ? soft : 0,
         ex,
         ey,

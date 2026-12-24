@@ -352,6 +352,69 @@ describe('usePointerLight', () => {
     }
     expect(sumOpacity).toBeLessThanOrEqual(1.05)
   })
+
+  it('scales rim spot axes and trigger reach proportionally on narrow strip containers', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const strip = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: strip, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    strip.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 840, height: 44, right: 840, bottom: 44 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // Top edge -> proportional elliptical axes (rx=110, ry=36) and full opacity
+    strip.value!.dispatchEvent(makeMove(420, 0))
+    rafCallbacks.shift()!(16)
+    expect(strip.value!.style.getPropertyValue('--akari-light-rx')).toBe('110px')
+    expect(strip.value!.style.getPropertyValue('--akari-light-ry')).toBe('36px')
+    expect(strip.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(strip.value!.style.getPropertyValue('--akari-light-opacity')).toBe('1')
+
+    // 18px inside and vertical midpoint -> stays smoothly active (no narrow-strip shutoff cliff)
+    strip.value!.dispatchEvent(makeMove(420, 18))
+    rafCallbacks.shift()!(32)
+    expect(strip.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(Number.parseFloat(strip.value!.style.getPropertyValue('--akari-light-opacity'))).toBeGreaterThanOrEqual(0.75)
+
+    strip.value!.dispatchEvent(makeMove(420, 22))
+    rafCallbacks.shift()!(48)
+    expect(strip.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(Number.parseFloat(strip.value!.style.getPropertyValue('--akari-light-opacity'))).toBeGreaterThanOrEqual(0.75)
+
+    // 45px above top edge (> proportional outerReach ~33px) -> rim sweep turns off
+    surface.value!.dispatchEvent(makeMove(420, -45))
+    rafCallbacks.shift()!(64)
+    expect(strip.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+  })
 })
 
 describe('useContainerTransform', () => {

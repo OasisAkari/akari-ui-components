@@ -488,6 +488,8 @@ function onCategoryClick(category: string): void {
 .akari-post-card--type-luminous .akari-post-card__surface {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-rx: inherit;
+  --akari-light-ry: inherit;
   --akari-light-soft: inherit;
   --akari-light-edge-x: inherit;
   --akari-light-edge-y: inherit;
@@ -537,8 +539,10 @@ function onCategoryClick(category: string): void {
 }
 
 .akari-post-card--type-luminous.akari-post-card--has-cover[data-akari-lit-active]::after {
-  --akari-light-edge-x: inherit;
-  --akari-light-edge-y: inherit;
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  --akari-light-rx: inherit;
+  --akari-light-ry: inherit;
   --akari-light-alpha: inherit;
   --akari-light-mid: inherit;
   --akari-light-sheen: inherit;
@@ -559,13 +563,14 @@ function onCategoryClick(category: string): void {
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   background: radial-gradient(
-      circle closest-side,
+      ellipse closest-side,
       color-mix(in oklab, var(--akari-energy-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
       color-mix(in oklab, var(--akari-energy-shift) var(--akari-light-mid, 0%), transparent) 42%,
       color-mix(in oklab, var(--akari-energy-spark) var(--akari-light-sheen, 0%), transparent) 72%,
       transparent 100%
-    ) calc(var(--akari-light-edge-x, -999px) - 110px)
-      calc(var(--akari-light-edge-y, -999px) - 110px) / 220px 220px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 110px))
+      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 110px)) /
+      calc(var(--akari-light-rx, 110px) * 2) calc(var(--akari-light-ry, 110px) * 2) no-repeat;
 }
 
 .akari-post-card--type-luminous:is(
