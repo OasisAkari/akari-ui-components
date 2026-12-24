@@ -1,0 +1,375 @@
+// @vitest-environment happy-dom
+import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { provideUiContext, provideUiVariants } from '../../src/core'
+import {
+  createSharedAnchorRegistry,
+  provideSharedAnchors,
+} from '../../src/motion'
+import PostCard, { type PostCardNavigatePayload } from '../../src/blog/PostCard.vue'
+import SiteNotice from '../../src/blog/SiteNotice.vue'
+import DownloadCard, { type DownloadSourceItem } from '../../src/blog/DownloadCard.vue'
+
+const mountedApps: Array<{ app: App; container: HTMLElement }> = []
+
+function mountApp(rootComponent: ReturnType<typeof defineComponent>) {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const app = createApp(rootComponent)
+  app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+  app.mount(container)
+  mountedApps.push({ app, container })
+  return { app, container }
+}
+
+beforeEach(() => {
+  if (typeof HTMLElement.prototype.attachInternals !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', {
+      configurable: true,
+      value() {
+        return {
+          states: new Set<string>(),
+          setValidity() {},
+          setFormValue() {},
+          checkValidity: () => true,
+          reportValidity: () => true,
+        }
+      },
+    })
+  }
+  if (typeof HTMLElement.prototype.showPopover !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      configurable: true,
+      value() {},
+    })
+  }
+  if (typeof HTMLElement.prototype.hidePopover !== 'function') {
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+      configurable: true,
+      value() {},
+    })
+  }
+  Object.defineProperty(HTMLElement.prototype, 'animate', {
+    configurable: true,
+    value() {
+      return {
+        playState: 'finished',
+        finished: Promise.resolve(),
+        cancel() {},
+        finish() {},
+      }
+    },
+  })
+})
+
+afterEach(() => {
+  while (mountedApps.length > 0) {
+    const entry = mountedApps.pop()
+    entry?.app.unmount()
+    entry?.container.remove()
+  }
+  document.body.innerHTML = ''
+  vi.useRealTimers()
+})
+
+describe('PostCard', () => {
+  it('supports type and coverPosition variants via props and presets', () => {
+    const types = ['elevated', 'filled', 'outlined'] as const
+    const positions = ['top', 'side', 'overlay'] as const
+    for (const type of types) {
+      for (const coverPosition of positions) {
+        const { container } = mountApp(
+          defineComponent({
+            setup() {
+              return () =>
+                h(PostCard, {
+                  title: 'Hello',
+                  url: '/posts/hello',
+                  cover: '/img/cover.png',
+                  type,
+                  coverPosition,
+                })
+            },
+          }),
+        )
+        const card = container.querySelector('.akari-post-card') as HTMLElement
+        expect(card.getAttribute('data-type')).toBe(type)
+        expect(card.getAttribute('data-cover-position')).toBe(coverPosition)
+        expect(card.classList.contains(`akari-post-card--type-${type}`)).toBe(true)
+        expect(card.classList.contains(`akari-post-card--cover-${coverPosition}`)).toBe(true)
+      }
+    }
+
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          provideUiVariants({ PostCard: { type: 'outlined', coverPosition: 'side' } })
+          return () => h(PostCard, { title: 'Preset', url: '/posts/preset' })
+        },
+      }),
+    )
+    const card = container.querySelector('.akari-post-card') as HTMLElement
+    expect(card.getAttribute('data-type')).toBe('outlined')
+    expect(card.getAttribute('data-cover-position')).toBe('side')
+  })
+
+  it('emits navigate on plain click, preserves modifier clicks, and isolates category clicks', async () => {
+    const navigated: PostCardNavigatePayload[] = []
+    const categories: string[] = []
+
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          provideUiContext({
+            resolveUrl: (href) => `/blog${href}`,
+          })
+          return () =>
+            h(PostCard, {
+              title: 'Click Test',
+              url: '/posts/click',
+              categories: ['Design', 'Notes'],
+              onNavigate: (payload) => {
+                payload.event.preventDefault()
+                navigated.push(payload)
+              },
+              onSelectCategory: (cat) => categories.push(cat),
+            })
+        },
+      }),
+    )
+
+    const link = container.querySelector('.akari-post-card__link') as HTMLAnchorElement
+    expect(link.getAttribute('href')).toBe('/blog/posts/click')
+
+    // Plain click emits navigate
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    expect(navigated).toHaveLength(1)
+    expect(navigated[0]?.url).toBe('/blog/posts/click')
+
+    // Ctrl / Meta click does NOT emit navigate (keeps native browser behavior)
+    link.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }),
+    )
+    link.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true }),
+    )
+    expect(navigated).toHaveLength(1)
+
+    // Category chip emits selectCategory without triggering navigate
+    const chip = container.querySelector('.akari-post-card__chip') as HTMLButtonElement
+    chip.click()
+    await nextTick()
+    expect(categories).toEqual(['Design'])
+    expect(navigated).toHaveLength(1)
+  })
+
+  it('registers shared anchors when sharedTransition is enabled and strips unsafe URLs', async () => {
+    const registry = createSharedAnchorRegistry()
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          return () =>
+            h(PostCard, {
+              title: 'Shared Card',
+              url: '/posts/shared',
+              cover: '/img/c.png',
+              date: '2026-01-01',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    await nextTick()
+
+    const entries = registry.getById('/posts/shared')
+    expect(entries.map((e) => e.slot).sort()).toEqual(['cover', 'meta', 'surface', 'title'])
+    expect(container.querySelector('.akari-post-card__link')?.getAttribute('href')).toBe(
+      '/posts/shared',
+    )
+
+    const unsafe = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(PostCard, {
+              title: 'Unsafe',
+              url: 'javascript:alert(1)',
+              cover: 'javascript:evil()',
+            })
+        },
+      }),
+    )
+    expect(unsafe.container.querySelector('a')).toBeNull()
+    expect(unsafe.container.querySelector('img')).toBeNull()
+  })
+})
+
+describe('SiteNotice', () => {
+  it('auto-rotates with fake timers, pauses on mouseenter/focusin/manual toggle, and dismisses', async () => {
+    vi.useFakeTimers()
+    const changes: number[] = []
+    const dismissed = vi.fn()
+    const openUpdates: boolean[] = []
+    const open = ref(true)
+
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(SiteNotice, {
+              notices: ['First notice', { text: 'Second notice', href: '/updates', linkLabel: 'More' }],
+              intervalMs: 1000,
+              open: open.value,
+              'onUpdate:open': (val: boolean) => {
+                openUpdates.push(val)
+                open.value = val
+              },
+              onDismiss: dismissed,
+              onChange: (idx: number) => changes.push(idx),
+            })
+        },
+      }),
+    )
+
+    expect(container.textContent).toContain('First notice')
+    vi.advanceTimersByTime(1000)
+    await nextTick()
+    expect(container.textContent).toContain('Second notice')
+    expect(changes).toEqual([1])
+
+    // Pause on mouseenter
+    const aside = container.querySelector('.akari-site-notice') as HTMLElement
+    aside.dispatchEvent(new Event('mouseenter'))
+    await nextTick()
+    vi.advanceTimersByTime(2000)
+    await nextTick()
+    expect(container.textContent).toContain('Second notice')
+
+    // Resume on mouseleave
+    aside.dispatchEvent(new Event('mouseleave'))
+    await nextTick()
+    vi.advanceTimersByTime(1000)
+    await nextTick()
+    expect(container.textContent).toContain('First notice')
+
+    // Pause on focusin
+    aside.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    await nextTick()
+    vi.advanceTimersByTime(2000)
+    await nextTick()
+    expect(container.textContent).toContain('First notice')
+
+    // Resume on focusout outside
+    aside.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }))
+    await nextTick()
+
+    // Manual pause button (WCAG 2.2.2)
+    const buttons = container.querySelectorAll('.akari-site-notice__btn')
+    const pauseBtn = buttons[0] as HTMLElement
+    pauseBtn.click()
+    await nextTick()
+    expect(pauseBtn.getAttribute('aria-pressed')).toBe('true')
+    vi.advanceTimersByTime(3000)
+    await nextTick()
+    expect(container.textContent).toContain('First notice')
+
+    // Dismiss
+    const dismissBtn = buttons[1] as HTMLElement
+    dismissBtn.click()
+    await nextTick()
+    expect(dismissed).toHaveBeenCalledTimes(1)
+    expect(openUpdates).toEqual([false])
+    expect(container.querySelector('.akari-site-notice')).toBeNull()
+  })
+
+  it('safely renders inline text without v-html and filters javascript: URLs', () => {
+    const { container } = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(SiteNotice, {
+              notices: [
+                {
+                  text: 'Watch <script>alert(1)</script> [Bad](javascript:alert(1)) and `code`',
+                  href: 'javascript:evil()',
+                  linkLabel: 'Unsafe',
+                },
+              ],
+            })
+        },
+      }),
+    )
+
+    expect(container.querySelector('script')).toBeNull()
+    expect(container.textContent).toContain('<script>alert(1)</script>')
+    expect(container.querySelector('code')?.textContent).toBe('code')
+    expect(container.querySelector('a')).toBeNull()
+  })
+})
+
+describe('DownloadCard', () => {
+  it('supports legacy Record and DownloadSourceItem[] inputs with custom sortSources and menu overflow', async () => {
+    const downloads: DownloadSourceItem[] = []
+    const legacy = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(DownloadCard, {
+              filename: 'archive.zip',
+              sources: {
+                'Mirror C': 'https://c.example.com/archive.zip',
+                'Mirror A': 'https://a.example.com/archive.zip',
+                'Mirror B': 'https://b.example.com/archive.zip',
+                Unsafe: 'javascript:alert(1)',
+              },
+              maxVisible: 2,
+              sortSources: (items) => [...items].sort((a, b) => a.label.localeCompare(b.label)),
+              onDownload: (src) => downloads.push(src),
+            })
+        },
+      }),
+    )
+
+    const inlineBtns = legacy.container.querySelectorAll('.akari-download-card__btn')
+    const menuItems = legacy.container.querySelectorAll('m3e-menu-item')
+    expect(inlineBtns).toHaveLength(2)
+    expect(inlineBtns[0]?.textContent?.trim()).toBe('Mirror A')
+    expect(inlineBtns[1]?.textContent?.trim()).toBe('Mirror B')
+    expect(menuItems).toHaveLength(1)
+    expect(menuItems[0]?.textContent?.trim()).toBe('Mirror C')
+    expect(legacy.container.innerHTML).not.toContain('javascript:')
+
+    ;(inlineBtns[0] as HTMLElement).click()
+    await nextTick()
+    expect(downloads).toHaveLength(1)
+    expect(downloads[0]?.label).toBe('Mirror A')
+
+    const arrayMount = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(DownloadCard, {
+              filename: 'tool.tar.gz',
+              type: 'outlined',
+              fileSize: '4.2 MB',
+              checksum: 'abc123',
+              sources: [
+                { label: 'Primary', url: '/files/tool.tar.gz', badge: 'Fast', download: true },
+                { label: 'Bad', url: 'data:text/html,hi' },
+              ],
+            })
+        },
+      }),
+    )
+
+    const card = arrayMount.container.querySelector('.akari-download-card') as HTMLElement
+    expect(card.getAttribute('data-type')).toBe('outlined')
+    expect(arrayMount.container.querySelectorAll('.akari-download-card__btn')).toHaveLength(1)
+    expect(arrayMount.container.querySelector('m3e-menu')).toBeNull()
+    expect(arrayMount.container.textContent).toContain('Fast')
+    expect(arrayMount.container.textContent).toContain('4.2 MB')
+    expect(arrayMount.container.querySelector('code')?.textContent).toBe('abc123')
+  })
+})

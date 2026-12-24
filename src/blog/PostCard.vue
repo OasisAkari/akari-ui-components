@@ -1,0 +1,643 @@
+<script lang="ts">
+export type PostCardType = 'elevated' | 'filled' | 'outlined'
+export type PostCardCoverPosition = 'top' | 'side' | 'overlay'
+
+export interface PostCardNavigatePayload {
+  url: string
+  sharedId: string
+  event: MouseEvent
+}
+
+export type PostCardProps = {
+  title: string
+  url?: string
+  excerpt?: string
+  date?: string
+  formattedDate?: string
+  categories?: readonly string[]
+  cover?: string
+  coverDark?: string
+  accentColor?: string
+  accentColorDark?: string
+  views?: number
+  readingTime?: string | number
+  pinned?: boolean
+  sharedId?: string
+  sharedTransition?: boolean
+  type?: PostCardType
+  coverPosition?: PostCardCoverPosition
+}
+
+const POST_CARD_TYPES = ['elevated', 'filled', 'outlined'] as const
+const POST_CARD_COVER_POSITIONS = ['top', 'side', 'overlay'] as const
+</script>
+
+<script setup lang="ts">
+import '@m3e/web/icon'
+import '@m3e/icons/outlined/tag'
+import '@m3e/icons/outlined/calendar_today'
+import '@m3e/icons/outlined/schedule'
+import '@m3e/icons/outlined/visibility'
+import '@m3e/icons/outlined/article'
+
+import { computed, ref, type ComponentPublicInstance } from 'vue'
+import {
+  isExternalUrl,
+  isSafeUrl,
+  useComponentI18n,
+  useUiContext,
+  useUiVariant,
+} from '../core'
+import { useSharedAnchor } from '../motion'
+import { useLazyMedia } from '../primitives'
+import { BLOG_POST_CARD_LOCALES } from './i18n'
+
+const props = withDefaults(defineProps<PostCardProps>(), {
+  url: '',
+  excerpt: '',
+  date: '',
+  formattedDate: '',
+  categories: () => [],
+  cover: '',
+  coverDark: '',
+  accentColor: '',
+  accentColorDark: '',
+  views: undefined,
+  readingTime: undefined,
+  pinned: false,
+  sharedId: '',
+  sharedTransition: false,
+})
+
+const emit = defineEmits<{
+  navigate: [payload: PostCardNavigatePayload]
+  selectCategory: [category: string]
+}>()
+
+const uiContext = useUiContext()
+const variant = useUiVariant(
+  'PostCard',
+  {
+    get type() {
+      return props.type
+    },
+    get coverPosition() {
+      return props.coverPosition
+    },
+  },
+  { type: 'elevated', coverPosition: 'top' },
+  { type: POST_CARD_TYPES, coverPosition: POST_CARD_COVER_POSITIONS },
+)
+const resolvedType = computed<PostCardType>(() => variant.value.type)
+const resolvedCoverPosition = computed<PostCardCoverPosition>(() => variant.value.coverPosition)
+const { t } = useComponentI18n('blogPostCard', BLOG_POST_CARD_LOCALES)
+
+function resolveLink(raw?: string): { href: string; external: boolean } | null {
+  const trimmed = raw?.trim() ?? ''
+  if (!trimmed || !isSafeUrl(trimmed)) return null
+  const external = isExternalUrl(trimmed)
+  return {
+    href: external ? trimmed : uiContext.value.resolveUrl(trimmed),
+    external,
+  }
+}
+
+function resolveMediaUrl(raw?: string): string | null {
+  const trimmed = raw?.trim() ?? ''
+  if (!trimmed || !isSafeUrl(trimmed)) return null
+  return isExternalUrl(trimmed) ? trimmed : uiContext.value.resolveUrl(trimmed)
+}
+
+const resolvedLink = computed(() => resolveLink(props.url))
+const resolvedCover = computed(() => resolveMediaUrl(props.cover))
+const resolvedCoverDark = computed(() => resolveMediaUrl(props.coverDark))
+const hasCover = computed(() => Boolean(resolvedCover.value))
+const hasDualCover = computed(() => Boolean(resolvedCover.value && resolvedCoverDark.value))
+
+const displayDate = computed(() => props.formattedDate || props.date)
+const readingTimeLabel = computed(() => {
+  if (props.readingTime === undefined || props.readingTime === '') return ''
+  if (typeof props.readingTime === 'number') {
+    return t('readingTime', { minutes: props.readingTime })
+  }
+  return props.readingTime
+})
+const viewsLabel = computed(() => {
+  if (props.views === undefined || !Number.isFinite(props.views)) return ''
+  return t('views', { count: props.views })
+})
+
+const accentStyle = computed<Record<string, string> | undefined>(() => {
+  const style: Record<string, string> = {}
+  if (props.accentColor) style['--akari-post-accent'] = props.accentColor
+  if (props.accentColorDark) style['--akari-post-accent-dark'] = props.accentColorDark
+  return Object.keys(style).length ? style : undefined
+})
+
+const resolvedSharedId = computed(() => props.sharedId || resolvedLink.value?.href || '')
+const sharedEnabled = computed(() => Boolean(props.sharedTransition && resolvedSharedId.value))
+
+const surfaceAnchor = useSharedAnchor({
+  id: resolvedSharedId,
+  slot: 'surface',
+  kind: 'box',
+  enabled: sharedEnabled,
+})
+const coverAnchor = useSharedAnchor({
+  id: resolvedSharedId,
+  slot: 'cover',
+  kind: 'media',
+  enabled: sharedEnabled,
+})
+const titleAnchor = useSharedAnchor({
+  id: resolvedSharedId,
+  slot: 'title',
+  kind: 'text',
+  enabled: sharedEnabled,
+})
+const metaAnchor = useSharedAnchor({
+  id: resolvedSharedId,
+  slot: 'meta',
+  kind: 'text',
+  enabled: sharedEnabled,
+})
+
+const mediaRef = ref<HTMLElement | null>(null)
+useLazyMedia(mediaRef)
+
+function toElement(el: Element | ComponentPublicInstance | null): HTMLElement | null {
+  return el instanceof HTMLElement ? el : null
+}
+
+function setSurfaceRef(el: Element | ComponentPublicInstance | null): void {
+  surfaceAnchor.anchorRef.value = toElement(el)
+}
+
+function setCoverRef(el: Element | ComponentPublicInstance | null): void {
+  const htmlEl = toElement(el)
+  coverAnchor.anchorRef.value = htmlEl
+  mediaRef.value = htmlEl
+}
+
+function setTitleRef(el: Element | ComponentPublicInstance | null): void {
+  titleAnchor.anchorRef.value = toElement(el)
+}
+
+function setMetaRef(el: Element | ComponentPublicInstance | null): void {
+  metaAnchor.anchorRef.value = toElement(el)
+}
+
+function onNavigate(event: MouseEvent): void {
+  const link = resolvedLink.value
+  if (!link || link.external) return
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return
+  }
+  emit('navigate', {
+    url: link.href,
+    sharedId: resolvedSharedId.value,
+    event,
+  })
+}
+
+function onCategoryClick(category: string): void {
+  emit('selectCategory', category)
+}
+</script>
+
+<template>
+  <article
+    :ref="setSurfaceRef"
+    class="akari-post-card"
+    :class="[
+      `akari-post-card--type-${resolvedType}`,
+      `akari-post-card--cover-${resolvedCoverPosition}`,
+      {
+        'akari-post-card--has-cover': hasCover,
+        'akari-post-card--dual-cover': hasDualCover,
+        'akari-post-card--pinned': props.pinned,
+        'akari-post-card--clickable': Boolean(resolvedLink),
+      },
+    ]"
+    :data-type="resolvedType"
+    :data-cover-position="resolvedCoverPosition"
+    :style="accentStyle"
+  >
+    <div v-if="hasCover" :ref="setCoverRef" class="akari-post-card__media">
+      <img
+        class="akari-post-card__cover akari-post-card__cover--light"
+        :src="resolvedCover!"
+        :alt="props.title"
+        loading="lazy"
+        decoding="async"
+      />
+      <img
+        v-if="hasDualCover"
+        class="akari-post-card__cover akari-post-card__cover--dark"
+        :src="resolvedCoverDark!"
+        :alt="props.title"
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+
+    <div class="akari-post-card__body">
+      <div
+        v-if="props.pinned || displayDate || readingTimeLabel || viewsLabel"
+        :ref="setMetaRef"
+        class="akari-post-card__meta"
+      >
+        <span v-if="props.pinned" class="akari-post-card__pinned">
+          <m3e-icon name="article" aria-hidden="true"></m3e-icon>
+          {{ t('pinned') }}
+        </span>
+        <span v-if="displayDate" class="akari-post-card__meta-item">
+          <m3e-icon name="calendar_today" aria-hidden="true"></m3e-icon>
+          <time v-if="props.date" :datetime="props.date">{{ displayDate }}</time>
+          <span v-else>{{ displayDate }}</span>
+        </span>
+        <span v-if="readingTimeLabel" class="akari-post-card__meta-item">
+          <m3e-icon name="schedule" aria-hidden="true"></m3e-icon>
+          {{ readingTimeLabel }}
+        </span>
+        <span v-if="viewsLabel" class="akari-post-card__meta-item">
+          <m3e-icon name="visibility" aria-hidden="true"></m3e-icon>
+          {{ viewsLabel }}
+        </span>
+      </div>
+
+      <h2 :ref="setTitleRef" class="akari-post-card__title">
+        <a
+          v-if="resolvedLink"
+          class="akari-post-card__link"
+          :href="resolvedLink.href"
+          :target="resolvedLink.external ? '_blank' : undefined"
+          :rel="resolvedLink.external ? 'noreferrer noopener' : undefined"
+          @click="onNavigate"
+        >
+          {{ props.title }}
+        </a>
+        <span v-else>{{ props.title }}</span>
+      </h2>
+
+      <p v-if="props.excerpt" class="akari-post-card__excerpt">
+        {{ props.excerpt }}
+      </p>
+
+      <div
+        v-if="props.categories.length > 0 || $slots.footer"
+        class="akari-post-card__footer"
+      >
+        <div v-if="props.categories.length > 0" class="akari-post-card__categories">
+          <button
+            v-for="category in props.categories"
+            :key="category"
+            type="button"
+            class="akari-post-card__chip"
+            @click.stop.prevent="onCategoryClick(category)"
+          >
+            <m3e-icon name="tag" aria-hidden="true"></m3e-icon>
+            <span>{{ category }}</span>
+          </button>
+        </div>
+        <div v-if="$slots.footer" class="akari-post-card__extra">
+          <slot name="footer" />
+        </div>
+      </div>
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.akari-post-card {
+  --akari-post-card-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large, 20px));
+  --akari-post-card-accent: var(--akari-post-accent, var(--md-sys-color-primary, #6750a4));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--akari-post-card-radius);
+  background: var(--md-sys-color-surface-container-low, #f7f2fa);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  overflow: visible;
+  transition:
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-post-card {
+  --akari-post-card-accent: var(
+    --akari-post-accent-dark,
+    var(--akari-post-accent, var(--md-sys-color-primary, #d0bcff))
+  );
+}
+
+.akari-post-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 6px 18px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 14%, transparent),
+    0 2px 6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent);
+  transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-post-card::after {
+  box-shadow:
+    0 8px 22px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 42%, transparent),
+    0 2px 8px color-mix(in srgb, var(--md-sys-color-shadow, #000) 28%, transparent);
+}
+
+.akari-post-card--type-elevated {
+  background: var(--md-sys-color-surface-container-low, #f7f2fa);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant, #cac4d0) 55%, transparent);
+}
+
+.akari-post-card--type-filled {
+  background: color-mix(
+    in srgb,
+    var(--akari-post-card-accent) 6%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+  border: 1px solid transparent;
+}
+
+.akari-post-card--type-outlined {
+  background: var(--md-sys-color-surface, #fef7ff);
+  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+}
+
+.akari-post-card--clickable:hover {
+  transform: translateY(-2px);
+}
+
+.akari-post-card--clickable:hover::after {
+  opacity: 1;
+}
+
+.akari-post-card--clickable:active {
+  transform: translateY(0) scale(0.992);
+}
+
+.akari-post-card--cover-side.akari-post-card--has-cover {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.akari-post-card__media {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-start-start-radius: calc(var(--akari-post-card-radius) - 1px);
+  border-start-end-radius: calc(var(--akari-post-card-radius) - 1px);
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
+}
+
+.akari-post-card--cover-side .akari-post-card__media {
+  inline-size: clamp(180px, 34%, 300px);
+  aspect-ratio: 4 / 3;
+  border-start-end-radius: 0;
+  border-end-start-radius: calc(var(--akari-post-card-radius) - 1px);
+}
+
+.akari-post-card--cover-overlay {
+  justify-content: flex-end;
+  min-block-size: 240px;
+}
+
+.akari-post-card--cover-overlay .akari-post-card__media {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: calc(var(--akari-post-card-radius) - 1px);
+}
+
+.akari-post-card--cover-overlay .akari-post-card__media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, #000 72%, transparent) 0%,
+    color-mix(in srgb, #000 28%, transparent) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.akari-post-card__cover {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  object-fit: cover;
+  transition: transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
+}
+
+.akari-post-card--clickable:hover .akari-post-card__cover {
+  transform: scale(1.03);
+}
+
+.akari-post-card__cover--dark {
+  display: none;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--dual-cover
+  .akari-post-card__cover--light {
+  display: none;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--dual-cover
+  .akari-post-card__cover--dark {
+  display: block;
+}
+
+.akari-post-card__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 18px 20px;
+}
+
+.akari-post-card--cover-overlay .akari-post-card__body {
+  z-index: 1;
+  color: #fff;
+}
+
+.akari-post-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+.akari-post-card--cover-overlay .akari-post-card__meta {
+  color: color-mix(in srgb, #fff 88%, transparent);
+}
+
+.akari-post-card__meta-item,
+.akari-post-card__pinned {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.akari-post-card__meta m3e-icon,
+.akari-post-card__chip m3e-icon {
+  --m3e-icon-size: 14px;
+}
+
+.akari-post-card__pinned {
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-corner-full, 999px);
+  background: color-mix(in srgb, var(--akari-post-card-accent) 14%, transparent);
+  color: var(--akari-post-card-accent);
+  font-weight: 600;
+}
+
+.akari-post-card--cover-overlay .akari-post-card__pinned {
+  background: color-mix(in srgb, #fff 20%, transparent);
+  color: #fff;
+}
+
+.akari-post-card__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.akari-post-card__link {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.akari-post-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.akari-post-card__link:focus-visible::after {
+  outline: 3px solid var(--akari-post-card-accent);
+  outline-offset: 2px;
+}
+
+.akari-post-card__excerpt {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--md-sys-color-on-surface-variant, #49454f);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.akari-post-card--cover-overlay .akari-post-card__excerpt {
+  color: color-mix(in srgb, #fff 84%, transparent);
+}
+
+.akari-post-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-start: auto;
+  padding-block-start: 4px;
+}
+
+.akari-post-card__categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.akari-post-card__chip {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 999px);
+  background: color-mix(in srgb, var(--akari-post-card-accent) 10%, transparent);
+  color: var(--akari-post-card-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.akari-post-card__chip:hover {
+  background: color-mix(in srgb, var(--akari-post-card-accent) 18%, transparent);
+}
+
+.akari-post-card__chip:active {
+  transform: scale(0.95);
+}
+
+.akari-post-card__chip:focus-visible {
+  outline: 2px solid var(--akari-post-card-accent);
+  outline-offset: 2px;
+}
+
+.akari-post-card--cover-overlay .akari-post-card__chip {
+  background: color-mix(in srgb, #fff 18%, transparent);
+  color: #fff;
+}
+
+.akari-post-card__extra {
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 640px) {
+  .akari-post-card--cover-side.akari-post-card--has-cover {
+    flex-direction: column;
+  }
+
+  .akari-post-card--cover-side .akari-post-card__media {
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
+    border-start-end-radius: calc(var(--akari-post-card-radius) - 1px);
+    border-end-start-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-post-card,
+  .akari-post-card::after,
+  .akari-post-card__cover,
+  .akari-post-card__chip {
+    transition: none;
+  }
+
+  .akari-post-card--clickable:hover,
+  .akari-post-card--clickable:hover .akari-post-card__cover {
+    transform: none;
+  }
+}
+</style>
