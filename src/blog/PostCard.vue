@@ -238,7 +238,7 @@ function onCategoryClick(category: string): void {
   >
     <div :ref="setSurfaceRef" class="akari-post-card__surface" aria-hidden="true"></div>
 
-    <div v-if="hasCover" :ref="setCoverRef" class="akari-post-card__media">
+    <div v-if="hasCover" :ref="setCoverRef" class="akari-post-card__media" data-akari-media="managed">
       <img
         class="akari-post-card__cover akari-post-card__cover--light"
         :src="resolvedCover!"
@@ -330,6 +330,7 @@ function onCategoryClick(category: string): void {
   --akari-post-card-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large, 20px));
   --akari-post-card-accent: var(--akari-post-accent, var(--md-sys-color-primary, #6750a4));
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   border-radius: var(--akari-post-card-radius);
@@ -349,7 +350,7 @@ function onCategoryClick(category: string): void {
 .akari-post-card__surface {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   border-radius: inherit;
   pointer-events: none;
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
@@ -455,7 +456,7 @@ function onCategoryClick(category: string): void {
 
 .akari-post-card__media {
   position: relative;
-  z-index: 1;
+  z-index: 0;
   flex: none;
   aspect-ratio: 16 / 9;
   overflow: hidden;
