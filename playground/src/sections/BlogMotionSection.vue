@@ -427,6 +427,13 @@ const filteredPosts = computed(() => {
   return ordered.filter((p) => p.categories.includes(activeTag.value))
 })
 
+const gridItems = computed(() =>
+  filteredPosts.value.map((post) => ({
+    ...post,
+    url: `/blog/${post.id}`,
+  })),
+)
+
 function shufflePosts(): void {
   const copy = [...postOrder.value]
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -719,7 +726,7 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
         </div>
 
         <PostCardGrid
-          :items="filteredPosts"
+          :items="gridItems"
           :type="postGridType"
           :columns="postGridColumns"
           :card-type="postCardType"
