@@ -270,7 +270,9 @@ export function usePointerLight(
       const ey = Math.round((cyCard + ny * rCard) * 2) / 2
       const angle = Math.round(Math.atan2(nx, -ny) * (180 / Math.PI) * 10) / 10
       const edgeLen = Math.abs(ny) * W + Math.abs(nx) * H
-      const span = Math.round(Math.min(1, Math.max(0.32, (edgeLen - rCard * 0.8) / 220)) * 100) / 100
+      const baseSpan = Math.min(1, Math.max(0.32, (edgeLen - rCard * 0.8) / 220))
+      const cornerAtten = 1 - 0.72 * (2 * Math.abs(nx) * Math.abs(ny))
+      const span = Math.round(Math.max(0.24, baseSpan * cornerAtten) * 100) / 100
       const alpha = Math.round(eased * 78)
       const mid = Math.round(eased * 44)
       const sheen = Math.round(eased * 180) / 10
