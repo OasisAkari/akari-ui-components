@@ -225,6 +225,15 @@ describe('ImagePreview', () => {
     const uncontrolled = await renderImagePreview({ src: '/img/a.png', alt: 'Sample' })
     expect(uncontrolled).toContain('akari-image-preview__trigger')
     expect(uncontrolled).toContain('src="/img/a.png"')
+    expect(uncontrolled).not.toContain('data-controlled')
+
+    const uncontrolledNull = await renderImagePreview({
+      src: '/img/a.png',
+      alt: 'Sample',
+      open: null,
+    })
+    expect(uncontrolledNull).toContain('akari-image-preview__trigger')
+    expect(uncontrolledNull).not.toContain('data-controlled')
 
     const controlledClosed = await renderImagePreview({
       src: '/img/a.png',
@@ -232,6 +241,7 @@ describe('ImagePreview', () => {
       open: false,
     })
     expect(controlledClosed).toContain('data-akari-media="managed"')
+    expect(controlledClosed).toMatch(/\bdata-controlled(?:="")?(?=[\s>])/)
     expect(controlledClosed).not.toContain('akari-image-preview__trigger')
 
     const controlledOpen = await renderImagePreview({
@@ -240,6 +250,7 @@ describe('ImagePreview', () => {
       open: true,
     })
     expect(controlledOpen).toContain('data-akari-media="managed"')
+    expect(controlledOpen).toMatch(/\bdata-controlled(?:="")?(?=[\s>])/)
     expect(controlledOpen).not.toContain('akari-image-preview__trigger')
   })
 
@@ -283,6 +294,7 @@ describe('ImagePreview', () => {
     expect(source).toContain('onImageError')
     expect(source).toContain('block-size: auto')
     expect(source).toContain('.akari-image-preview__trigger :deep(img)')
+    expect(source).toMatch(/\.akari-image-preview\[data-controlled\]\s*\{[^}]*display:\s*none/)
     expect(source).toContain('@media (forced-colors: active)')
     expect(source).toContain("emit('update:open'")
     expect(source).not.toMatch(/style="opacity:\s*0"[\s\S]{0,120}:style="overlayStyle"/)

@@ -361,7 +361,7 @@ describe('ImagePreview DOM interactions', () => {
     const isOpen = ref(false)
     const updates: boolean[] = []
 
-    mountApp(
+    const { container } = mountApp(
       defineComponent({
         setup() {
           provideUiContext({ lang: 'en', teleportTarget: '#unused-target' })
@@ -380,11 +380,15 @@ describe('ImagePreview DOM interactions', () => {
       }),
     )
 
+    const root = container.querySelector('.akari-image-preview') as HTMLElement
+    expect(root).not.toBeNull()
+    expect(root.hasAttribute('data-controlled')).toBe(true)
     expect(portal.querySelector('.akari-image-preview__overlay')).toBeNull()
 
     isOpen.value = true
     await flushAsync()
 
+    expect(root.hasAttribute('data-controlled')).toBe(true)
     const overlay = portal.querySelector('.akari-image-preview__overlay') as HTMLElement
     expect(overlay).not.toBeNull()
     expect(overlay.getAttribute('role')).toBe('dialog')
@@ -423,6 +427,7 @@ describe('ImagePreview DOM interactions', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
     await flushAsync()
     expect(isOpen.value).toBe(false)
+    expect(root.hasAttribute('data-controlled')).toBe(true)
     expect(updates).toContain(true)
     expect(updates).toContain(false)
     expect(document.documentElement.style.overflow).toBe('')

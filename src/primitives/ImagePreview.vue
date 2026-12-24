@@ -710,6 +710,7 @@ onBeforeUnmount(() => {
   <span
     class="akari-image-preview"
     data-akari-media="managed"
+    :data-controlled="props.open !== null ? '' : undefined"
     :data-type="resolvedType"
   >
     <button
@@ -867,6 +868,10 @@ onBeforeUnmount(() => {
 .akari-image-preview {
   display: inline-flex;
   max-inline-size: 100%;
+}
+
+.akari-image-preview[data-controlled] {
+  display: none;
 }
 
 .akari-image-preview__trigger {
