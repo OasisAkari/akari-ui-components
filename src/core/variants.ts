@@ -40,6 +40,21 @@ export interface AkariComponentVariants {
   TocRail?: { type?: 'indicator' | 'minimal'; [key: string]: unknown }
   PagePager?: { type?: 'cards' | 'minimal'; [key: string]: unknown }
   PageHero?: { type?: 'split' | 'banner' | 'minimal'; [key: string]: unknown }
+  PostCard?: {
+    type?: 'elevated' | 'filled' | 'outlined'
+    coverPosition?: 'top' | 'side' | 'overlay'
+    [key: string]: unknown
+  }
+  PaginationBar?: { type?: 'pill' | 'minimal'; [key: string]: unknown }
+  ArticleHeader?: { type?: 'cover' | 'editorial' | 'minimal'; [key: string]: unknown }
+  LicenseCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
+  SiteNotice?: { type?: 'floating' | 'inline'; [key: string]: unknown }
+  DownloadCard?: { type?: 'tonal' | 'outlined'; [key: string]: unknown }
+  LinkCardGrid?: {
+    type?: 'compact' | 'cover'
+    columns?: 1 | 2 | 3
+    [key: string]: unknown
+  }
   [componentName: string]: Record<string, unknown> | undefined
 }
 

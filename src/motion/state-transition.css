@@ -1,0 +1,33 @@
+[data-akari-vt-role='text'] {
+  inline-size: fit-content;
+}
+
+::view-transition-old(.akari-vt-media),
+::view-transition-new(.akari-vt-media) {
+  height: 100%;
+  object-fit: cover;
+}
+
+.akari-state-morph {
+  position: relative;
+}
+
+.akari-state-morph__surface {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.akari-state-morph__content {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

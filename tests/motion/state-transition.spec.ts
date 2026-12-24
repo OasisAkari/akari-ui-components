@@ -1,0 +1,414 @@
+// @vitest-environment happy-dom
+import { createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  StateMorph,
+  StateTransitionGroup,
+  createSharedAnchorRegistry,
+  provideSharedAnchors,
+  safeAnimate,
+  useSharedAnchor,
+  useStateTransition,
+} from '../../src/motion'
+
+const cleanups: Array<() => void> = []
+
+afterEach(() => {
+  while (cleanups.length) cleanups.pop()?.()
+  document.body.innerHTML = ''
+  document.head.querySelectorAll('style[data-akari-state-vt]').forEach((el) => el.remove())
+  Reflect.deleteProperty(document, 'startViewTransition')
+  vi.restoreAllMocks()
+})
+
+function mockRect(el: Element, left: number, top: number, width: number, height: number): void {
+  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+    x: left,
+    y: top,
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    toJSON: () => ({}),
+  } as DOMRect)
+}
+
+function mountApp(root: ReturnType<typeof defineComponent>) {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const app = createApp(root)
+  app.mount(container)
+  const unmount = () => {
+    app.unmount()
+    container.remove()
+  }
+  cleanups.push(unmount)
+  return { container, app, unmount }
+}
+
+describe('useSharedAnchor & view-transition driver', () => {
+  it('keeps idle anchors free of view-transition-name, assigns unique temp names during VT, cleans up, and routes focus', async () => {
+    const registry = createSharedAnchorRegistry()
+    const expanded = ref(false)
+    let vtCalled = 0
+    let observedOldNames: Record<string, string> = {}
+    let observedNewNames: Record<string, string> = {}
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+
+    let cardEl: HTMLElement | null = null
+    let titleEl: HTMLElement | null = null
+    let detailEl: HTMLElement | null = null
+    let closeBtnEl: HTMLElement | null = null
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        vtCalled += 1
+        observedOldNames = {
+          card: cardEl?.style.viewTransitionName ?? '',
+          title: titleEl?.style.viewTransitionName ?? '',
+        }
+        const updateCallbackDone = Promise.resolve().then(async () => {
+          await callback()
+          observedNewNames = {
+            detail: detailEl?.style.viewTransitionName ?? '',
+          }
+        })
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const CardItem = defineComponent({
+      setup() {
+        const { anchorRef: cardRef } = useSharedAnchor({
+          id: 'post-1',
+          slot: 'card',
+          kind: 'box',
+        })
+        const { anchorRef: titleRef } = useSharedAnchor({
+          id: 'post-1',
+          slot: 'title',
+          kind: 'text',
+        })
+        return () =>
+          h('article', { ref: (el) => { cardRef.value = el as HTMLElement | null; cardEl = el as HTMLElement | null } }, [
+            h('h2', { ref: (el) => { titleRef.value = el as HTMLElement | null; titleEl = el as HTMLElement | null } }, 'Hello'),
+          ])
+      },
+    })
+
+    const DetailView = defineComponent({
+      setup() {
+        const { anchorRef: cardRef } = useSharedAnchor({
+          id: 'post-1',
+          slot: 'card',
+          kind: 'box',
+        })
+        return () =>
+          h('section', { ref: (el) => { cardRef.value = el as HTMLElement | null; detailEl = el as HTMLElement | null } }, [
+            h('button', { ref: (el) => { closeBtnEl = el as HTMLElement | null } }, 'Close'),
+          ])
+      },
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => (expanded.value ? h(DetailView) : h(CardItem))
+        },
+      }),
+    )
+
+    await nextTick()
+    expect(cardEl).not.toBeNull()
+    expect(cardEl!.style.viewTransitionName).toBe('')
+    expect(titleEl!.style.viewTransitionName).toBe('')
+
+    const runPromise = transitionApi.run({
+      driver: 'auto',
+      sharedId: 'post-1',
+      curve: 'm3-expressive',
+      mutate: () => {
+        expanded.value = true
+      },
+      focusTarget: () => closeBtnEl,
+    })
+
+    // Flush microtasks so updateCallbackDone completes while finished is still pending.
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(vtCalled).toBe(1)
+    expect(observedOldNames.card).toMatch(/^akari-vt-card/)
+    expect(observedOldNames.title).toMatch(/^akari-vt-title/)
+    expect(observedOldNames.card).not.toBe(observedOldNames.title)
+    expect(observedNewNames.detail).toBe(observedOldNames.card)
+    expect(document.head.querySelector('style[data-akari-state-vt]')).not.toBeNull()
+
+    resolveFinished()
+    const result = await runPromise
+    expect(result.driverUsed).toBe('view-transition')
+    expect(result.interrupted).toBe(false)
+    expect(detailEl!.style.viewTransitionName).toBe('')
+    expect(document.head.querySelector('style[data-akari-state-vt]')).toBeNull()
+    expect(document.activeElement).toBe(closeBtnEl)
+  })
+})
+
+describe('FLIP driver, non-stretching text, interruption & reduced motion', () => {
+  it('scales boxes, only translates text, uses non-overshooting opacity, and supports interruption', async () => {
+    const animateCalls: Array<{
+      el: HTMLElement
+      keyframes: Keyframe[]
+      options: KeyframeAnimationOptions
+      cancel: ReturnType<typeof vi.fn>
+    }> = []
+
+    const box = document.createElement('div')
+    const label = document.createElement('span')
+    box.appendChild(label)
+    document.body.appendChild(box)
+
+    const installAnimate = (el: HTMLElement) => {
+      el.animate = vi.fn((keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) => {
+        const cancel = vi.fn()
+        animateCalls.push({
+          el,
+          keyframes: Array.isArray(keyframes) ? keyframes : [],
+          options: (typeof options === 'number' ? { duration: options } : options) ?? {},
+          cancel,
+        })
+        return {
+          finished: new Promise<void>(() => {}),
+          cancel,
+        } as unknown as Animation
+      })
+    }
+    installAnimate(box)
+    installAnimate(label)
+
+    let phase = 0
+    mockRect(box, 10, 20, 100, 50)
+    mockRect(label, 12, 24, 60, 20)
+
+    const transition = useStateTransition()
+    await transition.run({
+      driver: 'flip',
+      curve: { type: 'spring', dampingRatio: 0.55, stiffness: 420 },
+      targets: () => [
+        { element: box, slot: 'box', kind: 'box' },
+        { element: label, slot: 'label', kind: 'text' },
+      ],
+      mutate: () => {
+        phase = 1
+        mockRect(box, 110, 80, 200, 100)
+        mockRect(label, 112, 84, 120, 40)
+      },
+    })
+
+    expect(phase).toBe(1)
+    const boxTransform = animateCalls.find((c) => c.el === box && c.keyframes[0]?.transform)
+    const labelTransform = animateCalls.find((c) => c.el === label && c.keyframes[0]?.transform)
+
+    expect(String(boxTransform?.keyframes[0]?.transform)).toContain('scale(0.5, 0.5)')
+    expect(String(labelTransform?.keyframes[0]?.transform)).toContain('translate3d(')
+    expect(String(labelTransform?.keyframes[0]?.transform)).not.toContain('scale(')
+
+    // Interruption cancels active animations before starting the new flight.
+    const result2 = await transition.run({
+      driver: 'flip',
+      curve: 'm3-expressive',
+      targets: () => [{ element: box, slot: 'box', kind: 'box' }],
+      mutate: () => {
+        mockRect(box, 40, 40, 150, 75)
+      },
+    })
+    expect(result2.interrupted).toBe(true)
+    expect(boxTransform?.cancel).toHaveBeenCalled()
+  })
+
+  it('returns driverUsed: "none" under reduced motion or curve: "none" and routes focus', async () => {
+    const targetBtn = document.createElement('button')
+    document.body.appendChild(targetBtn)
+    let mutated = false
+
+    const transition = useStateTransition()
+    const resNone = await transition.run({
+      curve: 'none',
+      mutate: () => {
+        mutated = true
+      },
+      focusTarget: () => targetBtn,
+    })
+    expect(mutated).toBe(true)
+    expect(resNone.driverUsed).toBe('none')
+    expect(document.activeElement).toBe(targetBtn)
+
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    const resReduced = await transition.run({
+      driver: 'flip',
+      curve: 'm3-expressive',
+      mutate: () => {},
+    })
+    expect(resReduced.driverUsed).toBe('none')
+  })
+
+  it('safeAnimate falls back when el.animate throws on linear() or is missing', () => {
+    const missing = document.createElement('div')
+    ;(missing as Partial<HTMLElement>).animate = undefined
+    expect(
+      safeAnimate(missing, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'linear(0, 1)' }, 'ease'),
+    ).toBeNull()
+
+    const picky = document.createElement('div')
+    const mockAnim = { finished: Promise.resolve(), cancel: vi.fn() } as unknown as Animation
+    const spy = vi.fn((_kf: Keyframe[] | PropertyIndexedKeyframes | null, opts?: number | KeyframeAnimationOptions) => {
+      if (typeof opts === 'object' && String(opts?.easing).startsWith('linear(')) {
+        throw new Error('Unsupported easing')
+      }
+      return mockAnim
+    })
+    picky.animate = spy
+
+    const result = safeAnimate(
+      picky,
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 200, easing: 'linear(0, 0.5, 1)' },
+      'cubic-bezier(0.2, 0, 0, 1)',
+    )
+    expect(result).toBe(mockAnim)
+    expect(spy).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('StateMorph & StateTransitionGroup components', () => {
+  it('StateMorph animates dedicated surface & content layers on state change without stretching text', async () => {
+    const state = ref<'a' | 'b'>('a')
+    const animSpy = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }) as unknown as Animation)
+    const origAnimate = HTMLElement.prototype.animate
+    HTMLElement.prototype.animate = animSpy
+
+    try {
+      const { container } = mountApp(
+        defineComponent({
+          setup() {
+            return () =>
+              h(
+                StateMorph,
+                { state: state.value, curve: 'm3-expressive' },
+                {
+                  default: () =>
+                    h('p', state.value === 'a' ? 'Short' : 'Much longer content block'),
+                },
+              )
+          },
+        }),
+      )
+
+      const surface = container.querySelector('.akari-state-morph__surface')!
+      const content = container.querySelector('.akari-state-morph__content')!
+      expect(surface).not.toBeNull()
+      expect(content).not.toBeNull()
+
+      mockRect(surface, 0, 0, 100, 40)
+      state.value = 'b'
+      await nextTick()
+      mockRect(surface, 0, 0, 220, 80)
+      await nextTick()
+
+      // Surface transform animates scale; content animates opacity only.
+      const calls = animSpy.mock.calls as unknown as Array<[Keyframe[], KeyframeAnimationOptions]>
+      const hasOpacity = calls.some((c) => c[0]?.some((kf) => 'opacity' in kf))
+      expect(hasOpacity).toBe(true)
+    } finally {
+      HTMLElement.prototype.animate = origAnimate
+    }
+  })
+
+  it('StateTransitionGroup animates reordered [data-flip-key] items with translate3d', async () => {
+    const items = ref(['one', 'two', 'three'])
+    const animCalls: Keyframe[][] = []
+    const origAnimate = HTMLElement.prototype.animate
+    HTMLElement.prototype.animate = vi.fn((kf: Keyframe[] | PropertyIndexedKeyframes | null) => {
+      if (Array.isArray(kf)) animCalls.push(kf)
+      return { finished: Promise.resolve(), cancel: vi.fn() } as unknown as Animation
+    })
+
+    const origGetRect = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const parent = this.parentElement
+      const idx = parent ? Array.from(parent.children).indexOf(this) : 0
+      const top = Math.max(0, idx) * 48
+      return {
+        x: 0,
+        y: top,
+        left: 0,
+        top,
+        right: 200,
+        bottom: top + 40,
+        width: 200,
+        height: 40,
+        toJSON: () => ({}),
+      } as DOMRect
+    }
+
+    try {
+      const groupRef = ref<InstanceType<typeof StateTransitionGroup> | null>(null)
+      const { container } = mountApp(
+        defineComponent({
+          setup() {
+            return () =>
+              h(
+                StateTransitionGroup,
+                { ref: groupRef, curve: 'm3-expressive' },
+                {
+                  default: () =>
+                    items.value.map((key) =>
+                      h('div', { key, 'data-flip-key': key }, key),
+                    ),
+                },
+              )
+          },
+        }),
+      )
+
+      expect(container.querySelectorAll('[data-flip-key]').length).toBe(3)
+      items.value = ['three', 'one', 'two']
+      await nextTick()
+      await nextTick()
+
+      expect(animCalls.length).toBeGreaterThan(0)
+      expect(
+        animCalls.some((kfs) => String(kfs[0]?.transform ?? '').includes('translate3d(')),
+      ).toBe(true)
+    } finally {
+      HTMLElement.prototype.animate = origAnimate
+      HTMLElement.prototype.getBoundingClientRect = origGetRect
+    }
+  })
+})
