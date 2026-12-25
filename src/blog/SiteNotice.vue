@@ -581,11 +581,17 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 .akari-site-notice--kind-tip {
-  --_notice-accent: var(--akari-notice-accent, #006874);
+  --_notice-accent: var(
+    --akari-notice-accent,
+    color-mix(in oklab, #006874 78%, var(--md-sys-color-primary, #6750a4))
+  );
 }
 
 .akari-site-notice--kind-warning {
-  --_notice-accent: var(--akari-notice-accent, #b35900);
+  --_notice-accent: var(
+    --akari-notice-accent,
+    color-mix(in oklab, #b35900 78%, var(--md-sys-color-primary, #6750a4))
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice {
@@ -608,11 +614,23 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--kind-tip {
-  --_notice-accent: var(--akari-notice-accent-dark, var(--akari-notice-accent, #4fd8eb));
+  --_notice-accent: var(
+    --akari-notice-accent-dark,
+    var(
+      --akari-notice-accent,
+      color-mix(in oklab, #4fd8eb 80%, var(--md-sys-color-primary, #d0bcff))
+    )
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--kind-warning {
-  --_notice-accent: var(--akari-notice-accent-dark, var(--akari-notice-accent, #ffb870));
+  --_notice-accent: var(
+    --akari-notice-accent-dark,
+    var(
+      --akari-notice-accent,
+      color-mix(in oklab, #ffb870 80%, var(--md-sys-color-primary, #d0bcff))
+    )
+  );
 }
 
 /* Variant: floating */

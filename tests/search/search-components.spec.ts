@@ -2461,4 +2461,39 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialog.querySelector('.akari-search-dialog__bar-field')).toBeNull()
     expect(dialog.querySelector('.akari-search-dialog__bar-ring')).toBeNull()
   })
+
+  it('establishes dynamic data-akari-energy scopes and removes hardcoded neon fallback hexes across search SFCs', () => {
+    const triggerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchTrigger.vue'),
+      'utf8',
+    )
+    const fieldSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockField.vue'),
+      'utf8',
+    )
+    const layerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+    const dialogSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDialog.vue'),
+      'utf8',
+    )
+
+    expect(triggerSrc).toContain(':data-akari-energy="isLuminous ? \'\' : undefined"')
+    expect(fieldSrc).toContain(':data-akari-energy="dock.variant.value === \'luminous\' ? \'\' : undefined"')
+
+    const neonHexes = ['#00d2ff', '#7c4dff', '#ff3d9a', '#ffb300', '#12df99']
+    for (const [name, src] of [
+      ['SearchTrigger', triggerSrc],
+      ['SearchDockField', fieldSrc],
+      ['SearchDockLayer', layerSrc],
+      ['SearchDialog', dialogSrc],
+    ] as const) {
+      for (const hex of neonHexes) {
+        expect(src.toLowerCase(), `${name} ${hex}`).not.toContain(hex)
+      }
+      expect(src, `${name} --akari-prism-mint`).toContain('--akari-prism-mint')
+    }
+  })
 })

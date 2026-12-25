@@ -191,6 +191,7 @@ onUnmounted(() => {
   <div
     ref="root"
     class="akari-search-trigger akari-search-field"
+    :data-akari-energy="dock.variant.value === 'luminous' ? '' : undefined"
     :data-akari-lit="dock.variant.value === 'luminous' ? 'custom' : undefined"
     :data-searching="dock.variant.value === 'luminous' && (loading || (showPanel && hasQuery)) ? '' : undefined"
     :data-panel-above="panelAbove ? '' : undefined"
@@ -669,17 +670,23 @@ onUnmounted(() => {
 }
 
 .akari-search-field[data-akari-lit='custom'] {
-  --_prism-cyan: var(--akari-prism-cyan, #00d2ff);
-  --_prism-violet: var(--akari-prism-violet, #7c4dff);
-  --_prism-magenta: var(--akari-prism-magenta, #ff3d9a);
-  --_prism-gold: var(--akari-prism-gold, #ffb300);
-  --_prism-mint: var(--akari-prism-mint, #12df99);
+  --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --_prism-cyan: var(--akari-prism-cyan, var(--akari-energy-cyan, var(--md-sys-color-primary, #6750a4)));
+  --_prism-violet: var(--akari-prism-violet, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)));
+  --_prism-magenta: var(--akari-prism-magenta, var(--akari-energy-spark, var(--md-sys-color-tertiary, #7d5260)));
+  --_prism-gold: var(--akari-prism-gold, var(--akari-energy-shift, var(--md-sys-color-tertiary, #7d5260)));
+  --_prism-mint: var(--akari-prism-mint, var(--akari-energy-cyan, var(--md-sys-color-secondary, #625b71)));
   position: relative;
   isolation: isolate;
   border-color: transparent;
   background-color: transparent;
   background-image: none;
   box-shadow: none;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-field[data-akari-lit='custom'] {
+  --akari-energy-source: var(--md-sys-color-primary, #d0bcff);
 }
 
 /* Opaque pill body + bezel (z-index -1) sits above the outward ::after glow (z-index -2) */

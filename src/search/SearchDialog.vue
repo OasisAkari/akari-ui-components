@@ -1582,11 +1582,16 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 /* Luminous prismatic surface & GPU-composited outward aura + stationary dot laser field */
 .akari-search-dialog[data-surface='luminous'] {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
-  --_prism-cyan: var(--akari-prism-cyan, #00d2ff);
-  --_prism-violet: var(--akari-prism-violet, #7c4dff);
-  --_prism-magenta: var(--akari-prism-magenta, #ff3d9a);
-  --_prism-gold: var(--akari-prism-gold, #ffb300);
-  --_prism-mint: var(--akari-prism-mint, #12df99);
+  --_prism-cyan: var(--akari-prism-cyan, var(--akari-energy-cyan, var(--md-sys-color-primary, #6750a4)));
+  --_prism-violet: var(--akari-prism-violet, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)));
+  --_prism-magenta: var(--akari-prism-magenta, var(--akari-energy-spark, var(--md-sys-color-tertiary, #7d5260)));
+  --_prism-gold: var(--akari-prism-gold, var(--akari-energy-shift, var(--md-sys-color-tertiary, #7d5260)));
+  --_prism-mint: var(--akari-prism-mint, var(--akari-energy-cyan, var(--md-sys-color-secondary, #625b71)));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog[data-surface='luminous'] {
+  --akari-energy-source: var(--md-sys-color-primary, #d0bcff);
 }
 
 .akari-search-dialog__aura,

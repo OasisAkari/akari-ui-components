@@ -85,7 +85,7 @@ onUnmounted(() => setTrigger(null, props.role))
     class="akari-search-trigger"
     :data-role="props.role"
     :data-preset-variant="presetVariant"
-    :data-akari-energy="presetVariant === 'luminous' ? '' : undefined"
+    :data-akari-energy="isLuminous ? '' : undefined"
     :data-akari-lit="isLuminous ? 'custom' : undefined"
     :aria-label="ariaLabel"
     :aria-keyshortcuts="shortcutKeys"
@@ -227,15 +227,23 @@ onUnmounted(() => setTrigger(null, props.role))
   overflow: visible;
 }
 
-.akari-search-trigger[data-preset-variant='luminous'] {
+.akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']) {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --_prism-cyan: var(--akari-prism-cyan, var(--akari-energy-cyan, var(--md-sys-color-primary, #6750a4)));
+  --_prism-violet: var(--akari-prism-violet, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)));
+  --_prism-magenta: var(--akari-prism-magenta, var(--akari-energy-spark, var(--md-sys-color-tertiary, #7d5260)));
+  --_prism-gold: var(--akari-prism-gold, var(--akari-energy-shift, var(--md-sys-color-tertiary, #7d5260)));
+  --_prism-mint: var(--akari-prism-mint, var(--akari-energy-cyan, var(--md-sys-color-secondary, #625b71)));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']) {
+  --akari-energy-source: var(--md-sys-color-primary, #d0bcff);
+}
+
+.akari-search-trigger[data-preset-variant='luminous'] {
   --akari-prismatic-angle: 132deg;
   --akari-prismatic-boost: 0;
-  --_prism-cyan: var(--akari-prism-cyan, #00d2ff);
-  --_prism-violet: var(--akari-prism-violet, #7c4dff);
-  --_prism-magenta: var(--akari-prism-magenta, #ff3d9a);
-  --_prism-gold: var(--akari-prism-gold, #ffb300);
-  --_prism-mint: var(--akari-prism-mint, #12df99);
   border-width: 1.5px;
   border-color: transparent;
   padding-inline: calc(var(--md-sys-measurement-space150, 12px) - 0.5px);
@@ -459,21 +467,21 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       ellipse closest-side at 38% 50%,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 48%, var(--_prism-cyan, #00d2ff)) 48%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan, #00d2ff) 34%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint, #12df99) 16%, transparent) 68%,
+      color-mix(in oklab, color-mix(in oklab, #ffffff 48%, var(--_prism-cyan)) 48%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 34%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 16%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 22%, transparent) 46%,
+      color-mix(in oklab, var(--_prism-violet) 34%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 46%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 64% 50%,
-      color-mix(in oklab, var(--_prism-gold, #ffb300) 28%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 18%, transparent) 44%,
+      color-mix(in oklab, var(--_prism-gold) 28%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 18%, transparent) 44%,
       transparent 100%
     );
 }
@@ -484,21 +492,21 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       ellipse closest-side at 38% 50%,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 62%, var(--_prism-cyan, #00d2ff)) 56%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan, #00d2ff) 40%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint, #12df99) 20%, transparent) 68%,
+      color-mix(in oklab, color-mix(in oklab, #ffffff 62%, var(--_prism-cyan)) 56%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 40%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 20%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 42%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 28%, transparent) 46%,
+      color-mix(in oklab, var(--_prism-violet) 42%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 28%, transparent) 46%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 64% 50%,
-      color-mix(in oklab, var(--_prism-gold, #ffb300) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 22%, transparent) 44%,
+      color-mix(in oklab, var(--_prism-gold) 34%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 44%,
       transparent 100%
     );
 }
@@ -639,23 +647,23 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       ellipse closest-side at 36% 50%,
-      color-mix(in oklab, var(--_prism-cyan, #00d2ff) 30%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan, #00d2ff) 20%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint, #12df99) 9%, transparent) 66%,
+      color-mix(in oklab, var(--_prism-cyan) 30%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 20%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 9%, transparent) 66%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 52% 50%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 26%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 17%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 8%, transparent) 68%,
+      color-mix(in oklab, var(--_prism-violet) 26%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 17%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-magenta) 8%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
-      color-mix(in oklab, var(--_prism-gold, #ffb300) 22%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 14%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 5%, transparent) 72%,
+      color-mix(in oklab, var(--_prism-gold) 22%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-violet) 5%, transparent) 72%,
       transparent 100%
     );
 }
@@ -666,23 +674,23 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       ellipse closest-side at 36% 50%,
-      color-mix(in oklab, var(--_prism-cyan, #00d2ff) 38%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan, #00d2ff) 26%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint, #12df99) 12%, transparent) 66%,
+      color-mix(in oklab, var(--_prism-cyan) 38%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 26%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 12%, transparent) 66%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 52% 50%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 22%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 11%, transparent) 68%,
+      color-mix(in oklab, var(--_prism-violet) 34%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 22%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-magenta) 11%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
-      color-mix(in oklab, var(--_prism-gold, #ffb300) 28%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 18%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-violet, #7c4dff) 7%, transparent) 72%,
+      color-mix(in oklab, var(--_prism-gold) 28%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 18%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-violet) 7%, transparent) 72%,
       transparent 100%
     );
 }

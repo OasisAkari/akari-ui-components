@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -578,6 +580,59 @@ describe('SiteNotice', () => {
     vi.advanceTimersByTime(1)
     await nextTick()
     expect(container.textContent).toContain('One')
+  })
+
+  it('harmonizes tip and warning default accents with --md-sys-color-primary in light and dark modes while honoring accentColor overrides', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/blog/SiteNotice.vue'), 'utf8')
+    expect(css).toContain(
+      'color-mix(in oklab, #006874 78%, var(--md-sys-color-primary, #6750a4))',
+    )
+    expect(css).toContain(
+      'color-mix(in oklab, #b35900 78%, var(--md-sys-color-primary, #6750a4))',
+    )
+    expect(css).toContain(
+      'color-mix(in oklab, #4fd8eb 80%, var(--md-sys-color-primary, #d0bcff))',
+    )
+    expect(css).toContain(
+      'color-mix(in oklab, #ffb870 80%, var(--md-sys-color-primary, #d0bcff))',
+    )
+    expect(css).toMatch(
+      /\.akari-site-notice--kind-tip\s*\{[\s\S]*?--akari-notice-accent,[\s\S]*?color-mix\(in oklab, #006874 78%, var\(--md-sys-color-primary, #6750a4\)\)/,
+    )
+    expect(css).toMatch(
+      /\.akari-site-notice--kind-warning\s*\{[\s\S]*?--akari-notice-accent,[\s\S]*?color-mix\(in oklab, #b35900 78%, var\(--md-sys-color-primary, #6750a4\)\)/,
+    )
+    expect(css).toMatch(
+      /:is\(\[scheme='dark'\], \[data-theme='dark'\], \.dark\) \.akari-site-notice--kind-tip\s*\{[\s\S]*?--akari-notice-accent-dark,[\s\S]*?--akari-notice-accent,[\s\S]*?color-mix\(in oklab, #4fd8eb 80%, var\(--md-sys-color-primary, #d0bcff\)\)/,
+    )
+    expect(css).toMatch(
+      /:is\(\[scheme='dark'\], \[data-theme='dark'\], \.dark\) \.akari-site-notice--kind-warning\s*\{[\s\S]*?--akari-notice-accent-dark,[\s\S]*?--akari-notice-accent,[\s\S]*?color-mix\(in oklab, #ffb870 80%, var\(--md-sys-color-primary, #d0bcff\)\)/,
+    )
+
+    const defaultTip = mountApp(
+      defineComponent({
+        setup() {
+          return () => h(SiteNotice, { notices: [{ kind: 'tip', text: 'Default tip' }] })
+        },
+      }),
+    )
+    const defaultAside = defaultTip.container.querySelector('.akari-site-notice') as HTMLElement
+    expect(defaultAside.getAttribute('data-kind')).toBe('tip')
+    expect(defaultAside.getAttribute('style') ?? '').not.toContain('--akari-notice-accent')
+
+    const customWarning = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(SiteNotice, {
+              notices: [{ kind: 'warning', text: 'Custom warning', accentColor: '#9c4146' }],
+            })
+        },
+      }),
+    )
+    const customAside = customWarning.container.querySelector('.akari-site-notice') as HTMLElement
+    expect(customAside.getAttribute('data-kind')).toBe('warning')
+    expect(customAside.getAttribute('style')).toContain('--akari-notice-accent: #9c4146')
   })
 })
 

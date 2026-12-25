@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -320,5 +322,63 @@ describe('enhanceLazyMedia & useLazyMedia', () => {
     expect(html).toContain('data-type="luminous"')
     expect(html).toContain('akari-wavy-divider--luminous')
     expect(html).toContain('data-akari-energy')
+  })
+})
+
+describe('dynamic theme-derived energy & pattern CSS contracts', () => {
+  const energyCss = readFileSync(resolve(process.cwd(), 'src/primitives/energy.css'), 'utf8')
+  const energyM3eCss = readFileSync(resolve(process.cwd(), 'src/primitives/energy-m3e.css'), 'utf8')
+  const patternsCss = readFileSync(resolve(process.cwd(), 'src/primitives/patterns.css'), 'utf8')
+
+  it('derives all prism & energy tokens dynamically via OKLCH with proportional chroma and separate dark curves', () => {
+    for (const hex of ['#00d2ff', '#7c4dff', '#ff3d9a', '#ffb300', '#12df99', '#00b8d4']) {
+      expect(energyCss).not.toContain(hex)
+    }
+    expect(energyCss).not.toMatch(/oklch\(\s*0\.(?:81|63|68|83|82)\s/)
+    expect(energyCss).not.toMatch(/clamp\(\s*0\.1[12]\s*,/)
+
+    const supportsStart = energyCss.indexOf('@supports (color: oklch(from red l c h))')
+    expect(supportsStart).toBeGreaterThan(-1)
+    const supportsBlock = energyCss.slice(supportsStart, energyCss.indexOf('/* Shared borderless'))
+    const darkMarker = ":is([scheme='dark'], [data-theme='dark'], .dark) [data-akari-energy]"
+    expect(supportsBlock).toContain(darkMarker)
+
+    const [lightSupports, darkSupports] = supportsBlock.split(darkMarker)
+    for (const token of [
+      '--akari-energy-shift',
+      '--akari-energy-spark',
+      '--akari-energy-cyan',
+      '--akari-prism-violet',
+      '--akari-prism-cyan',
+      '--akari-prism-magenta',
+      '--akari-prism-mint',
+      '--akari-prism-gold',
+    ]) {
+      expect(lightSupports).toContain(`${token}:`)
+      expect(darkSupports).toContain(`${token}:`)
+    }
+    expect(lightSupports).toContain('min(0.20, calc(c * 1.42))')
+    expect(darkSupports).toContain('min(0.175, calc(c * 1.36))')
+  })
+
+  it('routes regular M3E lit-hover glows and dark form-field focus outline through energy-shift/spark', () => {
+    const regularSection = energyM3eCss.slice(
+      energyM3eCss.indexOf('/* Boosted 3-color soft glow on lit-hover tonal'),
+    )
+    expect(regularSection).not.toContain('--akari-prism-cyan')
+    expect(regularSection).not.toContain('--akari-prism-magenta')
+    expect(regularSection).toContain('--_lit-shift')
+    expect(regularSection).toContain('--_lit-spark')
+    expect(regularSection).toContain('--m3e-form-field-focused-outline-color: var(--akari-energy-shift);')
+    expect(energyM3eCss).toContain('--_akari-prism-ink: var(--md-sys-color-on-primary, #ffffff);')
+    expect(energyM3eCss).toContain('--_akari-prism-ink: var(--md-sys-color-on-primary, #1d1b20);')
+  })
+
+  it('defines distinct dark-mode pattern glow and spot strength', () => {
+    expect(patternsCss).toContain('--akari-pattern-glow: 4%;')
+    expect(patternsCss).toContain('--akari-pattern-spot: 0.1;')
+    expect(patternsCss).toContain(":is([scheme='dark'], [data-theme='dark'], .dark) [data-akari-pattern]")
+    expect(patternsCss).toContain('--akari-pattern-glow: 6.5%;')
+    expect(patternsCss).toContain('--akari-pattern-spot: 0.13;')
   })
 })
