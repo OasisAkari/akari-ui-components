@@ -854,12 +854,13 @@ watch([src, darkSrc], async () => {
   pointer-events: none;
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.2%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.1%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.8%), transparent) 80%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 320px)
+      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -867,12 +868,13 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__media[data-akari-lit-hover]::before {
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.8%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.8%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.8%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.8%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.1%), transparent) 80%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 320px)
+      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
 }
 
 .akari-page-hero[data-type='aurora'] .akari-page-hero__media[data-akari-lit-active]::after {
@@ -1077,8 +1079,8 @@ watch([src, darkSrc], async () => {
   inset: auto;
   top: 0;
   left: 0;
-  width: 420px;
-  height: 420px;
+  width: 660px;
+  height: 660px;
   border-radius: 50%;
   will-change: transform;
   transform: translate3d(
@@ -1089,43 +1091,44 @@ watch([src, darkSrc], async () => {
   background: radial-gradient(
     circle closest-side,
     color-mix(
-        in srgb,
-        var(--md-sys-color-primary, #6750a4) var(--akari-pattern-glow, 18%),
+        in oklab,
+        var(--md-sys-color-primary, #6750a4)
+          calc(var(--akari-pattern-glow, 4.5%) * 0.9),
         transparent
       )
       0%,
     color-mix(
-        in srgb,
+        in oklab,
         var(--md-sys-color-primary, #6750a4)
-          calc(var(--akari-pattern-glow, 18%) * 0.75),
+          calc(var(--akari-pattern-glow, 4.5%) * 0.76),
         transparent
       )
-      25%,
+      28%,
     color-mix(
-        in srgb,
+        in oklab,
         var(--md-sys-color-primary, #6750a4)
-          calc(var(--akari-pattern-glow, 18%) * 0.35),
+          calc(var(--akari-pattern-glow, 4.5%) * 0.42),
         transparent
       )
-      55%,
+      58%,
     color-mix(
-        in srgb,
+        in oklab,
         var(--md-sys-color-primary, #6750a4)
-          calc(var(--akari-pattern-glow, 18%) * 0.12),
+          calc(var(--akari-pattern-glow, 4.5%) * 0.14),
         transparent
       )
-      80%,
+      82%,
     transparent 100%
   );
 }
 
 .akari-page-hero__focus {
   --_reach: radial-gradient(
-    circle 210px at var(--akari-light-x) var(--akari-light-y),
+    circle 280px at var(--akari-light-x) var(--akari-light-y),
     #000 0%,
-    rgb(0 0 0 / 0.7) 25%,
-    rgb(0 0 0 / 0.35) 55%,
-    rgb(0 0 0 / 0.1) 80%,
+    rgb(0 0 0 / 0.78) 28%,
+    rgb(0 0 0 / 0.38) 58%,
+    rgb(0 0 0 / 0.12) 82%,
     transparent 100%
   );
   opacity: var(--akari-pattern-spot, 0.28);

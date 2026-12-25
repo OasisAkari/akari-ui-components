@@ -703,16 +703,18 @@ onBeforeUnmount(() => clearRotationTimer(false))
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   background: radial-gradient(
-    circle 260px at var(--akari-light-x, 16%) var(--akari-light-y, 50%),
-    color-mix(in oklab, var(--akari-energy-shift) 20%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-spark) 10%, transparent) 42%,
-    transparent 74%
+    circle 420px at var(--akari-light-x, 16%) var(--akari-light-y, 50%),
+    color-mix(in oklab, var(--akari-energy-shift) 8%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-shift) 6.5%, transparent) 28%,
+    color-mix(in oklab, var(--akari-energy-spark) 3.5%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.2%, transparent) 82%,
+    transparent 100%
   );
-  opacity: 0.6;
+  opacity: 0.45;
 }
 
 :root[data-akari-hover] .akari-site-notice--type-aurora:hover .akari-site-notice__glow {
-  opacity: 1;
+  opacity: 0.85;
 }
 
 .akari-site-notice--type-aurora .akari-site-notice__emblem {

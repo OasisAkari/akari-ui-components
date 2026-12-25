@@ -534,24 +534,26 @@ function onCategoryClick(category: string): void {
   pointer-events: none;
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.2%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.1%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.8%), transparent) 80%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 320px)
+      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-post-card--type-luminous.akari-post-card--has-cover[data-akari-lit-hover]::before {
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 4%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.6%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.5%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.6%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.7%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.0%), transparent) 80%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 320px)
+      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
 }
 
 .akari-post-card--type-luminous.akari-post-card--has-cover[data-akari-lit-active]::after {

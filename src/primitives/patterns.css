@@ -135,39 +135,39 @@
   );
 }
 
-/* The glow layer (localized to a 600×600 spot to avoid full-surface repaint). */
+/* The glow layer (localized to a 720×720 spot to avoid full-surface repaint). */
 [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::after {
   background:
     radial-gradient(
       circle closest-side,
       color-mix(
-          in srgb,
-          var(--md-sys-color-primary, #6750a4) var(--akari-pattern-glow),
+          in oklab,
+          var(--md-sys-color-primary, #6750a4) calc(var(--akari-pattern-glow) * 0.85),
           transparent
         )
         0%,
       color-mix(
-          in srgb,
-          var(--md-sys-color-primary, #6750a4) calc(var(--akari-pattern-glow) * 0.75),
+          in oklab,
+          var(--md-sys-color-primary, #6750a4) calc(var(--akari-pattern-glow) * 0.72),
           transparent
         )
-        25%,
+        28%,
       color-mix(
-          in srgb,
-          var(--md-sys-color-primary, #6750a4) calc(var(--akari-pattern-glow) * 0.35),
+          in oklab,
+          var(--md-sys-color-primary, #6750a4) calc(var(--akari-pattern-glow) * 0.40),
           transparent
         )
-        55%,
+        58%,
       color-mix(
-          in srgb,
-          var(--md-sys-color-primary, #6750a4) calc(var(--akari-pattern-glow) * 0.12),
+          in oklab,
+          var(--md-sys-color-primary, #6750a4) calc(var(--akari-pattern-glow) * 0.14),
           transparent
         )
-        80%,
+        82%,
       transparent 100%
     )
-    calc(var(--akari-light-x) - 300px) calc(var(--akari-light-y) - 300px) /
-    600px 600px no-repeat;
+    calc(var(--akari-light-x) - 360px) calc(var(--akari-light-y) - 360px) /
+    720px 720px no-repeat;
   opacity: 0;
   transition: opacity var(--md-sys-motion-duration-medium-2, 300ms)
     var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));

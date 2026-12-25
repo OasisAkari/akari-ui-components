@@ -248,9 +248,10 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 18% + var(--_sweep) * 10%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 11% + var(--_sweep) * 7%), transparent) 44%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 4%), transparent) 74%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7.5% + var(--_sweep) * 3.5%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.3% + var(--_sweep) * 3%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3.8% + var(--_sweep) * 2%), transparent) 56%,
+      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 1.4%), transparent) 80%,
       transparent 100%
     ),
     linear-gradient(
@@ -286,14 +287,14 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 100%
     );
   background-position:
-    calc(var(--akari-light-x, -999px) - 150px) calc(var(--akari-light-y, -999px) - 150px),
+    calc(var(--akari-light-x, -999px) - 260px) calc(var(--akari-light-y, -999px) - 260px),
     0 0,
     calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
     calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
     calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
-    300px 300px,
+    520px 520px,
     100% 100%,
     96px 96px,
     104px 104px,
@@ -378,9 +379,10 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 24% + var(--_sweep) * 12%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 15% + var(--_sweep) * 8%), transparent) 44%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 6%), transparent) 74%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 10% + var(--_sweep) * 4.5%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 8.4% + var(--_sweep) * 3.8%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 5% + var(--_sweep) * 2.4%), transparent) 56%,
+      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 1.8%), transparent) 80%,
       transparent 100%
     ),
     linear-gradient(
@@ -416,14 +418,14 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 100%
     );
   background-position:
-    calc(var(--akari-light-x, -999px) - 150px) calc(var(--akari-light-y, -999px) - 150px),
+    calc(var(--akari-light-x, -999px) - 260px) calc(var(--akari-light-y, -999px) - 260px),
     0 0,
     calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
     calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
     calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
-    300px 300px,
+    520px 520px,
     100% 100%,
     96px 96px,
     104px 104px,

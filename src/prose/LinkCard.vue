@@ -469,12 +469,13 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   pointer-events: none;
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.2%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.1%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.8%), transparent) 80%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 320px)
+      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -482,12 +483,13 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   .link-card__media--cover::before {
   background: radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.8%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.8%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.8%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.8%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.1%), transparent) 80%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 210px)
-      calc(var(--akari-light-y, -999px) - 210px) / 420px 420px no-repeat;
+    ) calc(var(--akari-light-x, -999px) - 320px)
+      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
 }
 
 .link-card--surface-luminous.link-card--type-cover[data-akari-lit-active] .link-card__media--cover::after {
