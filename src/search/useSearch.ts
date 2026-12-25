@@ -197,6 +197,7 @@ export function provideSearch(options: SearchProviderOptions): AkariSearchApi {
   function closeSearch(): void {
     clearTimer()
     abortRequest()
+    loading.value = false
     isOpen.value = false
   }
 
@@ -368,6 +369,8 @@ export function provideSearch(options: SearchProviderOptions): AkariSearchApi {
       return
     }
 
+    loading.value = true
+    failure.value = null
     timer = setTimeout(() => {
       timer = undefined
       if (isOpen.value || inlineActive.value) void executeSearch(value)

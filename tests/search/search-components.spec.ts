@@ -2108,6 +2108,8 @@ describe('ghost topbar SearchTrigger regressions', () => {
       { id: 's2', title: 'Spring Two', href: '/s2' },
     ])
     await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(40)
+    await flushMicrotasks()
 
     const heightAnim = animateCalls.find(
       (call) =>
@@ -2123,5 +2125,155 @@ describe('ghost topbar SearchTrigger regressions', () => {
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-size-morphing')).toBe(false)
     expect(panel.style.height).toBe('')
+  })
+
+  it('pins panel height across async Lit updateComplete and morphs to settled height (312px -> 620px)', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const animateCalls: Array<{ keyframes: Keyframe[] | PropertyIndexedKeyframes | null }> = []
+    vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+    ) {
+      animateCalls.push({ keyframes })
+      return {
+        cancel: vi.fn(),
+        finished: Promise.resolve(),
+      } as unknown as Animation
+    })
+
+    let settled = false
+    const pendingSearch = {
+      resolve: (() => {}) as (items: Array<{ id: string; title: string; href: string }>) => void,
+    }
+    const pendingLit = { resolve: () => {} }
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          searchApi = provideSearch({
+            debounce: 0,
+            search: () =>
+              new Promise((resolve) => {
+                pendingSearch.resolve = resolve
+              }),
+          })
+          return () => h(SearchDialog, { surface: 'luminous' })
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    const panel = container.querySelector<HTMLElement>('.akari-search-dialog__panel')!
+    panel.getBoundingClientRect = () => {
+      if (panel.style.height) {
+        return makeRect(0, 0, 680, Number.parseFloat(panel.style.height))
+      }
+      const hasResults = panel.querySelectorAll('.akari-search-result').length > 0
+      return makeRect(0, 0, 680, hasResults ? (settled ? 620 : 296) : 312)
+    }
+
+    searchApi.openSearch()
+    await flushMicrotasks()
+    animateCalls.length = 0
+
+    // Install an unsettled updateComplete on future <m3e-list-action> instances via prototype getter/override
+    const listActionProto = customElements.get('m3e-list-action')?.prototype as
+      | (HTMLElement & { updateComplete?: Promise<boolean> })
+      | undefined
+    const origUpdateComplete = listActionProto
+      ? Object.getOwnPropertyDescriptor(listActionProto, 'updateComplete')
+      : undefined
+    const litGate = new Promise<boolean>((resolve) => {
+      pendingLit.resolve = () => resolve(true)
+    })
+    if (listActionProto) {
+      Object.defineProperty(listActionProto, 'updateComplete', {
+        configurable: true,
+        get: () => litGate,
+      })
+    }
+
+    try {
+      searchApi.setQuery('lit')
+      await flushMicrotasks()
+      pendingSearch.resolve([
+        { id: 'l1', title: 'Lit One', href: '/l1' },
+        { id: 'l2', title: 'Lit Two', href: '/l2' },
+      ])
+      await Promise.resolve()
+      await nextTick()
+      await Promise.resolve()
+      await nextTick()
+
+      // While updateComplete is pending, panel stays pinned at fromH (312px)
+      expect(container.querySelector('m3e-list-action')).not.toBeNull()
+      expect(panel.style.height).toBe('312px')
+      expect(animateCalls.length).toBe(0)
+
+      // Once updateComplete settles and DOM reports 620px, morph animates 312px -> 620px
+      settled = true
+      pendingLit.resolve()
+      await flushMicrotasks()
+      await flushMicrotasks()
+
+      const heightAnim = animateCalls.find(
+        (call) =>
+          Array.isArray(call.keyframes) &&
+          call.keyframes.length === 2 &&
+          (call.keyframes[0] as Keyframe).height === '312px' &&
+          (call.keyframes[1] as Keyframe).height === '620px',
+      )
+      expect(heightAnim).toBeDefined()
+      const badAnim = animateCalls.find(
+        (call) =>
+          Array.isArray(call.keyframes) &&
+          call.keyframes.length === 2 &&
+          (call.keyframes[1] as Keyframe).height === '296px',
+      )
+      expect(badAnim).toBeUndefined()
+    } finally {
+      if (listActionProto) {
+        if (origUpdateComplete) {
+          Object.defineProperty(listActionProto, 'updateComplete', origUpdateComplete)
+        } else {
+          delete listActionProto.updateComplete
+        }
+      }
+    }
+  })
+
+  it('sets loading=true immediately during debounce and resets loading=false on closeSearch()', async () => {
+    vi.useFakeTimers()
+    let searchApi!: AkariSearchApi
+
+    mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          searchApi = provideSearch({
+            debounce: 120,
+            search: async () => [],
+          })
+          return () => h(SearchDialog, { surface: 'default' })
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    searchApi.openSearch()
+    await nextTick()
+    expect(searchApi.loading.value).toBe(false)
+
+    searchApi.setQuery('a')
+    await nextTick()
+    expect(searchApi.loading.value).toBe(true)
+
+    searchApi.closeSearch()
+    expect(searchApi.loading.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(searchApi.loading.value).toBe(false)
   })
 })

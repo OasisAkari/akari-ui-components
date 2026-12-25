@@ -125,6 +125,10 @@ const backButton = ref<HTMLElement | null>(null)
 const clearButton = ref<HTMLElement | null>(null)
 const closeButton = ref<HTMLElement | null>(null)
 const body = ref<HTMLElement | null>(null)
+const headerEl = ref<HTMLElement | null>(null)
+const summaryEl = ref<HTMLElement | null>(null)
+const resultsListEl = ref<HTMLElement | null>(null)
+const footerEl = ref<HTMLElement | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 const resultElements = ref<Array<HTMLElement | null>>([])
 
@@ -247,8 +251,31 @@ const panelMorphing = ref(false)
 let panelHeightAnim: Animation | null = null
 let rowAnims: Animation[] = []
 let prevView: SearchViewKey = activeViewKey.value
+let bodyMorphToken = 0
+let retargetRaf1 = 0
+let retargetRaf2 = 0
+let currentTargetH = 0
+let morphStartedAt = 0
+
+function cancelRetargetRafs(): void {
+  if (typeof cancelAnimationFrame !== 'function') {
+    retargetRaf1 = 0
+    retargetRaf2 = 0
+    return
+  }
+  if (retargetRaf1) {
+    cancelAnimationFrame(retargetRaf1)
+    retargetRaf1 = 0
+  }
+  if (retargetRaf2) {
+    cancelAnimationFrame(retargetRaf2)
+    retargetRaf2 = 0
+  }
+}
 
 function cancelBodyMotion(): void {
+  bodyMorphToken += 1
+  cancelRetargetRafs()
   if (panelHeightAnim) {
     const active = panelHeightAnim
     panelHeightAnim = null
@@ -261,7 +288,80 @@ function cancelBodyMotion(): void {
   if (panel.value) {
     panel.value.style.height = ''
   }
+  currentTargetH = 0
+  morphStartedAt = 0
   panelMorphing.value = false
+}
+
+async function settleCustomElements(root: HTMLElement): Promise<void> {
+  const pending: Promise<unknown>[] = []
+  const elements = root.querySelectorAll('*')
+  for (let i = 0; i < elements.length; i += 1) {
+    const el = elements[i] as { tagName: string; updateComplete?: unknown }
+    if (!el.tagName.includes('-')) continue
+    const uc = el.updateComplete
+    if (uc && typeof (uc as PromiseLike<unknown>).then === 'function') {
+      pending.push(Promise.resolve(uc))
+    }
+  }
+  if (pending.length === 0) return
+
+  let timer: ReturnType<typeof setTimeout> | null = null
+  try {
+    await Promise.race([
+      Promise.allSettled(pending),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, 32)
+      }),
+    ])
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+  }
+}
+
+function parsePx(value: string): number {
+  const n = Number.parseFloat(value)
+  return Number.isFinite(n) ? n : Number.NaN
+}
+
+function computePanelBounds(panelEl: HTMLElement): { minH: number; maxH: number } {
+  const style = getComputedStyle(panelEl)
+  const minRaw = parsePx(style.minHeight)
+  const maxRaw = parsePx(style.maxHeight)
+  return {
+    minH: Number.isFinite(minRaw) ? minRaw : 0,
+    maxH: Number.isFinite(maxRaw) ? maxRaw : Number.POSITIVE_INFINITY,
+  }
+}
+
+function computeNaturalPanelHeight(panelEl: HTMLElement): number {
+  const { minH, maxH } = computePanelBounds(panelEl)
+  let h = panelEl.style.height === '' ? panelEl.getBoundingClientRect().height : 0
+  if (
+    activeViewKey.value === 'results' &&
+    headerEl.value &&
+    body.value &&
+    summaryEl.value &&
+    resultsListEl.value &&
+    footerEl.value
+  ) {
+    const bodyStyle = getComputedStyle(body.value)
+    const padTop = Number.isFinite(parsePx(bodyStyle.paddingTop)) ? parsePx(bodyStyle.paddingTop) : 0
+    const padBottom = Number.isFinite(parsePx(bodyStyle.paddingBottom)) ? parsePx(bodyStyle.paddingBottom) : 0
+    const wrapEl = resultsListEl.value.parentElement
+    const gapRaw = wrapEl ? parsePx(getComputedStyle(wrapEl).rowGap || getComputedStyle(wrapEl).gap) : 12
+    const wrapGap = Number.isFinite(gapRaw) ? gapRaw : 12
+    const stackH =
+      headerEl.value.offsetHeight +
+      padTop +
+      padBottom +
+      summaryEl.value.offsetHeight +
+      resultsListEl.value.scrollHeight +
+      footerEl.value.offsetHeight +
+      wrapGap * 2
+    if (stackH > h) h = stackH
+  }
+  return Math.min(maxH, Math.max(minH, h))
 }
 
 function focusInput(): void {
@@ -442,10 +542,19 @@ watch(
     }
 
     cancelBodyMotion()
+    const token = ++bodyMorphToken
+    // Pin the starting height across Vue nextTick + async Lit updateComplete so nothing snaps.
+    panelEl.style.height = `${fromH}px`
+    panelMorphing.value = true
+
     await nextTick()
+    if (body.value) {
+      await settleCustomElements(body.value)
+    }
 
     const currentPanel = panel.value
     if (
+      token !== bodyMorphToken ||
       !dialogSettled.value ||
       !(search?.isOpen.value ?? false) ||
       !currentPanel ||
@@ -457,7 +566,14 @@ watch(
 
     const nextView = activeViewKey.value
     prevView = nextView
-    const toH = currentPanel.getBoundingClientRect().height
+    currentPanel.style.height = ''
+    const { maxH } = computePanelBounds(currentPanel)
+    const domH = currentPanel.getBoundingClientRect().height
+    const rawToH =
+      nextView === 'results'
+        ? Math.max(domH, computeNaturalPanelHeight(currentPanel))
+        : domH
+    const toH = Number.isFinite(maxH) ? Math.min(maxH, rawToH) : rawToH
     const spatial = resolveMotionCurve(
       {
         type: 'spring',
@@ -467,27 +583,76 @@ watch(
       { respectReducedMotion: true },
     )
 
-    if (spatial.durationMs > 0 && Math.abs(toH - fromH) > 1) {
-      panelMorphing.value = true
+    const launchHeightMorph = (startH: number, targetH: number, duration: number) => {
       const anim = safeAnimate(
         currentPanel,
-        [{ height: `${fromH}px` }, { height: `${toH}px` }],
-        { duration: spatial.durationMs, easing: spatial.cssEasing },
+        [{ height: `${startH}px` }, { height: `${targetH}px` }],
+        { duration, easing: spatial.cssEasing },
         spatial.fallbackEasing,
       )
-      if (anim) {
-        panelHeightAnim = anim
-        const cleanup = () => {
-          if (panelHeightAnim === anim) {
+      if (!anim) {
+        panelHeightAnim = null
+        panelMorphing.value = false
+        currentPanel.style.height = ''
+        return
+      }
+      panelHeightAnim = anim
+      currentTargetH = targetH
+      const cleanup = () => {
+        if (panelHeightAnim === anim) {
+          cancelRetargetRafs()
+          panelHeightAnim = null
+          panelMorphing.value = false
+          if (panel.value) panel.value.style.height = ''
+        }
+      }
+      anim.finished?.then(cleanup, cleanup)
+    }
+
+    if (spatial.durationMs > 0 && Math.abs(toH - fromH) > 1) {
+      panelMorphing.value = true
+      morphStartedAt =
+        typeof performance !== 'undefined' && typeof performance.now === 'function'
+          ? performance.now()
+          : Date.now()
+      launchHeightMorph(fromH, toH, spatial.durationMs)
+
+      if (typeof requestAnimationFrame === 'function') {
+        const checkRetarget = () => {
+          if (
+            token !== bodyMorphToken ||
+            panelHeightAnim === null ||
+            activeViewKey.value !== 'results' ||
+            !panel.value
+          ) {
+            return
+          }
+          const liveToH = computeNaturalPanelHeight(panel.value)
+          if (Number.isFinite(liveToH) && Math.abs(liveToH - currentTargetH) > 2) {
+            const liveFromH = panel.value.getBoundingClientRect().height
+            const oldAnim = panelHeightAnim
             panelHeightAnim = null
-            panelMorphing.value = false
-            if (panel.value) panel.value.style.height = ''
+            oldAnim.cancel()
+            const now =
+              typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now()
+            const remaining = Math.max(150, spatial.durationMs - (now - morphStartedAt))
+            launchHeightMorph(liveFromH, liveToH, remaining)
           }
         }
-        anim.finished?.then(cleanup, cleanup)
-      } else {
-        panelMorphing.value = false
+        retargetRaf1 = requestAnimationFrame(() => {
+          retargetRaf1 = 0
+          checkRetarget()
+          retargetRaf2 = requestAnimationFrame(() => {
+            retargetRaf2 = 0
+            checkRetarget()
+          })
+        })
       }
+    } else {
+      panelMorphing.value = false
+      currentPanel.style.height = ''
     }
 
     if (
@@ -622,7 +787,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
         <span class="akari-search-dialog__aura-dots"></span>
       </div>
       <div ref="content" class="akari-search-dialog__content">
-        <header class="akari-search-dialog__header">
+        <header ref="headerEl" class="akari-search-dialog__header">
           <m3e-icon-button
             v-if="isFullscreen"
             ref="backButton"
@@ -746,7 +911,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
               class="akari-search-dialog__results-wrap"
               :data-updating="loading ? '' : undefined"
             >
-              <div class="akari-search-dialog__summary" aria-live="polite">
+              <div ref="summaryEl" class="akari-search-dialog__summary" aria-live="polite">
                 <span>{{ resultCount }}</span>
                 <m3e-loading-indicator
                   v-if="loading"
@@ -757,6 +922,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 
               <m3e-list
                 id="akari-search-results"
+                ref="resultsListEl"
                 class="akari-search-dialog__results"
                 :aria-label="t('resultsLabel')"
               >
@@ -765,6 +931,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
                   :key="result.id"
                   :ref="(element: unknown) => setResultRef(element, index)"
                   :data-result-id="result.id"
+                  :data-has-excerpt="result.excerpt ? '' : undefined"
                   :href="hrefFor(result)"
                   class="akari-search-result"
                   :class="{ 'is-active': index === activeIndex }"
@@ -800,7 +967,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
                 </m3e-list-action>
               </m3e-list>
 
-              <div class="akari-search-dialog__footer">
+              <div ref="footerEl" class="akari-search-dialog__footer">
                 <span>{{ resultCount }}</span>
                 <span class="akari-search-dialog__hints">
                   <kbd>↑</kbd>
@@ -963,6 +1130,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   position: absolute;
   inset-block-start: 0;
   inset-inline: var(--_body-pad-inline, 24px);
+  max-block-size: calc(100% - 24px);
+  overflow: hidden;
   z-index: 0;
   pointer-events: none;
   transition:
@@ -1040,9 +1209,14 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 .akari-search-result {
   --_list-item-top-container-shape: 0px;
   --_list-item-bottom-container-shape: 0px;
+  min-height: var(--m3e-list-item-two-line-height, 72px);
   transition:
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
     color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1));
+}
+
+.akari-search-result[data-has-excerpt] {
+  min-height: var(--m3e-list-item-three-line-height, 88px);
 }
 
 .akari-search-result:first-child {
