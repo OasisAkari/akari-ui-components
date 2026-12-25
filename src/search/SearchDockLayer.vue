@@ -431,6 +431,9 @@ onUnmounted(() => dock?.setDockElement(null))
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger) {
   --akari-prismatic-angle: 132deg;
   --akari-prismatic-boost: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
   gap: var(--md-sys-measurement-space150, 12px);
   border-width: 1.5px;
   border-color: transparent;
@@ -460,8 +463,12 @@ onUnmounted(() => dock?.setDockElement(null))
     0 2px 12px -5px color-mix(in oklab, var(--_prism-cyan) 12%, transparent);
 }
 
+.akari-search-dock:is([data-flying], [data-leaving], [data-fading]) :deep(.akari-search-trigger__field),
+.akari-search-dock:is([data-flying], [data-leaving], [data-fading]) :deep(.akari-search-trigger__laser) {
+  display: none;
+}
+
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger[data-akari-lit-hover]) {
-  --_sweep: calc(var(--akari-prismatic-boost, 0) * var(--akari-light-soft, 0));
   --_lit-shift: color-mix(
     in oklab,
     var(--_prism-cyan),
@@ -475,9 +482,9 @@ onUnmounted(() => dock?.setDockElement(null))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7.5% + var(--_sweep) * 3.5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.3% + var(--_sweep) * 3%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3.8% + var(--_sweep) * 2%), transparent) 56%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7.5%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.3%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3.8%), transparent) 56%,
       color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 1.4%), transparent) 80%,
       transparent 100%
     ),
@@ -486,26 +493,6 @@ onUnmounted(() => dock?.setDockElement(null))
       color-mix(in oklab, var(--_prism-violet) 4.5%, var(--md-sys-color-surface-container-low, #f7f2fa)) 0%,
       color-mix(in oklab, var(--_prism-cyan) 3.5%, var(--md-sys-color-surface-container, #f3edf7)) 52%,
       color-mix(in oklab, var(--_prism-magenta) 4%, var(--md-sys-color-surface-container-low, #f7f2fa)) 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 74%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 96%), transparent) 38%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 72%), transparent) 68%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--_sweep) * 84%), transparent) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 68%), transparent) 46%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 60%), transparent) 72%,
-      transparent 100%
     ),
     linear-gradient(
       180deg var(--akari-in-oklab),
@@ -516,20 +503,14 @@ onUnmounted(() => dock?.setDockElement(null))
   background-position:
     calc(var(--akari-light-x, -999px) - 260px) calc(var(--akari-light-y, -999px) - 260px),
     0 0,
-    calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
     520px 520px,
     100% 100%,
-    96px 96px,
-    104px 104px,
-    94px 94px,
     100% 100%;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-origin: padding-box, padding-box, border-box, border-box, border-box, border-box;
-  background-clip: padding-box, padding-box, border-box, border-box, border-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:is(:hover, :focus-visible)) {
@@ -609,9 +590,9 @@ onUnmounted(() => dock?.setDockElement(null))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 10% + var(--_sweep) * 4.5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 8.4% + var(--_sweep) * 3.8%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 5% + var(--_sweep) * 2.4%), transparent) 56%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 10%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 8.4%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 5%), transparent) 56%,
       color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 1.8%), transparent) 80%,
       transparent 100%
     ),
@@ -620,26 +601,6 @@ onUnmounted(() => dock?.setDockElement(null))
       color-mix(in oklab, var(--_prism-violet) 8.5%, var(--md-sys-color-surface-container, #211f26)) 0%,
       color-mix(in oklab, var(--_prism-cyan) 7%, var(--md-sys-color-surface-container-high, #2b2930)) 52%,
       color-mix(in oklab, var(--_prism-magenta) 8%, var(--md-sys-color-surface-container, #211f26)) 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 74%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 98%), transparent) 38%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 74%), transparent) 68%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--_sweep) * 86%), transparent) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 70%), transparent) 46%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 62%), transparent) 72%,
-      transparent 100%
     ),
     linear-gradient(
       180deg var(--akari-in-oklab),
@@ -650,20 +611,14 @@ onUnmounted(() => dock?.setDockElement(null))
   background-position:
     calc(var(--akari-light-x, -999px) - 260px) calc(var(--akari-light-y, -999px) - 260px),
     0 0,
-    calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
     520px 520px,
     100% 100%,
-    96px 96px,
-    104px 104px,
-    94px 94px,
     100% 100%;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-origin: padding-box, padding-box, border-box, border-box, border-box, border-box;
-  background-clip: padding-box, padding-box, border-box, border-box, border-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-field:focus-within) {

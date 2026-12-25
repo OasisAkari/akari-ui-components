@@ -277,6 +277,7 @@ export function useContainerTransform(
     clone.tabIndex = -1
     copyGhostStyles(source, clone)
     copyGhostLayout(source, clone)
+    clone.querySelectorAll('[data-akari-ghost-skip]').forEach((node) => node.remove())
     Object.assign(clone.style, {
       position: 'fixed',
       left: `${rect.left}px`,

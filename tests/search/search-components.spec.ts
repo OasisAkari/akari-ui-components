@@ -2332,4 +2332,141 @@ describe('ghost topbar SearchTrigger regressions', () => {
     await vi.advanceTimersByTimeAsync(200)
     expect(searchApi.loading.value).toBe(false)
   })
+
+  it('mounts autonomous laser & field layers with data-akari-ghost-skip on luminous SearchTrigger and removes mouse-following 96px/104px/94px border orbs', async () => {
+    const triggerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchTrigger.vue'),
+      'utf8',
+    )
+    const layerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+    const dialogSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDialog.vue'),
+      'utf8',
+    )
+
+    for (const [name, src] of [
+      ['SearchTrigger', triggerSrc],
+      ['SearchDockLayer', layerSrc],
+      ['SearchDialog', dialogSrc],
+    ] as const) {
+      expect(src, `${name} 96px`).not.toContain('96px 96px')
+      expect(src, `${name} 104px`).not.toContain('104px 104px')
+      expect(src, `${name} 94px`).not.toContain('94px 94px')
+    }
+    expect(triggerSrc).not.toMatch(/akari-search-trigger[^\n{]*::(?:before|after)/)
+    expect(triggerSrc).toContain('offset-path: inset(')
+    expect(triggerSrc).toContain('akari-search-perimeter-loop')
+    expect(triggerSrc).not.toContain('akari-search-laser-orbit')
+    expect(triggerSrc).not.toContain('akari-search-flow-spin')
+    expect(dialogSrc).toContain('offset-path: inset(')
+    expect(dialogSrc).toContain('akari-search-modal-orbit')
+    expect(dialogSrc).not.toContain('akari-search-flow-spin')
+
+    let searchApi!: AkariSearchApi
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants({ SearchDock: { variant: 'luminous' } })
+          searchApi = provideSearch({ search: async () => [] })
+          provideSearchDock(searchApi)
+          return () => h('div', [h(SearchTrigger, { role: 'home' })])
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    const field = container.querySelector('.akari-search-trigger__field')
+    const laser = container.querySelector('.akari-search-trigger__laser')
+    expect(field).not.toBeNull()
+    expect(laser).not.toBeNull()
+    expect(field?.hasAttribute('data-akari-ghost-skip')).toBe(true)
+    expect(laser?.hasAttribute('data-akari-ghost-skip')).toBe(true)
+    expect(field?.getAttribute('aria-hidden')).toBe('true')
+    expect(laser?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('runs one-shot data-intro-sweep on luminous SearchDialog open and guards close, default, and fullscreen', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const presetVariants = ref<AkariVariantMap>({
+      SearchDock: { variant: 'luminous' },
+    })
+    const dialogType = ref<'auto' | 'fullscreen'>('auto')
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants(() => presetVariants.value)
+          searchApi = provideSearch({ search: async () => [] })
+          provideSearchDock(searchApi)
+          return () =>
+            h('div', [
+              h(SearchTrigger, { role: 'home' }),
+              h(SearchDialog, { type: dialogType.value }),
+            ])
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+    const dialog = container.querySelector<HTMLDialogElement>('.akari-search-dialog')!
+
+    // Opening luminous modal activates one-shot data-intro-sweep and auto-clears after 1750ms
+    searchApi.openSearch()
+    await flushMicrotasks()
+    expect(dialog.getAttribute('data-surface')).toBe('luminous')
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(true)
+    expect(dialog.querySelector('.akari-search-dialog__intro-field')).not.toBeNull()
+    expect(dialog.querySelector('.akari-search-dialog__intro-ring')).not.toBeNull()
+
+    await vi.advanceTimersByTimeAsync(1600)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(170)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(false)
+
+    // Closing clears immediately mid-sweep
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    searchApi.openSearch()
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(true)
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(false)
+
+    // Flipping away from luminous clears immediately
+    searchApi.openSearch()
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(true)
+    presetVariants.value = { SearchDock: { variant: 'bar' } }
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(false)
+
+    // Surface 'default' never activates
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    searchApi.openSearch()
+    await flushMicrotasks()
+    expect(dialog.getAttribute('data-surface')).toBe('default')
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(false)
+
+    // Fullscreen layout never activates even when luminous
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    presetVariants.value = { SearchDock: { variant: 'luminous' } }
+    dialogType.value = 'fullscreen'
+    await flushMicrotasks()
+    searchApi.openSearch()
+    await flushMicrotasks()
+    expect(dialog.getAttribute('data-layout')).toBe('fullscreen')
+    expect(dialog.hasAttribute('data-intro-sweep')).toBe(false)
+  })
 })

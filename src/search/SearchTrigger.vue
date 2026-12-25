@@ -93,6 +93,26 @@ onUnmounted(() => setTrigger(null, props.role))
     aria-haspopup="dialog"
     @click="onClick"
   >
+    <span
+      v-if="isLuminous"
+      class="akari-search-trigger__field"
+      data-akari-ghost-skip
+      aria-hidden="true"
+    >
+      <span class="akari-search-trigger__field-node akari-search-trigger__field-node--tail"></span>
+      <span class="akari-search-trigger__field-node akari-search-trigger__field-node--mid"></span>
+      <span class="akari-search-trigger__field-node akari-search-trigger__field-node--head"></span>
+    </span>
+    <span
+      v-if="isLuminous"
+      class="akari-search-trigger__laser"
+      data-akari-ghost-skip
+      aria-hidden="true"
+    >
+      <span class="akari-search-trigger__laser-node akari-search-trigger__laser-node--tail"></span>
+      <span class="akari-search-trigger__laser-node akari-search-trigger__laser-node--mid"></span>
+      <span class="akari-search-trigger__laser-node akari-search-trigger__laser-node--head"></span>
+    </span>
     <m3e-icon name="search"></m3e-icon>
     <span class="akari-search-trigger__label">
       {{ label }}
@@ -171,7 +191,13 @@ onUnmounted(() => setTrigger(null, props.role))
   padding-inline: 0;
   border-width: 0;
   margin-inline-end: calc(-1 * var(--_gap, 8px));
+  overflow: hidden;
   opacity: 0;
+}
+
+.akari-search-trigger[data-dock-slot-away] .akari-search-trigger__field,
+.akari-search-trigger[data-dock-slot-away] .akari-search-trigger__laser {
+  display: none;
 }
 
 .akari-search-trigger[data-dock-slot-instant] {
@@ -195,6 +221,12 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
+}
+
+.akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away]) {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
 }
 
 .akari-search-trigger[data-preset-variant='luminous'] {
@@ -234,7 +266,6 @@ onUnmounted(() => setTrigger(null, props.role))
 }
 
 .akari-search-trigger[data-preset-variant='luminous'][data-akari-lit-hover] {
-  --_sweep: calc(var(--akari-prismatic-boost, 0) * var(--akari-light-soft, 0));
   --_lit-shift: color-mix(
     in oklab,
     var(--_prism-cyan),
@@ -248,9 +279,9 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7.5% + var(--_sweep) * 3.5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.3% + var(--_sweep) * 3%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3.8% + var(--_sweep) * 2%), transparent) 56%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 7.5%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.3%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3.8%), transparent) 56%,
       color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 1.4%), transparent) 80%,
       transparent 100%
     ),
@@ -259,26 +290,6 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-violet) 4.5%, var(--md-sys-color-surface-container-low, #f7f2fa)) 0%,
       color-mix(in oklab, var(--_prism-cyan) 3.5%, var(--md-sys-color-surface-container, #f3edf7)) 52%,
       color-mix(in oklab, var(--_prism-magenta) 4%, var(--md-sys-color-surface-container-low, #f7f2fa)) 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 74%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 96%), transparent) 38%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 72%), transparent) 68%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--_sweep) * 84%), transparent) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 68%), transparent) 46%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 60%), transparent) 72%,
-      transparent 100%
     ),
     linear-gradient(
       180deg var(--akari-in-oklab),
@@ -289,20 +300,14 @@ onUnmounted(() => setTrigger(null, props.role))
   background-position:
     calc(var(--akari-light-x, -999px) - 260px) calc(var(--akari-light-y, -999px) - 260px),
     0 0,
-    calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
     520px 520px,
     100% 100%,
-    96px 96px,
-    104px 104px,
-    94px 94px,
     100% 100%;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-origin: padding-box, padding-box, border-box, border-box, border-box, border-box;
-  background-clip: padding-box, padding-box, border-box, border-box, border-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
 }
 
 .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible) {
@@ -379,9 +384,9 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 10% + var(--_sweep) * 4.5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 8.4% + var(--_sweep) * 3.8%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 5% + var(--_sweep) * 2.4%), transparent) 56%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 10%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 8.4%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 5%), transparent) 56%,
       color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 1.8%), transparent) 80%,
       transparent 100%
     ),
@@ -390,26 +395,6 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-violet) 8.5%, var(--md-sys-color-surface-container, #211f26)) 0%,
       color-mix(in oklab, var(--_prism-cyan) 7%, var(--md-sys-color-surface-container-high, #2b2930)) 52%,
       color-mix(in oklab, var(--_prism-magenta) 8%, var(--md-sys-color-surface-container, #211f26)) 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 74%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 98%), transparent) 38%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 74%), transparent) 68%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--_sweep) * 86%), transparent) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 70%), transparent) 46%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 62%), transparent) 72%,
-      transparent 100%
     ),
     linear-gradient(
       180deg var(--akari-in-oklab),
@@ -420,20 +405,273 @@ onUnmounted(() => setTrigger(null, props.role))
   background-position:
     calc(var(--akari-light-x, -999px) - 260px) calc(var(--akari-light-y, -999px) - 260px),
     0 0,
-    calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
-    calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
     520px 520px,
     100% 100%,
-    96px 96px,
-    104px 104px,
-    94px 94px,
     100% 100%;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-origin: padding-box, padding-box, border-box, border-box, border-box, border-box;
-  background-clip: padding-box, padding-box, border-box, border-box, border-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
+}
+
+/* Autonomous high-intensity laser border sweep + outward plasma field on luminous hover/focus */
+.akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom'])
+  :is(m3e-icon, .akari-search-trigger__label, .akari-search-trigger__kbd) {
+  position: relative;
+  z-index: 1;
+}
+
+.akari-search-trigger__laser {
+  position: absolute;
+  inset: -1.5px;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 2px;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.akari-search-trigger__laser-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  offset-path: inset(1px round 9999px);
+  offset-anchor: 50% 50%;
+  offset-rotate: auto;
+  offset-distance: 0%;
+  animation: akari-search-perimeter-loop 3.6s linear infinite;
+  animation-play-state: paused;
+}
+
+.akari-search-trigger__laser-node--head {
+  width: 96px;
+  height: 26px;
+  background: radial-gradient(
+    ellipse 50% 50% at 62% 50%,
+    color-mix(in oklab, #ffffff 72%, var(--_prism-cyan, #00d2ff)) 0%,
+    var(--_prism-cyan, #00d2ff) 28%,
+    color-mix(in oklab, var(--_prism-mint, #12df99) 82%, transparent) 62%,
+    transparent 100%
+  );
+  animation-delay: 0s;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom'])
+  .akari-search-trigger__laser-node--head {
+  background: radial-gradient(
+    ellipse 50% 50% at 62% 50%,
+    #ffffff 0%,
+    color-mix(in oklab, #ffffff 78%, var(--_prism-cyan, #00d2ff)) 22%,
+    var(--_prism-cyan, #00d2ff) 48%,
+    color-mix(in oklab, var(--_prism-mint, #12df99) 78%, transparent) 72%,
+    transparent 100%
+  );
+}
+
+.akari-search-trigger__laser-node--mid {
+  width: 132px;
+  height: 30px;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    var(--_prism-mint, #12df99) 0%,
+    var(--_prism-violet, #7c4dff) 40%,
+    color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 84%, transparent) 70%,
+    transparent 100%
+  );
+  animation-delay: -3.44s;
+}
+
+.akari-search-trigger__laser-node--tail {
+  width: 156px;
+  height: 32px;
+  background: radial-gradient(
+    ellipse 50% 50% at 44% 50%,
+    color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 88%, transparent) 0%,
+    color-mix(in oklab, var(--_prism-gold, #ffb300) 74%, transparent) 38%,
+    color-mix(in oklab, var(--_prism-violet, #7c4dff) 34%, transparent) 72%,
+    transparent 100%
+  );
+  animation-delay: -3.24s;
+}
+
+.akari-search-trigger__field {
+  --_fy: linear-gradient(
+    to bottom,
+    transparent 0px,
+    rgb(0 0 0 / 0.02) 4px,
+    rgb(0 0 0 / 0.12) 9px,
+    rgb(0 0 0 / 0.36) 15px,
+    rgb(0 0 0 / 0.72) 20px,
+    #000 24px,
+    #000 calc(100% - 24px),
+    rgb(0 0 0 / 0.72) calc(100% - 20px),
+    rgb(0 0 0 / 0.36) calc(100% - 15px),
+    rgb(0 0 0 / 0.12) calc(100% - 9px),
+    rgb(0 0 0 / 0.02) calc(100% - 4px),
+    transparent 100%
+  );
+  --_fx: linear-gradient(
+    to right,
+    transparent 0px,
+    rgb(0 0 0 / 0.02) 4px,
+    rgb(0 0 0 / 0.12) 9px,
+    rgb(0 0 0 / 0.36) 15px,
+    rgb(0 0 0 / 0.72) 20px,
+    #000 24px,
+    #000 calc(100% - 24px),
+    rgb(0 0 0 / 0.72) calc(100% - 20px),
+    rgb(0 0 0 / 0.36) calc(100% - 15px),
+    rgb(0 0 0 / 0.12) calc(100% - 9px),
+    rgb(0 0 0 / 0.02) calc(100% - 4px),
+    transparent 100%
+  );
+  position: absolute;
+  inset: -24px;
+  padding: 24px;
+  z-index: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  -webkit-mask-image: var(--_fy), var(--_fx), linear-gradient(#000 0 0);
+  mask-image: var(--_fy), var(--_fx), linear-gradient(#000 0 0);
+  -webkit-mask-clip: border-box, border-box, content-box;
+  mask-clip: border-box, border-box, content-box;
+  -webkit-mask-origin: border-box, border-box, content-box;
+  mask-origin: border-box, border-box, content-box;
+  -webkit-mask-composite: source-in, source-out;
+  mask-composite: intersect, subtract;
+  transition: opacity 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.akari-search-trigger__field-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  offset-path: inset(24px round 9999px);
+  offset-anchor: 50% 50%;
+  offset-rotate: auto;
+  offset-distance: 0%;
+  animation: akari-search-perimeter-loop 3.6s linear infinite;
+  animation-play-state: paused;
+}
+
+.akari-search-trigger__field-node--head {
+  width: 128px;
+  height: 52px;
+  background: radial-gradient(
+    ellipse 50% 50% at 58% 50%,
+    color-mix(in oklab, var(--_prism-cyan, #00d2ff) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_prism-mint, #12df99) 24%, transparent) 46%,
+    transparent 100%
+  );
+  animation-delay: 0s;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom'])
+  .akari-search-trigger__field-node--head {
+  background: radial-gradient(
+    ellipse 50% 50% at 58% 50%,
+    color-mix(in oklab, var(--_prism-cyan, #00d2ff) 48%, transparent) 0%,
+    color-mix(in oklab, var(--_prism-mint, #12df99) 30%, transparent) 46%,
+    transparent 100%
+  );
+}
+
+.akari-search-trigger__field-node--mid {
+  width: 164px;
+  height: 56px;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    color-mix(in oklab, var(--_prism-violet, #7c4dff) 32%, transparent) 0%,
+    color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 20%, transparent) 50%,
+    transparent 100%
+  );
+  animation-delay: -3.44s;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom'])
+  .akari-search-trigger__field-node--mid {
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    color-mix(in oklab, var(--_prism-violet, #7c4dff) 42%, transparent) 0%,
+    color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 26%, transparent) 50%,
+    transparent 100%
+  );
+}
+
+.akari-search-trigger__field-node--tail {
+  width: 184px;
+  height: 56px;
+  background: radial-gradient(
+    ellipse 50% 50% at 44% 50%,
+    color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 28%, transparent) 0%,
+    color-mix(in oklab, var(--_prism-gold, #ffb300) 18%, transparent) 50%,
+    transparent 100%
+  );
+  animation-delay: -3.24s;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom'])
+  .akari-search-trigger__field-node--tail {
+  background: radial-gradient(
+    ellipse 50% 50% at 44% 50%,
+    color-mix(in oklab, var(--_prism-magenta, #ff3d9a) 36%, transparent) 0%,
+    color-mix(in oklab, var(--_prism-gold, #ffb300) 24%, transparent) 50%,
+    transparent 100%
+  );
+}
+
+.akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
+  .akari-search-trigger__laser {
+  opacity: 1;
+  transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
+  .akari-search-trigger__laser-node,
+.akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
+  .akari-search-trigger__field-node {
+  will-change: offset-distance;
+  animation-play-state: running;
+}
+
+.akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
+  .akari-search-trigger__field {
+  opacity: 0.74;
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
+  .akari-search-trigger__field {
+  opacity: 0.84;
+}
+
+@keyframes akari-search-perimeter-loop {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -618,12 +856,24 @@ onUnmounted(() => setTrigger(null, props.role))
 @media (prefers-reduced-motion: reduce) {
   .akari-search-trigger,
   .akari-search-trigger__label,
-  .akari-search-trigger__kbd {
+  .akari-search-trigger__kbd,
+  .akari-search-trigger__laser,
+  .akari-search-trigger__field {
     transition: none;
+  }
+
+  .akari-search-trigger__laser-node,
+  .akari-search-trigger__field-node {
+    animation: none;
   }
 }
 
 @media (forced-colors: active) {
+  .akari-search-trigger__field,
+  .akari-search-trigger__laser {
+    display: none;
+  }
+
   .akari-search-trigger[data-preset-variant='luminous'] {
     border-color: ButtonBorder;
     background-image: none;
