@@ -177,8 +177,8 @@ const introShortcut = computed(() =>
   splitMessageTemplate(t('introShortcut'), 'keys'),
 )
 
-const SEARCH_FLOW_MIN_HOLD_MS = 1850
-const SEARCH_FLOW_FADE_MS = 800
+const SEARCH_FLOW_MIN_HOLD_MS = 1300
+const SEARCH_FLOW_FADE_MS = 720
 const searchingStage = ref(false)
 const flowAnimating = ref(false)
 let minHoldTimer: ReturnType<typeof setTimeout> | null = null
@@ -1737,13 +1737,20 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   pointer-events: none;
   contain: layout style;
   opacity: 0;
-  transition: opacity 760ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: opacity 520ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
+  .akari-search-dialog__aura,
+.akari-search-dialog[data-surface='luminous'][data-flow-running]:not([data-layout='fullscreen'])
+  .akari-search-dialog__aura {
+  will-change: opacity;
 }
 
 .akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
   .akari-search-dialog__aura {
   opacity: 0.94;
-  transition: opacity 280ms cubic-bezier(0.2, 0, 0, 1);
+  transition: opacity 260ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -1778,18 +1785,18 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   opacity: 1;
   will-change: transform, opacity;
   transition:
-    transform 580ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 340ms cubic-bezier(0.2, 0, 0, 1);
+    transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 300ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .akari-search-dialog[data-surface='luminous'][data-flow-running]:not([data-searching]):not([data-layout='fullscreen'])
   .akari-search-dialog__aura-stage,
 .akari-search-dialog[data-surface='luminous'][data-flow-running]:not([data-searching]):not([data-layout='fullscreen'])
   .akari-search-dialog__aura-dot-stage {
-  transform: scale(1.68, 1.60);
+  transform: scale(1.24, 1.14);
   opacity: 1;
   will-change: transform;
-  transition: transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 560ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
@@ -2026,7 +2033,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
       color-mix(in oklab, var(--_prism-gold) 52%, transparent) 74%,
       transparent 90%
     );
-  animation: akari-search-radiate-far 2.6s cubic-bezier(0.32, 0, 0.28, 1) infinite;
+  animation: akari-search-radiate-far 2.2s cubic-bezier(0.32, 0, 0.28, 1) infinite;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)

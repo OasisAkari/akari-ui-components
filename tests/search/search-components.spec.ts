@@ -1818,7 +1818,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialog.hasAttribute('data-searching')).toBe(false)
     expect(dialog.hasAttribute('data-flow-running')).toBe(false)
 
-    // Start fast query that resolves in 50ms -> data-searching must hold until ~1850ms
+    // Start fast query that resolves in 50ms -> data-searching must hold until ~1300ms
     searchApi.setQuery('prism')
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(true)
@@ -1828,23 +1828,23 @@ describe('ghost topbar SearchTrigger regressions', () => {
     settle()
     await flushMicrotasks()
 
-    // Still inside minimum hold window at t=50ms and t=1800ms
+    // Still inside minimum hold window at t=50ms and t=1240ms
     expect(dialog.hasAttribute('data-searching')).toBe(true)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    await vi.advanceTimersByTimeAsync(1750)
+    await vi.advanceTimersByTimeAsync(1190)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(true)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    // Crossing 1850ms enters 800ms fade-out tail (data-searching off, data-flow-running still on)
+    // Crossing 1300ms enters 720ms fade-out tail (data-searching off, data-flow-running still on)
     await vi.advanceTimersByTimeAsync(80)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(false)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    // After 720ms still fading; after 800ms fully stopped (0% idle GPU)
-    await vi.advanceTimersByTimeAsync(720)
+    // After 640ms still fading; after 720ms fully stopped (0% idle GPU)
+    await vi.advanceTimersByTimeAsync(640)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
@@ -1901,7 +1901,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
 
     searchApi.setQuery('glow')
     await flushMicrotasks()
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(1500)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(true)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
@@ -1911,7 +1911,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialog.hasAttribute('data-searching')).toBe(false)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    await vi.advanceTimersByTimeAsync(800)
+    await vi.advanceTimersByTimeAsync(720)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-flow-running')).toBe(false)
   })
@@ -1997,6 +1997,8 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialogSrc).toContain('akari-search-dialog__aura-stage')
     expect(dialogSrc).toContain('akari-search-dialog__aura-dot-stage')
     expect(dialogSrc).toContain('scale(2, 2)')
+    expect(dialogSrc).toContain('520ms cubic-bezier(0.33, 1, 0.68, 1)')
+    expect(dialogSrc).toContain('scale(1.24, 1.14)')
     expect(dialogSrc).toContain('mask-composite: intersect;')
     const auraBlocks = [
       ...dialogSrc.matchAll(/\.akari-search-dialog__aura\s*\{[\s\S]*?\n\}/g),
