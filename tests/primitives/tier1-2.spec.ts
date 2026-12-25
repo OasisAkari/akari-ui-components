@@ -357,8 +357,11 @@ describe('dynamic theme-derived energy & pattern CSS contracts', () => {
       expect(lightSupports).toContain(`${token}:`)
       expect(darkSupports).toContain(`${token}:`)
     }
-    expect(lightSupports).toContain('min(0.20, calc(c * 1.42))')
-    expect(darkSupports).toContain('min(0.175, calc(c * 1.36))')
+    expect(lightSupports).toContain('min(0.25, calc(c * 1.85))')
+    expect(darkSupports).toContain('min(0.24, calc(c * 1.95))')
+    expect(darkSupports).toContain('calc(l - ')
+    expect(darkSupports).not.toMatch(/clamp\(\s*0\.(?:75|76|77|78|79|80)\s*,/)
+    expect(darkSupports).not.toMatch(/,\s*0\.8[5-8]\s*\)/)
   })
 
   it('routes regular M3E lit-hover glows and dark form-field focus outline through energy-shift/spark', () => {

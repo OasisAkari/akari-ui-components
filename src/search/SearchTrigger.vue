@@ -466,22 +466,22 @@ onUnmounted(() => setTrigger(null, props.role))
   pointer-events: none;
   background-image:
     radial-gradient(
-      ellipse closest-side at 38% 50%,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 48%, var(--_prism-cyan)) 48%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 34%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 16%, transparent) 68%,
+      ellipse closest-side at 34% 50%,
+      color-mix(in oklab, color-mix(in oklab, #ffffff 18%, var(--_prism-cyan)) 58%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 44%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 24%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
-      color-mix(in oklab, var(--_prism-violet) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 46%,
+      color-mix(in oklab, var(--_prism-violet) 46%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 32%, transparent) 46%,
       transparent 100%
     ),
     radial-gradient(
-      ellipse closest-side at 64% 50%,
-      color-mix(in oklab, var(--_prism-gold) 28%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 18%, transparent) 44%,
+      ellipse closest-side at 66% 50%,
+      color-mix(in oklab, var(--_prism-gold) 38%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 26%, transparent) 44%,
       transparent 100%
     );
 }
@@ -491,22 +491,22 @@ onUnmounted(() => setTrigger(null, props.role))
   .akari-search-trigger__laser-glow {
   background-image:
     radial-gradient(
-      ellipse closest-side at 38% 50%,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 62%, var(--_prism-cyan)) 56%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 40%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 20%, transparent) 68%,
+      ellipse closest-side at 34% 50%,
+      color-mix(in oklab, color-mix(in oklab, #ffffff 22%, var(--_prism-cyan)) 64%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 48%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 28%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
-      color-mix(in oklab, var(--_prism-violet) 42%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 28%, transparent) 46%,
+      color-mix(in oklab, var(--_prism-violet) 52%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 36%, transparent) 46%,
       transparent 100%
     ),
     radial-gradient(
-      ellipse closest-side at 64% 50%,
-      color-mix(in oklab, var(--_prism-gold) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 44%,
+      ellipse closest-side at 66% 50%,
+      color-mix(in oklab, var(--_prism-gold) 42%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 28%, transparent) 44%,
       transparent 100%
     );
 }
@@ -646,24 +646,24 @@ onUnmounted(() => setTrigger(null, props.role))
   pointer-events: none;
   background-image:
     radial-gradient(
-      ellipse closest-side at 36% 50%,
-      color-mix(in oklab, var(--_prism-cyan) 30%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 20%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 9%, transparent) 66%,
+      ellipse closest-side at 34% 50%,
+      color-mix(in oklab, var(--_prism-cyan) 42%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 28%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 14%, transparent) 66%,
       transparent 100%
     ),
     radial-gradient(
-      ellipse closest-side at 52% 50%,
-      color-mix(in oklab, var(--_prism-violet) 26%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet) 17%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-magenta) 8%, transparent) 68%,
+      ellipse closest-side at 50% 50%,
+      color-mix(in oklab, var(--_prism-violet) 38%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 25%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-magenta) 13%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
-      color-mix(in oklab, var(--_prism-gold) 22%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-violet) 5%, transparent) 72%,
+      color-mix(in oklab, var(--_prism-gold) 34%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-violet) 8%, transparent) 72%,
       transparent 100%
     );
 }
@@ -673,24 +673,24 @@ onUnmounted(() => setTrigger(null, props.role))
   .akari-search-trigger__field-glow {
   background-image:
     radial-gradient(
-      ellipse closest-side at 36% 50%,
-      color-mix(in oklab, var(--_prism-cyan) 38%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 26%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 12%, transparent) 66%,
+      ellipse closest-side at 34% 50%,
+      color-mix(in oklab, var(--_prism-cyan) 48%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 33%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-mint) 16%, transparent) 66%,
       transparent 100%
     ),
     radial-gradient(
-      ellipse closest-side at 52% 50%,
-      color-mix(in oklab, var(--_prism-violet) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet) 22%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-magenta) 11%, transparent) 68%,
+      ellipse closest-side at 50% 50%,
+      color-mix(in oklab, var(--_prism-violet) 44%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 29%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-magenta) 15%, transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
-      color-mix(in oklab, var(--_prism-gold) 28%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 18%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-violet) 7%, transparent) 72%,
+      color-mix(in oklab, var(--_prism-gold) 38%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-magenta) 25%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-violet) 10%, transparent) 72%,
       transparent 100%
     );
 }
@@ -708,26 +708,26 @@ onUnmounted(() => setTrigger(null, props.role))
 
 .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
   .akari-search-trigger__laser {
-  opacity: 0.78;
+  opacity: 0.88;
   transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
   .akari-search-trigger__laser {
-  opacity: 0.82;
+  opacity: 0.90;
 }
 
 .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
   .akari-search-trigger__field {
-  opacity: 0.86;
+  opacity: 0.90;
   transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
   .akari-search-trigger__field {
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
