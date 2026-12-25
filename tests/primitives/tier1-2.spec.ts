@@ -94,6 +94,30 @@ describe('WavyDivider', () => {
     )
     expect(explicitOverridesPreset).toContain('data-type="wavy"')
   })
+
+  it('uses a seamless tiled SVG mask extending past both 32px tile boundaries', () => {
+    const wavySrc = readFileSync(resolve(process.cwd(), 'src/primitives/WavyDivider.vue'), 'utf8')
+    const wavyBlock = wavySrc.slice(
+      wavySrc.indexOf('.akari-wavy-divider--wavy {'),
+      wavySrc.indexOf('.akari-wavy-divider--hairline {'),
+    )
+    const luminousBlock = wavySrc.slice(
+      wavySrc.indexOf('.akari-wavy-divider--luminous {'),
+      wavySrc.indexOf(":is([scheme='dark'], [data-theme='dark'], .dark) .akari-wavy-divider--luminous"),
+    )
+
+    for (const [block, strokeWidth] of [
+      [wavyBlock, '1.5'],
+      [luminousBlock, '1.75'],
+    ] as const) {
+      expect(block).toContain("viewBox='0%200%2032%208'")
+      expect(block).toContain(`stroke-width='${strokeWidth}'`)
+      expect(block).toContain('M-16%206.7')
+      expect(block).toContain('48%206.7')
+      expect(block).not.toContain('M0 4c')
+      expect(block).not.toContain('M0%204c')
+    }
+  })
 })
 
 describe('loading state helpers', () => {
