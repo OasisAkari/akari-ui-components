@@ -129,6 +129,21 @@ const imageMeta = computed<MediaMeta | null>(() => {
 
 const useTint = computed(() => resolvedType.value === 'tinted' || resolvedType.value === 'luminous')
 
+function cssUrl(src: string): string {
+  const escaped = src
+    .replaceAll('\\', '\\\\')
+    .replaceAll('"', '\\"')
+    .replaceAll('\n', '\\A ')
+    .replaceAll('\r', '')
+  return `url("${escaped}")`
+}
+
+const auraStyle = computed<Record<string, string> | undefined>(() =>
+  resolvedType.value === 'luminous' && effectiveSrc.value
+    ? { backgroundImage: cssUrl(effectiveSrc.value) }
+    : undefined,
+)
+
 const effectiveMediaColor = computed(() =>
   useTint.value ? (imageMeta.value?.color || sampledThumbColor.value || '') : '',
 )
@@ -787,6 +802,13 @@ onBeforeUnmount(() => {
       :style="thumbStyle"
       @click="onTriggerClick"
     >
+      <span
+        v-if="resolvedType === 'luminous' && effectiveSrc"
+        class="akari-image-preview__aura"
+        :class="{ 'is-ready': thumbLoaded }"
+        :style="auraStyle"
+        aria-hidden="true"
+      ></span>
       <slot>
         <img
           v-if="effectiveSrc"
@@ -841,6 +863,13 @@ onBeforeUnmount(() => {
             :class="{ 'akari-image-preview__frame--waiting': !ready }"
             :style="frameStyle"
           >
+            <span
+              v-if="resolvedType === 'luminous' && effectiveSrc"
+              class="akari-image-preview__modal-aura"
+              :class="{ 'is-ready': pictureLoaded && ready && !leaving }"
+              :style="auraStyle"
+              aria-hidden="true"
+            ></span>
             <img
               v-if="visible"
               ref="picture"
@@ -1106,6 +1135,69 @@ onBeforeUnmount(() => {
     var(--akari-media-color, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4))) 72%,
     var(--md-sys-color-on-surface, #1d1b20)
   );
+}
+
+/* GPU-composited multi-chromatic Ambilight image aura behind luminous thumbnail. */
+.akari-image-preview__aura {
+  position: absolute;
+  inset: 2px;
+  z-index: -3;
+  border-radius: inherit;
+  background-color: transparent;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(18px) saturate(1.38);
+  transform: translate3d(0, 6px, 0) scale(1.01);
+  will-change: opacity, transform;
+  transition:
+    opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.akari-image-preview__aura.is-ready {
+  opacity: 0.42;
+}
+
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:is(:hover, :focus-visible)
+  .akari-image-preview__aura.is-ready {
+  opacity: 0.64;
+  transform: translate3d(0, 9px, 0) scale(1.035);
+}
+
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:active
+  .akari-image-preview__aura.is-ready {
+  opacity: 0.34;
+  transform: translate3d(0, 3px, 0) scale(0.99);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-image-preview__aura {
+  filter: blur(20px) saturate(1.45);
+  transform: translate3d(0, 5px, 0) scale(1.02);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-image-preview__aura.is-ready {
+  opacity: 0.56;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:is(:hover, :focus-visible)
+  .akari-image-preview__aura.is-ready {
+  opacity: 0.80;
+  transform: translate3d(0, 8px, 0) scale(1.045);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:active
+  .akari-image-preview__aura.is-ready {
+  opacity: 0.46;
+  transform: translate3d(0, 3px, 0) scale(0.995);
 }
 
 /* Outward contour-following rim aura (luminous trigger). */
@@ -1528,10 +1620,32 @@ onBeforeUnmount(() => {
 .akari-image-preview__frame {
   position: relative;
   display: flex;
+  isolation: isolate;
   max-inline-size: min(94vw, 1600px);
   max-block-size: calc(100dvh - var(--_preview-room));
   transform-origin: center;
   will-change: transform;
+}
+
+.akari-image-preview__modal-aura {
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background-color: transparent;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(42px) saturate(1.42);
+  transform: scale(1.03);
+  transition:
+    opacity var(--md-sys-motion-spring-default-effects, 260ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+.akari-image-preview__modal-aura.is-ready {
+  opacity: 0.54;
 }
 
 .akari-image-preview__overlay[data-state='loading'] .akari-image-preview__frame {
@@ -1545,6 +1659,8 @@ onBeforeUnmount(() => {
 }
 
 .akari-image-preview__image {
+  position: relative;
+  z-index: 0;
   display: block;
   flex: 0 0 auto;
   transition:
@@ -1693,7 +1809,9 @@ onBeforeUnmount(() => {
 
 [data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::before,
 [data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after,
-[data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen {
+[data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen,
+[data-akari-vt-capturing] .akari-image-preview__aura,
+[data-akari-vt-capturing] .akari-image-preview__modal-aura {
   display: none;
   opacity: 0;
 }
@@ -1727,6 +1845,8 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .akari-image-preview__aura,
+  .akari-image-preview__modal-aura,
   .akari-image-preview__hint,
   .akari-image-preview__trigger,
   .akari-image-preview__image,
@@ -1744,7 +1864,9 @@ onBeforeUnmount(() => {
 @media (forced-colors: active) {
   .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::before,
   .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after,
-  .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen {
+  .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen,
+  .akari-image-preview__aura,
+  .akari-image-preview__modal-aura {
     display: none;
   }
 

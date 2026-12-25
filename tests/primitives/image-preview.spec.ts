@@ -543,4 +543,48 @@ describe('ImagePreview', () => {
     expect(imagePreviewSource).toContain('[data-akari-vt-capturing]')
     expect(imagePreviewSource).not.toMatch(/:is\([^)]*::/)
   })
+
+  it('renders ambilight aura with background-image url() only in luminous mode without extra <img> nodes', async () => {
+    const variants = ref<AkariVariantMap>({ ImagePreview: { type: 'luminous' } })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiVariants(variants)
+          return () =>
+            h(ImagePreview, {
+              src: '/img/aurora.png',
+              alt: 'Aurora',
+              meta: { width: 640, height: 360, color: '#6750a4' },
+            })
+        },
+      }),
+    )
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    app.mount(container)
+
+    try {
+      await nextTick()
+      const trigger = container.querySelector('.akari-image-preview__trigger') as HTMLElement
+      const aura = trigger.querySelector('.akari-image-preview__aura') as HTMLElement | null
+      expect(aura).not.toBeNull()
+      expect(aura?.style.backgroundImage).toContain('url(')
+      expect(aura?.style.backgroundImage).toContain('/img/aurora.png')
+      expect(trigger.querySelectorAll('img')).toHaveLength(1)
+
+      variants.value = { ImagePreview: { type: 'tinted' } }
+      await nextTick()
+      expect(trigger.querySelector('.akari-image-preview__aura')).toBeNull()
+      expect(trigger.querySelectorAll('img')).toHaveLength(1)
+
+      variants.value = { ImagePreview: { type: 'neutral' } }
+      await nextTick()
+      expect(trigger.querySelector('.akari-image-preview__aura')).toBeNull()
+      expect(trigger.querySelectorAll('img')).toHaveLength(1)
+    } finally {
+      app.unmount()
+      container.remove()
+    }
+  })
 })

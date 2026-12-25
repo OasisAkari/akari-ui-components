@@ -483,7 +483,8 @@ const chatCard: ChatCard = {
 .pp-media-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
+  gap: 24px;
+  padding-block: 6px 10px;
   align-items: start;
 }
 
