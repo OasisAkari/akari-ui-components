@@ -463,6 +463,10 @@ onUnmounted(() => dock?.setDockElement(null))
     0 2px 12px -5px color-mix(in oklab, var(--_prism-cyan) 12%, transparent);
 }
 
+.akari-search-dock:is([data-flying], [data-leaving], [data-fading]) :deep(.akari-search-trigger) {
+  transform: none;
+}
+
 .akari-search-dock:is([data-flying], [data-leaving], [data-fading]) :deep(.akari-search-trigger__field),
 .akari-search-dock:is([data-flying], [data-leaving], [data-fading]) :deep(.akari-search-trigger__laser) {
   display: none;
@@ -516,13 +520,14 @@ onUnmounted(() => dock?.setDockElement(null))
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:is(:hover, :focus-visible)) {
   --akari-prismatic-angle: 168deg;
   --akari-prismatic-boost: 1;
+  transform: translate3d(0, -2.5px, 0);
   border-color: transparent;
   background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 8%, var(--md-sys-color-shadow, #000) 6%),
-    0 10px 26px -8px color-mix(in oklab, var(--_prism-violet) 28%, transparent),
-    0 4px 16px -5px color-mix(in oklab, var(--_prism-cyan) 24%, transparent);
+    inset 0 1px 0.75px color-mix(in oklab, #ffffff 92%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 7%, var(--md-sys-color-shadow, #000) 6%),
+    0 14px 32px -6px color-mix(in oklab, var(--_prism-violet) 26%, var(--md-sys-color-shadow, #000) 12%),
+    0 5px 20px -4px color-mix(in oklab, var(--_prism-cyan) 24%, transparent);
 }
 
 .akari-search-dock[data-variant='luminous']
@@ -549,6 +554,7 @@ onUnmounted(() => dock?.setDockElement(null))
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:active) {
   --akari-prismatic-angle: 152deg;
   --akari-prismatic-boost: 0.78;
+  transform: translate3d(0, -0.5px, 0) scale(0.994);
   border-color: transparent;
   background-color: transparent;
   box-shadow:
@@ -726,13 +732,14 @@ onUnmounted(() => dock?.setDockElement(null))
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-dock[data-variant='luminous']
   :deep(.akari-search-trigger:is(:hover, :focus-visible)) {
+  transform: translate3d(0, -2.5px, 0);
   border-color: transparent;
   background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 28%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
-    0 10px 28px -8px color-mix(in oklab, var(--_prism-violet) 36%, #000000 28%),
-    0 4px 16px -5px color-mix(in oklab, var(--_prism-cyan) 26%, transparent);
+    inset 0 1px 0.75px color-mix(in oklab, #ffffff 32%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
+    0 16px 36px -6px color-mix(in oklab, var(--_prism-violet) 36%, #000000 44%),
+    0 5px 22px -4px color-mix(in oklab, var(--_prism-cyan) 28%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -958,6 +965,11 @@ onUnmounted(() => dock?.setDockElement(null))
   .akari-search-dock[data-leaving],
   .akari-search-dock[data-fading] {
     transition: none;
+  }
+
+  .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger),
+  .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:is(:hover, :focus-visible, :active)) {
+    transform: none;
   }
 }
 
