@@ -567,6 +567,25 @@ describe('ArticleHeader', () => {
       'title',
     ])
   })
+
+  it('stacks ArticleHeader categories above patterns with opaque oklab chips, GPU hover sheen, and motion/forced-colors guards', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/blog/ArticleHeader.vue'), 'utf8')
+    expect(css).toMatch(/\.akari-article-header__categories\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*2;/s)
+    expect(css).toMatch(
+      /\.akari-article-header__chip\s*\{[^}]*background-color:\s*color-mix\(\s*in oklab,[^;]*--md-sys-color-surface-container-/s,
+    )
+    expect(css).not.toMatch(/\.akari-article-header__chip(?!::before)[^{]*\{[^}]*background:\s*linear-gradient/s)
+    expect(css).toMatch(
+      /\.akari-article-header--type-aurora \.akari-article-header__chip::before\s*\{[^}]*opacity:\s*0;/s,
+    )
+    expect(css).toMatch(
+      /\.akari-article-header--type-aurora \.akari-article-header__chip:hover::before\s*\{[^}]*opacity:\s*1;/s,
+    )
+    expect(css).toContain('transform: translate3d(0, -1.5px, 0);')
+    expect(css).toContain('box-shadow')
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)')
+    expect(css).toContain('@media (forced-colors: active)')
+  })
 })
 
 describe('LicenseCard', () => {

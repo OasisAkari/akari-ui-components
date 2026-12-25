@@ -558,17 +558,6 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   z-index: 1;
 }
 
-.link-card--surface-luminous .link-card__tag {
-  background: linear-gradient(
-    135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 16%, transparent)
-  );
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 48%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
-}
-
 .link-card__main {
   display: flex;
   flex: 1;
@@ -716,6 +705,8 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 }
 
 .link-card__tags {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -725,13 +716,49 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 }
 
 .link-card__tag {
+  position: relative;
+  z-index: 1;
   padding: 2px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--_link-accent) 11%, transparent);
+  background-color: color-mix(
+    in oklab,
+    var(--_link-accent) 12%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
   color: var(--_link-accent);
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .link-card__tag {
+  background-color: color-mix(
+    in oklab,
+    var(--_link-accent) 16%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+}
+
+.link-card--surface-luminous .link-card__tag {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 14%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .link-card--surface-luminous .link-card__tag {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 18%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 36%, transparent);
 }
 
 .link-card__media--post {

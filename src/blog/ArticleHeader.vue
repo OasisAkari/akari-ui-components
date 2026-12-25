@@ -511,37 +511,6 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   );
 }
 
-.akari-article-header--type-aurora .akari-article-header__chip {
-  border-color: transparent;
-  background: linear-gradient(
-    135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 12%, transparent)
-  );
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 48%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
-  transition:
-    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
-    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-article-header--type-aurora
-  .akari-article-header__chip {
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, #000000 36%, transparent);
-}
-
-.akari-article-header--type-aurora .akari-article-header__chip:hover {
-  background: linear-gradient(
-    135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 20%, transparent),
-    color-mix(in oklab, var(--akari-energy-shift) 22%, transparent)
-  );
-}
-
 .akari-article-header__hero-categories {
   margin-block-end: 16px;
 }
@@ -646,6 +615,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header__categories {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -654,24 +625,189 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header__chip {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 4px 12px;
-  border: 1px solid color-mix(in srgb, var(--_accent) 28%, transparent);
+  border: 1px solid color-mix(in oklab, var(--_accent) 26%, transparent);
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: color-mix(in srgb, var(--_accent) 12%, transparent);
+  background-color: color-mix(
+    in oklab,
+    var(--_accent) 12%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
   color: var(--_accent);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
   cursor: pointer;
-  transition: background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 50%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 4%, transparent),
+    0 1px 3px -2px color-mix(in oklab, var(--_accent) 10%, transparent);
+  transition:
+    background-color var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    color var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
 }
 
 .akari-article-header__chip:hover {
-  background: color-mix(in srgb, var(--_accent) 20%, transparent);
+  background-color: color-mix(
+    in oklab,
+    var(--_accent) 20%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  border-color: color-mix(in oklab, var(--_accent) 42%, transparent);
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 66%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--_accent) 26%, transparent);
+}
+
+.akari-article-header__chip:active {
+  transform: translate3d(0, 0, 0) scale(0.96);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 36%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 1px 2px -1px color-mix(in oklab, var(--_accent) 12%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header__chip {
+  background-color: color-mix(
+    in oklab,
+    var(--_accent) 16%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  border-color: color-mix(in oklab, var(--_accent) 30%, transparent);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 32%, transparent),
+    0 1px 3px -2px color-mix(in oklab, #000000 30%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header__chip:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--_accent) 24%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  border-color: color-mix(in oklab, var(--_accent) 46%, transparent);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 24%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--_accent) 28%, color-mix(in oklab, #000000 30%, transparent));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header__chip:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 12%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 40%, transparent),
+    0 1px 2px -1px color-mix(in oklab, #000000 32%, transparent);
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip {
+  border-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 13%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent)),
+    0 1px 4px -2px color-mix(in oklab, var(--akari-energy-base) 12%, transparent);
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 18%, transparent)
+  );
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1));
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip:hover {
+  border-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 21%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-shift) 16%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent)),
+    0 5px 14px -4px color-mix(in oklab, var(--akari-energy-shift) 34%, transparent);
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip:hover::before {
+  opacity: 1;
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip:focus-visible::before {
+  opacity: 0.85;
+}
+
+.akari-article-header--type-aurora .akari-article-header__chip:active {
+  transform: translate3d(0, 0, 0) scale(0.96);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 54%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent)),
+    0 1px 3px -2px color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header--type-aurora
+  .akari-article-header__chip {
+  border-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 18%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
+    0 2px 6px -2px color-mix(in oklab, #000000 36%, var(--akari-energy-base) 8%);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header--type-aurora
+  .akari-article-header__chip:hover {
+  border-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 26%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 30%, var(--akari-energy-shift) 12%),
+    inset 0 -1px 1px color-mix(in oklab, #000000 44%, transparent),
+    0 6px 16px -4px color-mix(in oklab, var(--akari-energy-shift) 34%, color-mix(in oklab, #000000 34%, transparent));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header--type-aurora
+  .akari-article-header__chip:active {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 14%, transparent),
+    inset 0 -1px 1px color-mix(in oklab, #000000 46%, transparent),
+    0 1px 4px -2px color-mix(in oklab, #000000 38%, transparent);
 }
 
 .akari-article-header__chip:focus-visible {
@@ -764,8 +900,29 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .akari-article-header__chip {
+  .akari-article-header__chip,
+  .akari-article-header--type-aurora .akari-article-header__chip::before {
     transition: none;
+  }
+
+  .akari-article-header__chip:hover,
+  .akari-article-header__chip:active,
+  .akari-article-header--type-aurora .akari-article-header__chip:hover,
+  .akari-article-header--type-aurora .akari-article-header__chip:active {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-article-header--type-aurora .akari-article-header__chip::before {
+    display: none;
+  }
+
+  .akari-article-header__chip {
+    border: 1px solid ButtonBorder;
+    background-color: Canvas;
+    color: ButtonText;
+    box-shadow: none;
   }
 }
 </style>

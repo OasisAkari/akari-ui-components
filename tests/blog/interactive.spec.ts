@@ -242,6 +242,24 @@ describe('PostCard', () => {
     expect(unsafe.container.querySelector('a')).toBeNull()
     expect(unsafe.container.querySelector('img')).toBeNull()
   })
+
+  it('gives luminous PostCard chips opaque background-color, GPU ::before sheen, and hover lift without swapping background: linear-gradient', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
+    expect(css).toMatch(/\.akari-post-card__categories\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*3;/s)
+    expect(css).toMatch(
+      /\.akari-post-card--type-luminous \.akari-post-card__chip\s*\{[^}]*background-color:\s*color-mix\(\s*in oklab,[^;]*--md-sys-color-surface-container-/s,
+    )
+    expect(css).not.toMatch(/\.akari-post-card__chip(?!::before)[^{]*\{[^}]*background:\s*linear-gradient/s)
+    expect(css).toMatch(
+      /\.akari-post-card--type-luminous \.akari-post-card__chip::before\s*\{[^}]*opacity:\s*0;/s,
+    )
+    expect(css).toMatch(
+      /\.akari-post-card--type-luminous \.akari-post-card__chip:hover::before\s*\{[^}]*opacity:\s*1;/s,
+    )
+    expect(css).toContain('transform: translate3d(0, -1.5px, 0);')
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.akari-post-card--type-luminous \.akari-post-card__chip::before/)
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.akari-post-card--type-luminous \.akari-post-card__chip::before/)
+  })
 })
 
 describe('PostCardGrid', () => {
