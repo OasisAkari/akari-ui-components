@@ -680,6 +680,74 @@ describe('ArticleHeader', () => {
     expect(disabledEl.querySelector('.akari-article-header__text-plate')).toBeNull()
     expect(disabledEl.querySelector('.test-fluid-backdrop')).toBeNull()
   })
+
+  it('forwards accentColor and cover-derived auto color into backdrops and keeps pattern layer alongside backdrop on split/aurora', () => {
+    const ColorBackdrop = defineComponent({
+      name: 'ColorBackdrop',
+      props: {
+        surface: { type: String, default: '' },
+        color: { type: String, default: '' },
+      },
+      setup(p) {
+        return () =>
+          h('div', {
+            class: 'test-color-backdrop',
+            'data-surface': p.surface,
+            'data-color': p.color,
+          })
+      },
+    })
+    const backdrops = { fluid: ColorBackdrop }
+
+    // 1. Explicit accentColor flows into cover/editorial body plate AND split/aurora PageHero plate
+    for (const type of ['cover', 'editorial', 'split', 'aurora'] as const) {
+      const el = mountWith(
+        ArticleHeader,
+        {
+          title: `Accent ${type}`,
+          type,
+          cover: '/cover.png',
+          accentColor: '#386A20',
+          pattern: 'dots',
+          backdrop: 'fluid',
+        },
+        { backdrops },
+      )
+      const rendered = el.querySelector('.test-color-backdrop')
+      expect(rendered).not.toBeNull()
+      expect(rendered?.getAttribute('data-surface')).toBe('backdrop')
+      expect(rendered?.getAttribute('data-color')).toBe('#386A20')
+      if (type === 'split' || type === 'aurora') {
+        expect(el.querySelector('[data-akari-pattern-layer]')).not.toBeNull()
+      }
+    }
+
+    // 2. Without explicit accentColor, cover color resolves via color: 'auto' + resolveMediaMeta
+    for (const type of ['cover', 'editorial', 'split', 'aurora'] as const) {
+      const el = mountWith(
+        ArticleHeader,
+        {
+          title: `Auto Color ${type}`,
+          type,
+          cover: '/emerald.svg',
+          pattern: 'dots',
+          backdrop: 'fluid',
+        },
+        {
+          backdrops,
+          context: {
+            resolveMediaMeta: (src) => (src === '/emerald.svg' ? { color: '#006874' } : null),
+          },
+        },
+      )
+      const rendered = el.querySelector('.test-color-backdrop')
+      expect(rendered).not.toBeNull()
+      expect(rendered?.getAttribute('data-color')).toBe('#006874')
+      if (type === 'split' || type === 'aurora') {
+        expect(el.querySelector('[data-akari-pattern-layer]')).not.toBeNull()
+      }
+    }
+  })
 })
 
 describe('LicenseCard', () => {

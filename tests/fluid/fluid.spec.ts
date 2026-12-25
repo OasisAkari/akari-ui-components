@@ -17,6 +17,7 @@ import {
   fluidRenderSize,
   fluidSeedOffset,
   fluidTextureTone,
+  fluidTokensFromSeed,
   buildFluidRibbons,
   ribbonBandPath,
   ribbonLacePath,
@@ -747,5 +748,57 @@ describe("OKLab/OKLCH fluid color derivation and hygiene", () => {
         expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThan(0.002);
       }
     }
+  });
+
+  it("derives valid fluid tokens from seed hues across light and dark schemes", () => {
+    const seeds = {
+      purple: rgbFromHex("#6750a4"),
+      teal: rgbFromHex("#006874"),
+      crimson: rgbFromHex("#b3261e"),
+      green: rgbFromHex("#386a20"),
+      orange: rgbFromHex("#9a4500"),
+      grey: rgbFromHex("#777777"),
+    } as const;
+
+    for (const [name, seed] of Object.entries(seeds)) {
+      for (const scheme of ["light", "dark"] as const) {
+        const tokens = fluidTokensFromSeed(seed, scheme);
+        const palette = fluidPalette(tokens, scheme);
+        const lumas = palette.stops.map(luma);
+        if (scheme === "dark") {
+          expect(Math.max(...lumas), `${name} dark max luma`).toBeLessThan(0.3);
+        } else {
+          expect(Math.min(...lumas), `${name} light min luma`).toBeGreaterThan(0.6);
+          expect(Math.max(...lumas), `${name} light max luma`).toBeLessThan(0.95);
+        }
+        if (name === "grey") {
+          for (const rgb of [...Object.values(tokens), ...palette.stops, palette.core, palette.halo, palette.spark]) {
+            expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThan(0.002);
+          }
+        }
+      }
+    }
+
+    const tealDark = fluidTokensFromSeed(seeds.teal, "dark");
+    const crimsonDark = fluidTokensFromSeed(seeds.crimson, "dark");
+    const greenDark = fluidTokensFromSeed(seeds.green, "dark");
+    const orangeDark = fluidTokensFromSeed(seeds.orange, "dark");
+    expect(tealDark.primary[2]).toBeGreaterThan(tealDark.primary[0]);
+    expect(crimsonDark.primary[0]).toBeGreaterThan(crimsonDark.primary[1]);
+    expect(greenDark.primary[1]).toBeGreaterThan(greenDark.primary[0]);
+    expect(orangeDark.primary[0]).toBeGreaterThan(orangeDark.primary[2]);
+  });
+
+  it("emits --_fluid-primary CSS vars in SSR when color prop is passed", async () => {
+    const app = createSSRApp({
+      setup() {
+        return () => h(FluidWall, { color: "#006874", scheme: "light", surface: "backdrop" });
+      },
+    });
+    const html = await renderToString(app);
+    expect(html).toContain("--_fluid-primary:");
+    expect(html).toContain("--_fluid-primary-container:");
+    expect(html).toContain("--_fluid-tertiary:");
+    expect(html).toContain("--akari-energy-shift:");
   });
 });

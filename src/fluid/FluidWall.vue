@@ -142,6 +142,8 @@ export interface FluidWallProps {
   surface?: FluidWallSurface;
   /** Optional explicit colour scheme override before falling back to DOM attributes. */
   scheme?: FluidScheme;
+  /** Optional seed colour override (e.g. hero image dominant hex) for deriving fluid tokens. */
+  color?: string;
 }
 </script>
 
@@ -164,6 +166,7 @@ import {
   fluidRenderSize,
   fluidSeedOffset,
   fluidTextureTone,
+  fluidTokensFromSeed,
   resolveFluid,
   ribbonBandPath,
   ribbonLacePath,
@@ -258,6 +261,7 @@ const props = withDefaults(
     debug: false,
     surface: "card",
     scheme: undefined,
+    color: undefined,
   },
 );
 
@@ -305,6 +309,7 @@ const mergedStyle = computed<StyleValue>(() => [
     "--_vine-blend": vineBlendMode.value,
     "--_vine-pop-blend": vinePopoutBlendMode.value,
     "--_wall-light-x": `${wallLightX.value}%`,
+    ...seedCssVars.value,
     ...vineBloomStyle.value,
   },
   rawAttrs.style as StyleValue,
@@ -417,7 +422,8 @@ const underlayBlend = computed<VineUnderlayBlend>(() => {
   const value = props.underlayBlend?.trim();
   return value === "normal" || value === "screen" || value === "multiply" || value === "subtractive" ? value : "additive";
 });
-const scheme = ref<FluidScheme>("light");
+const scheme = ref<FluidScheme>(props.scheme === "dark" || props.scheme === "light" ? props.scheme : "light");
+const seedCssVars = ref<Record<string, string>>({});
 
 const probeVersion = ref(0);
 const textureTone = computed(() => fluidTextureTone(props.textureTone, scheme.value));
@@ -2056,6 +2062,7 @@ function colourAlpha(input: string): number {
 
 function currentScheme(): FluidScheme {
   if (props.scheme === "dark" || props.scheme === "light") return props.scheme;
+  if (typeof document === "undefined") return "light";
   const host = wall.value?.closest("[scheme], [data-theme]");
   const explicit =
     host?.getAttribute("scheme") ??
@@ -2065,7 +2072,72 @@ function currentScheme(): FluidScheme {
   if (explicit === "dark") return "dark";
   if (explicit === "light") return "light";
   if (document.documentElement.classList.contains("dark")) return "dark";
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function parseHexColor(input: string): FluidRgb | null {
+  const value = input.trim();
+  const short = /^#([0-9a-f]{3})$/i.exec(value);
+  if (short) {
+    const h = short[1]!;
+    return [
+      Number.parseInt(h[0]! + h[0]!, 16) / 255,
+      Number.parseInt(h[1]! + h[1]!, 16) / 255,
+      Number.parseInt(h[2]! + h[2]!, 16) / 255,
+    ];
+  }
+  const full = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(value);
+  if (full) {
+    const h = full[1]!;
+    return [
+      Number.parseInt(h.slice(0, 2), 16) / 255,
+      Number.parseInt(h.slice(2, 4), 16) / 255,
+      Number.parseInt(h.slice(4, 6), 16) / 255,
+    ];
+  }
+  return null;
+}
+
+function rgbToCssHex(rgb: FluidRgb): string {
+  const channel = (v: number) =>
+    Math.round(Math.min(1, Math.max(0, v)) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${channel(rgb[0])}${channel(rgb[1])}${channel(rgb[2])}`;
+}
+
+function readSeedColor(): FluidRgb | null {
+  const raw = props.color?.trim();
+  if (!raw) return null;
+  const parsed = parseHexColor(raw);
+  if (parsed) return parsed;
+  const rgba = readColor(raw);
+  return rgba ? [rgba[0], rgba[1], rgba[2]] : null;
+}
+
+function resolveWallTokens(current: FluidScheme): FluidTokens {
+  const base = readTokens(current);
+  const seed = readSeedColor();
+  return seed ? fluidTokensFromSeed(seed, current, base) : base;
+}
+
+function syncSeedCssVars(): void {
+  const seed = readSeedColor();
+  if (!seed) {
+    if (Object.keys(seedCssVars.value).length > 0) seedCssVars.value = {};
+    return;
+  }
+  const current = currentScheme();
+  const tokens = fluidTokensFromSeed(seed, current, FLUID_FALLBACK_TOKENS[current]);
+  const primaryHex = rgbToCssHex(tokens.primary);
+  seedCssVars.value = {
+    "--_fluid-primary": primaryHex,
+    "--_fluid-primary-container": rgbToCssHex(tokens.primaryContainer),
+    "--_fluid-tertiary": rgbToCssHex(tokens.tertiary),
+    "--_fluid-surface": rgbToCssHex(tokens.surface),
+    "--_fluid-surface-lowest": rgbToCssHex(tokens.surface),
+    "--akari-energy-shift": primaryHex,
+  };
 }
 
 /** The overlay colour as the vine renderer needs it: concrete RGB. */
@@ -2140,7 +2212,8 @@ function applyPalette(): void {
 function refresh(): void {
   if (!context || !program) return;
   scheme.value = currentScheme();
-  const tokens = readTokens(scheme.value);
+  syncSeedCssVars();
+  const tokens = resolveWallTokens(scheme.value);
   palette = fluidPalette(tokens, scheme.value, spec.value.tone, spec.value.accent);
   const moteRgb = effectiveMoteColor();
   vineScene?.setColor(textureInkRgb(), textureEmphasis.value, 1);
@@ -2156,7 +2229,7 @@ function refresh(): void {
 }
 
 function scheduleRefresh(): void {
-  if (isUnmounted || refreshFrame || refreshWaiting) return;
+  if (typeof requestAnimationFrame === "undefined" || isUnmounted || refreshFrame || refreshWaiting) return;
   const hostEl = themeHost as (Element & { updateComplete?: Promise<unknown> }) | null;
   const queueFrame = () => {
     if (isUnmounted || refreshFrame) return;
@@ -2724,7 +2797,7 @@ watch(
   () => [props.variant, props.scale, props.curl, props.tone, props.warp, props.petal, props.glow, props.light],
   () => {
     syncWallLight();
-    palette = fluidPalette(readTokens(scheme.value), scheme.value, spec.value.tone, spec.value.accent);
+    palette = fluidPalette(resolveWallTokens(scheme.value), scheme.value, spec.value.tone, spec.value.accent);
     const moteRgb = effectiveMoteColor();
     vineScene?.setMoteColor(moteRgb);
     vinePopOutsideScene?.setMoteColor(moteRgb);
@@ -2861,8 +2934,18 @@ watch(
   () => props.scheme,
   () => {
     scheme.value = currentScheme();
+    syncSeedCssVars();
     scheduleRefresh();
   },
+);
+
+watch(
+  () => props.color,
+  () => {
+    syncSeedCssVars();
+    scheduleRefresh();
+  },
+  { immediate: true },
 );
 
 watch([vinePopout, vineInward, () => props.wallVinesInSafeZone], () => {
@@ -3312,17 +3395,17 @@ onBeforeUnmount(() => {
   background-color: color-mix(
     in oklab,
     var(--md-sys-color-surface-container-low, #f7f2fa) 74%,
-    var(--md-sys-color-primary-container, #eaddff) 26%
+    var(--_fluid-primary-container, var(--md-sys-color-primary-container, #eaddff)) 26%
   );
   background-image:
     radial-gradient(
       118% 132% at var(--_wall-light-x, 84%) 48%,
-      color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 46%, transparent) 0%,
+      color-mix(in oklab, var(--_fluid-primary, var(--md-sys-color-primary, #6750a4)) 46%, transparent) 0%,
       transparent 64%
     ),
     radial-gradient(
       88% 108% at 18% 82%,
-      color-mix(in oklab, var(--md-sys-color-tertiary, #7d5260) 30%, transparent) 0%,
+      color-mix(in oklab, var(--_fluid-tertiary, var(--md-sys-color-tertiary, #7d5260)) 30%, transparent) 0%,
       transparent 62%
     );
   box-shadow: inset 0 0 0 1px
@@ -3341,18 +3424,18 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall {
   background-color: color-mix(
     in oklab,
-    var(--md-sys-color-surface-container-lowest, #0f0d13) 76%,
-    var(--md-sys-color-primary-container, #4f378b) 24%
+    var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 76%,
+    var(--_fluid-primary-container, var(--md-sys-color-primary-container, #4f378b)) 24%
   );
   background-image:
     radial-gradient(
       118% 132% at var(--_wall-light-x, 84%) 48%,
-      color-mix(in oklab, var(--md-sys-color-primary, #d0bcff) 34%, transparent) 0%,
+      color-mix(in oklab, var(--_fluid-primary, var(--md-sys-color-primary, #d0bcff)) 34%, transparent) 0%,
       transparent 66%
     ),
     radial-gradient(
       88% 108% at 18% 82%,
-      color-mix(in oklab, var(--md-sys-color-tertiary, #ffd8e4) 22%, transparent) 0%,
+      color-mix(in oklab, var(--_fluid-tertiary, var(--md-sys-color-tertiary, #ffd8e4)) 22%, transparent) 0%,
       transparent 64%
     );
 }
@@ -3844,8 +3927,8 @@ onBeforeUnmount(() => {
   inset: 0;
   background-image: linear-gradient(
     100deg,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 44%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 16%, transparent) 48%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 44%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 16%, transparent) 48%,
     transparent 82%
   );
 }
@@ -3853,8 +3936,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
     110% 135% at 50% 56%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 46%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 18%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 46%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 18%, transparent) 50%,
     transparent 82%
   );
 }
@@ -3862,8 +3945,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 44%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 16%, transparent) 48%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 44%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 16%, transparent) 48%,
     transparent 82%
   );
 }
@@ -3871,8 +3954,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall[data-surface="backdrop"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     100deg,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 34%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 12%, transparent) 48%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 34%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 12%, transparent) 48%,
     transparent 80%
   );
 }
@@ -3880,8 +3963,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall[data-surface="backdrop"][data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
     110% 135% at 50% 56%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 36%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 12%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 36%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 12%, transparent) 50%,
     transparent 80%
   );
 }
@@ -3889,8 +3972,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall[data-surface="backdrop"][data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 34%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 12%, transparent) 48%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 34%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface, var(--md-sys-color-surface, #fef7ff)) 12%, transparent) 48%,
     transparent 80%
   );
 }
@@ -3898,8 +3981,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__veil {
   background-image: linear-gradient(
     100deg,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 40%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 14%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 40%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 14%, transparent) 50%,
     transparent 84%
   );
 }
@@ -3907,8 +3990,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
     110% 135% at 50% 56%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 44%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 16%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 44%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 16%, transparent) 50%,
     transparent 84%
   );
 }
@@ -3916,8 +3999,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 40%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 14%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 40%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 14%, transparent) 50%,
     transparent 84%
   );
 }
@@ -3925,8 +4008,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-surface="backdrop"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     100deg,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 30%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 10%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 30%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 10%, transparent) 50%,
     transparent 82%
   );
 }
@@ -3934,8 +4017,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-surface="backdrop"][data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
     110% 135% at 50% 56%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 34%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 10%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 34%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 10%, transparent) 50%,
     transparent 82%
   );
 }
@@ -3943,8 +4026,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-surface="backdrop"][data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 30%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 10%, transparent) 50%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 30%, transparent) 0%,
+    color-mix(in oklab, var(--_fluid-surface-lowest, var(--md-sys-color-surface-container-lowest, #0f0d13)) 10%, transparent) 50%,
     transparent 82%
   );
 }

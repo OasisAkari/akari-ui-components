@@ -21,11 +21,11 @@ export interface PageHeroProps {
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useSlots, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
 import '@m3e/web/loading-indicator'
 import { useHeroBackdrops, useUiContext, useUiVariant } from '../core'
 import { useSharedAnchor } from '../motion'
-import { heroImageHref } from './hero'
+import { heroImageHref, sampleImageDominantColor } from './hero'
 
 const PAGE_HERO_TYPES: readonly PageHeroType[] = ['split', 'banner', 'minimal', 'aurora']
 
@@ -131,26 +131,82 @@ function setCoverRef(el: unknown): void {
 }
 
 const mounted = ref(false)
+const rootRef = ref<HTMLElement | null>(null)
+const detectedScheme = ref<'light' | 'dark'>('light')
 const lightImage = ref<HTMLImageElement | null>(null)
 const darkImage = ref<HTMLImageElement | null>(null)
 const lightLoaded = ref(false)
 const darkLoaded = ref(false)
+const sampledColors = ref<Record<string, string | null>>({})
 const hasDark = computed(() => !!darkSrc.value)
+const effectiveScheme = computed<'light' | 'dark'>(
+  () => props.scheme ?? detectedScheme.value,
+)
 const loaded = computed(() =>
-  props.scheme === 'dark' && hasDark.value
+  effectiveScheme.value === 'dark' && hasDark.value
     ? darkLoaded.value
     : lightLoaded.value,
 )
 
-const overlayStyle = computed(() => {
-  const shown =
-    props.scheme === 'dark' && props.hero.darkSrc
-      ? props.hero.darkSrc
-      : props.hero.src
-  if (!shown) return undefined
-  const meta = resolveMeta.value(shown)
-  return meta?.color ? { '--akari-media-color': meta.color } : undefined
+function readSchemeFromDom(): 'light' | 'dark' {
+  if (typeof document === 'undefined') return 'light'
+  const scoped = rootRef.value?.closest('[scheme], [data-theme], .dark')
+  if (scoped) {
+    if (
+      scoped.getAttribute('scheme') === 'dark' ||
+      scoped.getAttribute('data-theme') === 'dark' ||
+      scoped.classList.contains('dark')
+    ) {
+      return 'dark'
+    }
+    if (
+      scoped.getAttribute('scheme') === 'light' ||
+      scoped.getAttribute('data-theme') === 'light'
+    ) {
+      return 'light'
+    }
+  }
+  const doc = document.documentElement
+  return doc.getAttribute('scheme') === 'dark' ||
+    doc.getAttribute('data-theme') === 'dark' ||
+    doc.classList.contains('dark')
+    ? 'dark'
+    : 'light'
+}
+
+let schemeObserver: MutationObserver | null = null
+
+const activeHeroSrc = computed(() =>
+  effectiveScheme.value === 'dark' && props.hero.darkSrc
+    ? props.hero.darkSrc
+    : props.hero.src,
+)
+
+const resolvedHeroSeedColor = computed<string | null>(() => {
+  if (props.hero.color === false) return null
+  if (typeof props.hero.color === 'string' && props.hero.color !== 'auto') {
+    return props.hero.color
+  }
+  if (activeHeroSrc.value) {
+    const metaColor = resolveMeta.value(activeHeroSrc.value)?.color
+    if (metaColor) return metaColor
+    const sampled = sampledColors.value[activeHeroSrc.value]
+    if (sampled) return sampled
+  }
+  return null
 })
+
+const heroRootStyle = computed(() =>
+  resolvedHeroSeedColor.value
+    ? { '--akari-media-color': resolvedHeroSeedColor.value }
+    : undefined,
+)
+
+const overlayStyle = computed(() =>
+  resolvedHeroSeedColor.value
+    ? { '--akari-media-color': resolvedHeroSeedColor.value }
+    : undefined,
+)
 
 const effectivePattern = computed<AkariHeroPatternName | null>(() => {
   if (props.pattern === null) return null
@@ -171,28 +227,67 @@ const backdropComponent = computed(() => {
 
 const hasBackdrop = computed(() => Boolean(slots.backdrop || backdropComponent.value))
 
-const mergedBackdropProps = computed(() => ({
+const mergedBackdropProps = computed<Record<string, unknown>>(() => ({
   surface: 'backdrop',
+  ...(effectivePattern.value ? { grid: 0 } : {}),
+  ...(resolvedHeroSeedColor.value ? { color: resolvedHeroSeedColor.value } : {}),
   ...(props.hero.backdropProps ?? {}),
   ...(props.backdropProps ?? {}),
 }))
 
+function sampleImage(img: HTMLImageElement | null, key: string | undefined): void {
+  if (!img || !key || props.hero.color === false) return
+  if (typeof props.hero.color === 'string' && props.hero.color !== 'auto') return
+  const color = sampleImageDominantColor(img)
+  if (color && sampledColors.value[key] !== color) {
+    sampledColors.value = { ...sampledColors.value, [key]: color }
+  }
+}
+
 function markLightLoaded(): void {
   lightLoaded.value = true
+  sampleImage(lightImage.value, props.hero.src)
 }
 
 function markDarkLoaded(): void {
   darkLoaded.value = true
+  sampleImage(darkImage.value, props.hero.darkSrc)
 }
 
 function checkComplete(): void {
-  if (lightImage.value?.complete) lightLoaded.value = true
-  if (darkImage.value?.complete) darkLoaded.value = true
+  if (lightImage.value?.complete) {
+    lightLoaded.value = true
+    sampleImage(lightImage.value, props.hero.src)
+  }
+  if (darkImage.value?.complete) {
+    darkLoaded.value = true
+    sampleImage(darkImage.value, props.hero.darkSrc)
+  }
 }
 
 onMounted(() => {
   mounted.value = true
+  detectedScheme.value = readSchemeFromDom()
+  if (typeof MutationObserver !== 'undefined') {
+    schemeObserver = new MutationObserver(() => {
+      detectedScheme.value = readSchemeFromDom()
+    })
+    const opts: MutationObserverInit = {
+      attributes: true,
+      attributeFilter: ['scheme', 'data-theme', 'class'],
+    }
+    schemeObserver.observe(document.documentElement, opts)
+    const scoped = rootRef.value?.closest('[scheme], [data-theme]')
+    if (scoped && scoped !== document.documentElement) {
+      schemeObserver.observe(scoped, opts)
+    }
+  }
   checkComplete()
+})
+
+onBeforeUnmount(() => {
+  schemeObserver?.disconnect()
+  schemeObserver = null
 })
 
 watch([src, darkSrc], async () => {
@@ -206,6 +301,7 @@ watch([src, darkSrc], async () => {
 <template>
   <component
     :is="props.embedded ? 'div' : 'header'"
+    ref="rootRef"
     class="akari-page-hero"
     :class="{ 'akari-page-hero--no-media': !hasMedia }"
     :data-type="resolvedVariant.type"
@@ -214,6 +310,7 @@ watch([src, darkSrc], async () => {
     :data-has-backdrop="hasBackdrop ? 'true' : undefined"
     :data-akari-energy="resolvedVariant.type === 'aurora' ? '' : undefined"
     :data-akari-pattern="effectivePattern ?? undefined"
+    :style="heroRootStyle"
   >
     <div
       class="akari-page-hero__text"
@@ -238,23 +335,23 @@ watch([src, darkSrc], async () => {
             :scheme="scheme"
             aria-hidden="true"
           />
-          <template v-else-if="effectivePattern || resolvedVariant.type === 'aurora'">
+        </slot>
+        <template v-if="effectivePattern || resolvedVariant.type === 'aurora'">
+          <span
+            v-if="effectivePattern"
+            class="akari-page-hero__pattern"
+            data-akari-pattern-layer
+            aria-hidden="true"
+          ></span>
+          <span class="akari-page-hero__light" aria-hidden="true">
+            <span class="akari-page-hero__glow"></span>
             <span
               v-if="effectivePattern"
-              class="akari-page-hero__pattern"
+              class="akari-page-hero__focus"
               data-akari-pattern-layer
-              aria-hidden="true"
             ></span>
-            <span class="akari-page-hero__light" aria-hidden="true">
-              <span class="akari-page-hero__glow"></span>
-              <span
-                v-if="effectivePattern"
-                class="akari-page-hero__focus"
-                data-akari-pattern-layer
-              ></span>
-            </span>
-          </template>
-        </slot>
+          </span>
+        </template>
       </div>
 
       <slot name="eyebrow" :hero="hero">
@@ -303,7 +400,7 @@ watch([src, darkSrc], async () => {
       :data-state="loaded ? 'loaded' : 'loading'"
       :style="hero.background ? { '--_background': hero.background } : undefined"
     >
-      <template v-if="!backdropComponent && (effectivePattern || resolvedVariant.type === 'aurora')">
+      <template v-if="effectivePattern || resolvedVariant.type === 'aurora'">
         <span
           v-if="effectivePattern"
           class="akari-page-hero__pattern"
@@ -1050,6 +1147,31 @@ watch([src, darkSrc], async () => {
   inset: 0;
   z-index: -1;
   pointer-events: none;
+}
+
+.akari-page-hero__text-plate > .akari-page-hero__pattern {
+  z-index: 1;
+}
+
+.akari-page-hero__text-plate > .akari-page-hero__light {
+  z-index: 2;
+}
+
+.akari-page-hero[data-has-backdrop='true'] {
+  --akari-pattern-spot: 0.34;
+}
+
+.akari-page-hero[data-has-backdrop='true']
+  .akari-page-hero__text-plate
+  > .akari-page-hero__pattern {
+  opacity: 0.13;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-has-backdrop='true']
+  .akari-page-hero__text-plate
+  > .akari-page-hero__pattern {
+  opacity: 0.16;
 }
 
 .akari-page-hero__pattern,

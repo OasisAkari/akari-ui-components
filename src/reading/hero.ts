@@ -184,3 +184,133 @@ export function heroImageHref(
 ): string {
   return isExternalSrc(src) ? src : resolveUrl(src)
 }
+
+const DOMINANT_HUE_BUCKETS = 24
+const dominantColorCache = new Map<string, string | null>()
+
+function toHexByte(value: number): string {
+  return Math.max(0, Math.min(255, Math.round(value * 255)))
+    .toString(16)
+    .padStart(2, '0')
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return `#${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`
+}
+
+/**
+ * Extracts a lowercase `#rrggbb` dominant color from an RGBA pixel buffer
+ * using 24 HSL hue buckets (15° each) with an achromatic weighted fallback.
+ */
+export function extractDominantHex(rgba: Uint8ClampedArray): string | null {
+  const bucketWeight = new Float64Array(DOMINANT_HUE_BUCKETS)
+  const bucketR = new Float64Array(DOMINANT_HUE_BUCKETS)
+  const bucketG = new Float64Array(DOMINANT_HUE_BUCKETS)
+  const bucketB = new Float64Array(DOMINANT_HUE_BUCKETS)
+
+  let achromaticR = 0
+  let achromaticG = 0
+  let achromaticB = 0
+  let totalAlpha = 0
+
+  for (let i = 0; i + 3 < rgba.length; i += 4) {
+    const a = rgba[i + 3]!
+    if (a < 128) continue
+
+    const alpha = a / 255
+    const r = rgba[i]! / 255
+    const g = rgba[i + 1]! / 255
+    const b = rgba[i + 2]! / 255
+
+    achromaticR += r * alpha
+    achromaticG += g * alpha
+    achromaticB += b * alpha
+    totalAlpha += alpha
+
+    const max = Math.max(r, g, b)
+    const min = Math.min(r, g, b)
+    const delta = max - min
+    const l = (max + min) / 2
+    if (delta < 0.08 || l < 0.08 || l > 0.94) continue
+
+    const s = delta / (1 - Math.abs(2 * l - 1))
+    let h = 0
+    if (max === r) {
+      h = 60 * (((g - b) / delta) % 6)
+    } else if (max === g) {
+      h = 60 * ((b - r) / delta + 2)
+    } else {
+      h = 60 * ((r - g) / delta + 4)
+    }
+    if (h < 0) h += 360
+
+    const idx = Math.min(DOMINANT_HUE_BUCKETS - 1, Math.floor(h / 15))
+    const weight = (0.25 + s * s) * (1 - Math.abs(l - 0.52) * 0.9) * alpha
+    bucketWeight[idx] = bucketWeight[idx]! + weight
+    bucketR[idx] = bucketR[idx]! + r * weight
+    bucketG[idx] = bucketG[idx]! + g * weight
+    bucketB[idx] = bucketB[idx]! + b * weight
+  }
+
+  let bestIdx = -1
+  let bestWeight = 0.5
+  for (let i = 0; i < DOMINANT_HUE_BUCKETS; i += 1) {
+    const w = bucketWeight[i]!
+    if (w > bestWeight) {
+      bestWeight = w
+      bestIdx = i
+    }
+  }
+
+  if (bestIdx >= 0) {
+    return rgbToHex(
+      bucketR[bestIdx]! / bestWeight,
+      bucketG[bestIdx]! / bestWeight,
+      bucketB[bestIdx]! / bestWeight,
+    )
+  }
+
+  if (totalAlpha > 0) {
+    return rgbToHex(
+      achromaticR / totalAlpha,
+      achromaticG / totalAlpha,
+      achromaticB / totalAlpha,
+    )
+  }
+
+  return null
+}
+
+/**
+ * Samples the dominant color of a loaded `<img>` element onto a `32×32`
+ * offscreen canvas (SSR-safe, cached by `currentSrc || src`, tolerant of
+ * cross-origin taint errors).
+ */
+export function sampleImageDominantColor(
+  img: HTMLImageElement | null | undefined,
+): string | null {
+  if (typeof document === 'undefined' || !img || !img.complete) return null
+  if (img.naturalWidth === 0 || img.naturalHeight === 0) return null
+
+  const key = img.currentSrc || img.src
+  if (!key) return null
+  if (dominantColorCache.has(key)) {
+    return dominantColorCache.get(key) ?? null
+  }
+
+  try {
+    const size = 32
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0, size, size)
+    const { data } = ctx.getImageData(0, 0, size, size)
+    const hex = extractDominantHex(data)
+    dominantColorCache.set(key, hex)
+    return hex
+  } catch {
+    return null
+  }
+}

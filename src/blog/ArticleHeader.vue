@@ -36,7 +36,7 @@ import '@m3e/icons/outlined/schedule'
 import '@m3e/icons/outlined/visibility'
 import '@m3e/icons/outlined/tag'
 
-import { computed, inject, ref, useSlots } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
 import {
   isExternalUrl,
   isSafeUrl,
@@ -47,7 +47,7 @@ import {
 } from '../core'
 import { useSharedAnchor } from '../motion'
 import { useLazyMedia } from '../primitives'
-import { PageHero, type PageHeroType } from '../reading'
+import { PageHero, sampleImageDominantColor, type PageHeroType } from '../reading'
 import { AKARI_ARTICLE_SURFACE_KEY } from './context'
 import { BLOG_ARTICLE_HEADER_LOCALES } from './i18n'
 
@@ -133,12 +133,52 @@ const bodyBackdropComponent = computed(() => {
   }
   return heroBackdrops.get('default') ?? null
 })
-const mergedBackdropProps = computed<Record<string, unknown>>(() => ({
-  surface: 'backdrop',
-  ...(props.backdropProps ?? {}),
-}))
 const uiContext = useUiContext()
 const { t } = useComponentI18n('blogArticleHeader', BLOG_ARTICLE_HEADER_LOCALES)
+const headerElRef = ref<HTMLElement | null>(null)
+const lightCoverImg = ref<HTMLImageElement | null>(null)
+const darkCoverImg = ref<HTMLImageElement | null>(null)
+const sampledCoverColors = ref<Record<string, string | null>>({})
+const effectiveScheme = ref<'light' | 'dark'>('light')
+
+const DARK_SELECTOR = '[scheme="dark"], [data-theme="dark"], .dark'
+let schemeObserver: MutationObserver | null = null
+
+function syncEffectiveScheme(): void {
+  if (typeof document === 'undefined') return
+  const scopedDark = Boolean(headerElRef.value?.closest(DARK_SELECTOR))
+  const rootDark = document.documentElement.matches(DARK_SELECTOR)
+  effectiveScheme.value = scopedDark || rootDark ? 'dark' : 'light'
+}
+
+onMounted(() => {
+  syncEffectiveScheme()
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+    const observer = new MutationObserver(syncEffectiveScheme)
+    const opts: MutationObserverInit = {
+      attributes: true,
+      attributeFilter: ['scheme', 'data-theme', 'class'],
+    }
+    observer.observe(document.documentElement, opts)
+    const scopedHost = headerElRef.value?.parentElement?.closest('[scheme], [data-theme]')
+    if (scopedHost && scopedHost !== document.documentElement) {
+      observer.observe(scopedHost, opts)
+    }
+    schemeObserver = observer
+  }
+  checkCompleteCovers()
+})
+
+onBeforeUnmount(() => {
+  schemeObserver?.disconnect()
+  schemeObserver = null
+})
+
+const activeAccentColor = computed(() =>
+  effectiveScheme.value === 'dark'
+    ? props.accentColorDark || props.accentColor
+    : props.accentColor || props.accentColorDark,
+)
 
 function resolveMediaUrl(raw?: string): string {
   const value = (raw ?? '').trim()
@@ -149,6 +189,59 @@ function resolveMediaUrl(raw?: string): string {
 const resolvedCover = computed(() => resolveMediaUrl(props.cover))
 const resolvedCoverDark = computed(() => resolveMediaUrl(props.coverDark))
 const hasCover = computed(() => Boolean(resolvedCover.value || resolvedCoverDark.value))
+const activeCoverSrc = computed(() =>
+  effectiveScheme.value === 'dark' && resolvedCoverDark.value
+    ? resolvedCoverDark.value
+    : resolvedCover.value,
+)
+
+function sampleCoverImage(src: string, img: HTMLImageElement | null): void {
+  if (!src || !img) return
+  if (activeAccentColor.value) return
+  if (uiContext.value.resolveMediaMeta(src)?.color) return
+  if (Object.prototype.hasOwnProperty.call(sampledCoverColors.value, src)) return
+  const color = sampleImageDominantColor(img)
+  sampledCoverColors.value = {
+    ...sampledCoverColors.value,
+    [src]: color,
+  }
+}
+
+function onLightCoverLoad(): void {
+  sampleCoverImage(resolvedCover.value, lightCoverImg.value)
+}
+
+function onDarkCoverLoad(): void {
+  sampleCoverImage(resolvedCoverDark.value, darkCoverImg.value)
+}
+
+function checkCompleteCovers(): void {
+  if (lightCoverImg.value?.complete && lightCoverImg.value.naturalWidth > 0) {
+    sampleCoverImage(resolvedCover.value, lightCoverImg.value)
+  }
+  if (darkCoverImg.value?.complete && darkCoverImg.value.naturalWidth > 0) {
+    sampleCoverImage(resolvedCoverDark.value, darkCoverImg.value)
+  }
+}
+
+watch([resolvedCover, resolvedCoverDark], () => {
+  void nextTick(checkCompleteCovers)
+})
+
+const bodyHeroSeedColor = computed<string | null>(
+  () =>
+    activeAccentColor.value ||
+    uiContext.value.resolveMediaMeta(activeCoverSrc.value)?.color ||
+    sampledCoverColors.value[activeCoverSrc.value] ||
+    null,
+)
+
+const mergedBackdropProps = computed<Record<string, unknown>>(() => ({
+  surface: 'backdrop',
+  ...(bodyHeroSeedColor.value ? { color: bodyHeroSeedColor.value } : {}),
+  ...(props.backdropProps ?? {}),
+}))
+
 const usesPageHero = computed(
   () =>
     resolvedType.value === 'split' ||
@@ -166,7 +259,7 @@ const pageHeroConfig = computed<ResolvedHero>(() => ({
   tagline: props.subtitle || undefined,
   background: props.coverBackground || undefined,
   fit: props.coverFit ?? 'cover',
-  color: false,
+  color: activeAccentColor.value || (hasCover.value ? 'auto' : false),
   pattern: resolvedPattern.value ?? 'none',
 }))
 const identityUrl = (url: string) => url
@@ -267,6 +360,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 <template>
   <header
+    ref="headerElRef"
     class="akari-article-header"
     :class="[
       `akari-article-header--type-${resolvedType}`,
@@ -294,6 +388,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
       :hero="pageHeroConfig"
       :title="props.title"
       :type="resolvedType as PageHeroType"
+      :scheme="effectiveScheme"
       :pattern="resolvedPattern"
       :backdrop="forwardedPageHeroBackdrop"
       :backdrop-props="props.backdropProps"
@@ -374,20 +469,24 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
         <div ref="mediaContainerRef" class="akari-article-header__media-inner">
           <img
             v-if="resolvedCover"
+            ref="lightCoverImg"
             class="akari-article-header__cover"
             :class="{ 'akari-article-header__cover--light': Boolean(resolvedCoverDark) }"
             :src="resolvedCover"
             :alt="props.title"
             loading="eager"
             :decoding="anchorsEnabled ? 'sync' : 'async'"
+            @load="onLightCoverLoad"
           />
           <img
             v-if="resolvedCoverDark"
+            ref="darkCoverImg"
             class="akari-article-header__cover akari-article-header__cover--dark"
             :src="resolvedCoverDark"
             :alt="props.title"
             loading="eager"
             :decoding="anchorsEnabled ? 'sync' : 'async'"
+            @load="onDarkCoverLoad"
           />
         </div>
       </div>

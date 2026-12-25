@@ -90,13 +90,140 @@ const HERO_DARK_SVG = svgDataUrl(`
 </svg>
 `)
 
+const HERO_EMERALD_LIGHT_SVG = svgDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="elbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C8F0D2"/>
+      <stop offset="55%" stop-color="#76C893"/>
+      <stop offset="100%" stop-color="#2D6A4F"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#elbg)"/>
+  <circle cx="470" cy="120" r="78" fill="#E8F9EC" opacity="0.72"/>
+  <path d="M0 290 Q180 205 360 275 T640 235 L640 420 L0 420 Z" fill="#2D6A4F" opacity="0.62"/>
+  <path d="M0 335 Q210 260 430 320 T640 285 L640 420 L0 420 Z" fill="#1B4332" opacity="0.84"/>
+</svg>
+`)
+
+const HERO_EMERALD_DARK_SVG = svgDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="edbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#081C15"/>
+      <stop offset="55%" stop-color="#1B4332"/>
+      <stop offset="100%" stop-color="#2D6A4F"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#edbg)"/>
+  <circle cx="470" cy="120" r="64" fill="#95D5B2" opacity="0.34"/>
+  <path d="M0 290 Q180 205 360 275 T640 235 L640 420 L0 420 Z" fill="#0E281F" opacity="0.72"/>
+  <path d="M0 335 Q210 260 430 320 T640 285 L640 420 L0 420 Z" fill="#071611" opacity="0.9"/>
+</svg>
+`)
+
+const HERO_TERRACOTTA_LIGHT_SVG = svgDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="tlbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE0D2"/>
+      <stop offset="55%" stop-color="#F2A07B"/>
+      <stop offset="100%" stop-color="#C8553D"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#tlbg)"/>
+  <circle cx="476" cy="126" r="76" fill="#FFF1EA" opacity="0.74"/>
+  <path d="M0 298 Q185 212 375 278 T640 242 L640 420 L0 420 Z" fill="#B6462F" opacity="0.6"/>
+  <path d="M0 338 Q220 262 440 324 T640 292 L640 420 L0 420 Z" fill="#7F2B1D" opacity="0.82"/>
+</svg>
+`)
+
+const HERO_TERRACOTTA_DARK_SVG = svgDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="tdbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2B120C"/>
+      <stop offset="55%" stop-color="#6B271A"/>
+      <stop offset="100%" stop-color="#A63F29"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#tdbg)"/>
+  <circle cx="476" cy="126" r="62" fill="#FFB59D" opacity="0.32"/>
+  <path d="M0 298 Q185 212 375 278 T640 242 L640 420 L0 420 Z" fill="#230E0A" opacity="0.72"/>
+  <path d="M0 338 Q220 262 440 324 T640 292 L640 420 L0 420 Z" fill="#170907" opacity="0.9"/>
+</svg>
+`)
+
+const HERO_OCEAN_LIGHT_SVG = svgDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="olbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C8F2F7"/>
+      <stop offset="55%" stop-color="#5AC1D0"/>
+      <stop offset="100%" stop-color="#006D77"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#olbg)"/>
+  <circle cx="478" cy="124" r="76" fill="#E8FAFC" opacity="0.72"/>
+  <path d="M0 296 Q190 210 380 280 T640 240 L640 420 L0 420 Z" fill="#006D77" opacity="0.6"/>
+  <path d="M0 336 Q220 266 440 326 T640 290 L640 420 L0 420 Z" fill="#004D56" opacity="0.82"/>
+</svg>
+`)
+
+const HERO_OCEAN_DARK_SVG = svgDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
+  <defs>
+    <linearGradient id="odbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#062228"/>
+      <stop offset="55%" stop-color="#004D56"/>
+      <stop offset="100%" stop-color="#0A6F7B"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#odbg)"/>
+  <circle cx="478" cy="124" r="64" fill="#83DCE7" opacity="0.34"/>
+  <path d="M0 296 Q190 210 380 280 T640 240 L640 420 L0 420 Z" fill="#08282E" opacity="0.72"/>
+  <path d="M0 336 Q220 266 440 326 T640 290 L640 420 L0 420 Z" fill="#04191D" opacity="0.9"/>
+</svg>
+`)
+
+type HeroImagePreset = 'purple' | 'emerald' | 'terracotta' | 'ocean'
+const HERO_IMAGES: Record<HeroImagePreset, { light: string; dark: string; alt: string }> = {
+  purple: {
+    light: HERO_LIGHT_SVG,
+    dark: HERO_DARK_SVG,
+    alt: 'Abstract layered hills in light and dark purple schemes',
+  },
+  emerald: {
+    light: HERO_EMERALD_LIGHT_SVG,
+    dark: HERO_EMERALD_DARK_SVG,
+    alt: 'Abstract botanical forest hills in light and dark emerald schemes',
+  },
+  terracotta: {
+    light: HERO_TERRACOTTA_LIGHT_SVG,
+    dark: HERO_TERRACOTTA_DARK_SVG,
+    alt: 'Abstract sunset hills in light and dark terracotta schemes',
+  },
+  ocean: {
+    light: HERO_OCEAN_LIGHT_SVG,
+    dark: HERO_OCEAN_DARK_SVG,
+    alt: 'Abstract coastal waves in light and dark ocean teal schemes',
+  },
+}
+
 // 1. PageHero & Pattern Light
 const heroType = ref('inherit')
 const heroPattern = ref<string>('dots')
 const heroFit = ref<'cover' | 'contain'>('cover')
+const heroImage = ref<HeroImagePreset>('purple')
 const heroBackdrop = ref<'none' | 'fluid'>('none')
 const heroFluidVariant = ref<FluidVariant>('silk')
 const heroFluidTexture = ref<FluidTexture>('none')
+const heroImageOptions = [
+  { value: 'purple', label: 'purple' },
+  { value: 'emerald', label: 'emerald' },
+  { value: 'terracotta', label: 'terracotta' },
+  { value: 'ocean', label: 'ocean' },
+]
 const heroBackdropOptions = [
   { value: 'none', label: 'none' },
   { value: 'fluid', label: 'fluid' },
@@ -120,16 +247,19 @@ const resolvedHeroType = computed<PageHeroType | undefined>(() =>
 const resolvedPattern = computed<AkariPatternName | null>(() =>
   heroPattern.value === 'none' ? null : (heroPattern.value as AkariPatternName),
 )
-const heroSpec = computed<ResolvedHero>(() => ({
-  src: HERO_LIGHT_SVG,
-  darkSrc: HERO_DARK_SVG,
-  alt: 'Abstract layered hills in light and dark schemes',
-  date: { text: 'December 23, 2026', datetime: '2026-12-23' },
-  tagline: 'Reusable hero layouts with reactive SVG patterns and scheme-aware imagery.',
-  fit: heroFit.value,
-  color: 'auto',
-  pattern: heroPattern.value === 'none' ? 'none' : (heroPattern.value as AkariPatternName),
-}))
+const heroSpec = computed<ResolvedHero>(() => {
+  const image = HERO_IMAGES[heroImage.value]
+  return {
+    src: image.light,
+    darkSrc: image.dark,
+    alt: image.alt,
+    date: { text: 'December 23, 2026', datetime: '2026-12-23' },
+    tagline: 'Reusable hero layouts with reactive SVG patterns and scheme-aware imagery.',
+    fit: heroFit.value,
+    color: 'auto',
+    pattern: heroPattern.value === 'none' ? 'none' : (heroPattern.value as AkariPatternName),
+  }
+})
 
 // 2. WavyDivider, LoadingBar & SocialIcon
 const dividerType = ref('inherit')
@@ -268,6 +398,13 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
           :options="['cover', 'contain']"
           compact
           @update:model-value="heroFit = $event as 'cover' | 'contain'"
+        />
+        <WbSelect
+          :model-value="heroImage"
+          label="hero image"
+          :options="heroImageOptions"
+          compact
+          @update:model-value="heroImage = $event as HeroImagePreset"
         />
         <WbSelect
           :model-value="heroBackdrop"

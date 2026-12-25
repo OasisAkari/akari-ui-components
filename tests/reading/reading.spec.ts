@@ -11,6 +11,7 @@ import {
   READING_LOCALES,
   ReadingFabs,
   TocRail,
+  extractDominantHex,
   findActiveHeading,
   focusHeading,
   formatHeroDate,
@@ -572,6 +573,132 @@ describe('PageHero', () => {
     expect(fromProp).toContain('data-type="minimal"')
     expect(fromProp).toContain('data-has-backdrop="true"')
     expect(fromProp).toContain('mock-fluid-backdrop')
+  })
+
+  it('extracts chromatic dominant colors and falls back gracefully on greyscale/empty buffers', () => {
+    const makeRgba = (pixels: Array<[number, number, number, number]>) =>
+      new Uint8ClampedArray(pixels.flat())
+
+    // Teal dominant with transparent and pure-white edges ignored
+    const tealBuf = makeRgba([
+      [0, 128, 128, 0],
+      [255, 255, 255, 255],
+      [252, 252, 252, 255],
+      [0, 140, 150, 255],
+      [10, 130, 140, 255],
+      [0, 150, 160, 255],
+    ])
+    expect(extractDominantHex(tealBuf)).toMatch(/^#0[0-9a-f][89a][0-9a-f][9a][0-9a-f]$/)
+
+    // Crimson dominant
+    const crimsonBuf = makeRgba([
+      [210, 30, 60, 255],
+      [200, 25, 55, 255],
+      [220, 35, 65, 255],
+    ])
+    const crimsonHex = extractDominantHex(crimsonBuf)!
+    expect(Number.parseInt(crimsonHex.slice(1, 3), 16)).toBeGreaterThan(180)
+    expect(Number.parseInt(crimsonHex.slice(3, 5), 16)).toBeLessThan(60)
+
+    // Green dominant
+    const greenBuf = makeRgba([
+      [34, 150, 68, 255],
+      [38, 160, 72, 255],
+      [30, 145, 64, 255],
+    ])
+    const greenHex = extractDominantHex(greenBuf)!
+    expect(Number.parseInt(greenHex.slice(3, 5), 16)).toBeGreaterThan(130)
+    expect(Number.parseInt(greenHex.slice(1, 3), 16)).toBeLessThan(60)
+
+    // Greyscale fallback
+    const greyBuf = makeRgba([
+      [120, 120, 120, 255],
+      [140, 140, 140, 255],
+    ])
+    expect(extractDominantHex(greyBuf)).toBe('#828282')
+
+    // All transparent / empty -> null
+    expect(extractDominantHex(new Uint8ClampedArray([]))).toBeNull()
+    expect(extractDominantHex(makeRgba([[255, 0, 0, 0]]))).toBeNull()
+  })
+
+  it('keeps pattern layers alongside backdrop and passes seed color and grid: 0', async () => {
+    const captured: Array<Record<string, unknown>> = []
+    const MockFluidBackdrop = defineComponent({
+      inheritAttrs: false,
+      props: {
+        surface: { type: String, default: undefined },
+        color: { type: String, default: undefined },
+        grid: { type: Number, default: undefined },
+      },
+      setup(props, { attrs }) {
+        captured.push({ surface: props.surface, color: props.color, grid: props.grid, class: attrs.class })
+        return () => h('div', { class: ['mock-fluid-backdrop', attrs.class] })
+      },
+    })
+
+    // 1. Explicit hero.color + pattern='dots' + backdrop='fluid'
+    const coloredHero = resolveHero(
+      { hero: { image: '/c.png', color: '#006874', pattern: 'dots', backdrop: 'fluid' } },
+      'en',
+    )!
+    const withColor = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ fluid: MockFluidBackdrop })
+            return () => h(PageHero, { hero: coloredHero, title: 'Colored Fluid' })
+          },
+        }),
+      ),
+    )
+    expect(withColor).toContain('mock-fluid-backdrop')
+    expect(withColor).toContain('--akari-media-color:#006874')
+    expect(withColor).toMatch(/akari-page-hero__text-plate[\s\S]*akari-page-hero__pattern[\s\S]*data-akari-pattern-layer/)
+    expect(withColor).toMatch(/akari-page-hero__media[\s\S]*akari-page-hero__pattern[\s\S]*data-akari-pattern-layer/)
+    expect(withColor).toContain('akari-page-hero__light')
+    expect(captured.at(-1)).toMatchObject({ surface: 'backdrop', color: '#006874', grid: 0 })
+
+    // 2. Color from resolveMediaMeta when hero.color is 'auto'
+    const fromMeta = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ fluid: MockFluidBackdrop })
+            provideUiContext({
+              resolveMediaMeta: (s) => (s === '/l.png' ? { color: '#2b7a78' } : null),
+            })
+            return () =>
+              h(
+                defineComponent({
+                  render: () => h(PageHero, { hero, title: 'Meta Color', backdrop: 'fluid' }),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(fromMeta).toContain('--akari-media-color:#2b7a78')
+    expect(captured.at(-1)).toMatchObject({ surface: 'backdrop', color: '#2b7a78', grid: 0 })
+
+    // 3. hero.color === false omits color and root --akari-media-color
+    const noColorHero = resolveHero(
+      { hero: { image: '/c.png', color: false, pattern: 'none', backdrop: 'fluid' } },
+      'en',
+    )!
+    const withoutColor = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ fluid: MockFluidBackdrop })
+            return () => h(PageHero, { hero: noColorHero, title: 'No Color' })
+          },
+        }),
+      ),
+    )
+    expect(withoutColor).not.toContain('--akari-media-color')
+    expect(captured.at(-1)?.color).toBeUndefined()
+    expect(captured.at(-1)?.grid).toBeUndefined()
   })
 })
 

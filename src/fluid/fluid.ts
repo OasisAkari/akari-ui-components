@@ -176,6 +176,54 @@ function deriveFluidTone(
   return oklchToRgb(targetL, scaledC, hueRad);
 }
 
+/**
+ * Derives a complete `FluidTokens` set from a single sRGB seed colour using
+ * OKLCH lightness/chroma roles so backdrops can follow an image or accent hue.
+ */
+export function fluidTokensFromSeed(
+  seed: FluidRgb,
+  scheme: FluidScheme,
+  baseTokens?: FluidTokens,
+): FluidTokens {
+  const [, a, b] = rgbToOklab(seed);
+  const C = Math.hypot(a, b);
+  const h = Math.atan2(b, a);
+  const h3 = h + 60 * DEG_TO_RAD;
+  const isAchromatic = C < ACHROMATIC_CHROMA_CUTOFF;
+  const ch = (scale: number, maxC: number): number =>
+    isAchromatic ? 0 : Math.min(maxC, C * scale);
+
+  if (scheme === "dark") {
+    return {
+      primary: oklchToRgb(0.81, ch(0.82, 0.125), h),
+      primaryContainer: oklchToRgb(0.39, ch(0.78, 0.13), h),
+      secondary: oklchToRgb(0.82, ch(0.34, 0.05), h),
+      secondaryContainer: oklchToRgb(0.33, ch(0.32, 0.05), h),
+      tertiary: oklchToRgb(0.84, ch(0.58, 0.092), h3),
+      tertiaryContainer: oklchToRgb(0.4, ch(0.58, 0.095), h3),
+      surface: oklchToRgb(0.16, ch(0.09, 0.012), h),
+      surfaceContainer: oklchToRgb(0.24, ch(0.13, 0.018), h),
+      onSurface:
+        baseTokens?.onSurface ??
+        (isAchromatic ? oklchToRgb(0.91, 0, 0) : FLUID_FALLBACK_TOKENS.dark.onSurface),
+    };
+  }
+
+  return {
+    primary: oklchToRgb(0.49, ch(0.95, 0.16), h),
+    primaryContainer: oklchToRgb(0.91, ch(0.48, 0.075), h),
+    secondary: oklchToRgb(0.49, ch(0.36, 0.055), h),
+    secondaryContainer: oklchToRgb(0.91, ch(0.28, 0.045), h),
+    tertiary: oklchToRgb(0.5, ch(0.68, 0.115), h3),
+    tertiaryContainer: oklchToRgb(0.91, ch(0.4, 0.062), h3),
+    surface: oklchToRgb(0.99, ch(0.07, 0.008), h),
+    surfaceContainer: oklchToRgb(0.95, ch(0.13, 0.016), h),
+    onSurface:
+      baseTokens?.onSurface ??
+      (isAchromatic ? oklchToRgb(0.22, 0, 0) : FLUID_FALLBACK_TOKENS.light.onSurface),
+  };
+}
+
 /** Blends between two colours; `amount` is clamped, as `mix` does in GLSL. */
 export function mixFluid(from: FluidRgb, to: FluidRgb, amount: number): FluidRgb {
   const t = Math.min(1, Math.max(0, amount));
