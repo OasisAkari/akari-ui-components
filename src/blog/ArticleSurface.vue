@@ -235,6 +235,8 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 .akari-article-surface--type-luminous .akari-article-surface__plate {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-rim-x: inherit;
+  --akari-light-rim-y: inherit;
   --akari-light-rx: inherit;
   --akari-light-ry: inherit;
   --akari-light-soft: inherit;

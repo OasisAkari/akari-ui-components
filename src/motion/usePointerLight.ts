@@ -42,6 +42,15 @@ export const DEFAULT_LIGHT_PROXIMITY_PX = 88
 /** Default outer radius of the continuous world-space soft glow field (`420×420`). */
 export const DEFAULT_SOFT_RADIUS_PX = 210
 
+/** Default velocity-gated fade-out duration (ms) for fast container edge rim sweeps. */
+export const DEFAULT_RIM_FADE_MS = 240
+
+/** Pointer speed (px/s) at or below which edge rim sweeps track with zero fade-out buffer. */
+export const DEFAULT_RIM_SLOW_SPEED_PX_S = 500
+
+/** Pointer speed (px/s) at or above which edge rim sweeps use the full fade-out buffer. */
+export const DEFAULT_RIM_FAST_SPEED_PX_S = 1200
+
 const RECT_CACHE_MAX_AGE_MS = 200
 const COLOR_CACHE_MAX_AGE_MS = 2000
 
@@ -208,11 +217,19 @@ export interface PointerLightOptions {
   softRadiusPx?: number
   /** Smooth fade-out duration in ms when the pointer leaves the container (`0` resets synchronously). Defaults to `160`. */
   leaveDecayMs?: number
+  /** Fade-out buffer duration in ms for fast container edge rim sweeps (`0` disables). Defaults to `240`. */
+  rimFadeMs?: number
+  /** Pointer speed in px/s at or below which rim sweeps use zero fade-out buffer. Defaults to `500`. */
+  rimSlowSpeedPxPerSec?: number
+  /** Pointer speed in px/s at or above which rim sweeps use the full fade-out buffer. Defaults to `1200`. */
+  rimFastSpeedPxPerSec?: number
 }
 
 interface WrittenLight {
   x?: number
   y?: number
+  rimX?: number
+  rimY?: number
   rx?: number
   ry?: number
   soft?: number
@@ -224,6 +241,20 @@ interface WrittenLight {
   opacity?: number
   bleed?: string
   bleedMix?: number
+}
+
+interface RimState {
+  value: number
+  target: number
+  rimX: number
+  rimY: number
+  rx: number
+  ry: number
+  ex: number
+  ey: number
+  fadeStartValue: number
+  fadeStartAt: number
+  fadeDurationMs: number
 }
 
 /**
@@ -242,6 +273,12 @@ export function usePointerLight(
   const proximityPx = Math.max(0, options?.proximityPx ?? DEFAULT_LIGHT_PROXIMITY_PX)
   const softRadiusPx = Math.max(0, options?.softRadiusPx ?? DEFAULT_SOFT_RADIUS_PX)
   const leaveDecayMs = Math.max(0, options?.leaveDecayMs ?? 160)
+  const rimFadeMs = Math.max(0, options?.rimFadeMs ?? DEFAULT_RIM_FADE_MS)
+  const rimSlowSpeed = Math.max(0, options?.rimSlowSpeedPxPerSec ?? DEFAULT_RIM_SLOW_SPEED_PX_S)
+  const rimFastSpeed = Math.max(
+    rimSlowSpeed + 1,
+    options?.rimFastSpeedPxPerSec ?? DEFAULT_RIM_FAST_SPEED_PX_S,
+  )
   const maxReach = Math.max(proximityPx, softRadiusPx)
   const softFullPx = softRadiusPx * (150 / 210)
 
@@ -257,12 +294,15 @@ export function usePointerLight(
   let frame = 0
   let decayFrame = 0
   let decayStartAt = -1
+  let rimTrailFrame = 0
   let settleRampFrame = 0
   let settleRampStartAt = -1
   let settleRampDurationMs = 0
   let settleGain = 1
   let wasLightSettling = false
   let pointer: { target: Element; x: number; y: number } | null = null
+  let prevPointer: { x: number; y: number; at: number } | null = null
+  let pointerSpeed = 0
   let lastClientPos: { x: number; y: number } | null = null
   let pointerInsideScope = false
   let attached: HTMLElement | null = null
@@ -272,6 +312,7 @@ export function usePointerLight(
   const colorCache = new Map<HTMLElement, { color: OklabColor | null; readAt: number }>()
   const litSet = new Set<HTMLElement>()
   const hoveredSet = new Set<HTMLElement>()
+  const rimStates = new Map<HTMLElement, RimState>()
   const decaySnapshots = new Map<HTMLElement, DecaySnapshot>()
   const lastWritten = new WeakMap<HTMLElement, WrittenLight>()
   let rectsDirty = true
@@ -319,11 +360,22 @@ export function usePointerLight(
   }
 
   function resetRimIntensity(element: HTMLElement): void {
+    rimStates.delete(element)
     element.removeAttribute(LIT_ACTIVE_ATTRIBUTE)
     element.style.setProperty('--akari-light-alpha', '0%')
     element.style.setProperty('--akari-light-mid', '0%')
     element.style.setProperty('--akari-light-sheen', '0%')
     element.style.setProperty('--akari-light-opacity', '0')
+    const prev = lastWritten.get(element)
+    if (prev) {
+      lastWritten.set(element, {
+        ...prev,
+        alpha: 0,
+        mid: 0,
+        sheen: 0,
+        opacity: 0,
+      })
+    }
   }
 
   function resetLightIntensity(element: HTMLElement): void {
@@ -332,6 +384,103 @@ export function usePointerLight(
     element.style.setProperty('--akari-light-soft', '0')
     element.style.setProperty('--akari-light-bleed-mix', '0%')
     lastWritten.delete(element)
+  }
+
+  function cancelRimTrails(): void {
+    if (rimTrailFrame && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rimTrailFrame)
+    }
+    rimTrailFrame = 0
+  }
+
+  function resetPointerVelocity(): void {
+    prevPointer = null
+    pointerSpeed = 0
+  }
+
+  function writeRim(element: HTMLElement, state: RimState): void {
+    const prev = lastWritten.get(element) ?? {}
+    const style = element.style
+    const alpha = Math.round(state.value * 38)
+    const mid = Math.round(state.value * 24)
+    const sheen = Math.round(state.value * 100) / 10
+    const opacity = Math.round(state.value * 100) / 100
+
+    if (prev.rimX !== state.rimX) style.setProperty('--akari-light-rim-x', `${state.rimX}px`)
+    if (prev.rimY !== state.rimY) style.setProperty('--akari-light-rim-y', `${state.rimY}px`)
+    if (prev.rx !== state.rx) style.setProperty('--akari-light-rx', `${state.rx}px`)
+    if (prev.ry !== state.ry) style.setProperty('--akari-light-ry', `${state.ry}px`)
+    if (prev.ex !== state.ex) style.setProperty('--akari-light-edge-x', `${state.ex}px`)
+    if (prev.ey !== state.ey) style.setProperty('--akari-light-edge-y', `${state.ey}px`)
+    if (prev.alpha !== alpha) style.setProperty('--akari-light-alpha', `${alpha}%`)
+    if (prev.mid !== mid) style.setProperty('--akari-light-mid', `${mid}%`)
+    if (prev.sheen !== sheen) style.setProperty('--akari-light-sheen', `${sheen.toFixed(1)}%`)
+    if (prev.opacity !== opacity) style.setProperty('--akari-light-opacity', `${opacity}`)
+
+    if (!element.hasAttribute(LIT_ACTIVE_ATTRIBUTE)) {
+      element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
+    }
+    lastWritten.set(element, {
+      ...prev,
+      rimX: state.rimX,
+      rimY: state.rimY,
+      rx: state.rx,
+      ry: state.ry,
+      ex: state.ex,
+      ey: state.ey,
+      alpha,
+      mid,
+      sheen,
+      opacity,
+    })
+  }
+
+  function stepRimTrails(frameNow: number): void {
+    rimTrailFrame = 0
+    if (isLightSuppressed() || rimFadeMs <= 0 || prefersReducedMotion()) {
+      clearLit()
+      return
+    }
+    const now =
+      typeof frameNow === 'number' && Number.isFinite(frameNow)
+        ? frameNow
+        : typeof performance !== 'undefined'
+          ? performance.now()
+          : Date.now()
+    let hasActiveTrails = false
+    for (const [element, state] of Array.from(rimStates.entries())) {
+      if (!element.isConnected || !tracked.has(element)) {
+        litSet.delete(element)
+        resetRimIntensity(element)
+        continue
+      }
+      if (state.fadeDurationMs <= 0) continue
+      const p = Math.min(1, Math.max(0, (now - state.fadeStartAt) / state.fadeDurationMs))
+      const rem = 1 - p
+      const decayed = state.fadeStartValue * rem * rem
+      if (decayed <= state.target) {
+        state.fadeDurationMs = 0
+        state.value = state.target
+        if (state.target <= 0.004) {
+          litSet.delete(element)
+          resetRimIntensity(element)
+        } else {
+          writeRim(element, state)
+        }
+        continue
+      }
+      if (decayed <= 0.004) {
+        litSet.delete(element)
+        resetRimIntensity(element)
+        continue
+      }
+      state.value = decayed
+      writeRim(element, state)
+      hasActiveTrails = true
+    }
+    if (hasActiveTrails && !frame && !decayFrame && typeof requestAnimationFrame === 'function') {
+      rimTrailFrame = requestAnimationFrame(stepRimTrails)
+    }
   }
 
   function cancelDecay(): void {
@@ -427,6 +576,8 @@ export function usePointerLight(
         frame = 0
       }
       cancelDecay()
+      cancelRimTrails()
+      resetPointerVelocity()
       if (settleRampFrame && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(settleRampFrame)
         settleRampFrame = 0
@@ -485,10 +636,12 @@ export function usePointerLight(
   }
 
   function clearLit(): void {
-    const active = new Set<HTMLElement>([...hoveredSet, ...litSet])
+    cancelRimTrails()
+    const active = new Set<HTMLElement>([...hoveredSet, ...litSet, ...rimStates.keys()])
     for (const element of active) {
       resetLightIntensity(element)
     }
+    rimStates.clear()
     hoveredSet.clear()
     litSet.clear()
   }
@@ -533,6 +686,7 @@ export function usePointerLight(
 
   function startDecay(): void {
     cancelDecay()
+    cancelRimTrails()
     const active = new Set<HTMLElement>([...hoveredSet, ...litSet])
     if (
       leaveDecayMs <= 0 ||
@@ -724,7 +878,7 @@ export function usePointerLight(
     lastRectReadAt = now
   }
 
-  function apply(): void {
+  function apply(frameNow?: number): void {
     frame = 0
     if (!pointer || isLightSuppressed()) return
     const { target, x, y } = pointer
@@ -747,9 +901,40 @@ export function usePointerLight(
       }
     }
 
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const now =
+      typeof frameNow === 'number' && Number.isFinite(frameNow)
+        ? frameNow
+        : typeof performance !== 'undefined'
+          ? performance.now()
+          : Date.now()
     if (rectsDirty || now - lastRectReadAt > RECT_CACHE_MAX_AGE_MS) {
       refreshRects(now)
+    }
+
+    if (prevPointer) {
+      const dt = now - prevPointer.at
+      if (dt > 0) {
+        const instantSpeed =
+          Math.hypot(x - prevPointer.x, y - prevPointer.y) * (1000 / Math.max(dt, 4))
+        if (dt > 180) {
+          pointerSpeed = instantSpeed
+        } else if (instantSpeed >= pointerSpeed) {
+          pointerSpeed = instantSpeed
+        } else {
+          const decay = Math.exp(-dt / 80)
+          pointerSpeed = pointerSpeed * decay + instantSpeed * (1 - decay)
+        }
+      }
+    }
+    prevPointer = { x, y, at: now }
+
+    let fastFactor = 0
+    if (rimFadeMs > 0 && !prefersReducedMotion() && pointerSpeed > rimSlowSpeed) {
+      const u = Math.min(
+        1,
+        Math.max(0, (pointerSpeed - rimSlowSpeed) / Math.max(1, rimFastSpeed - rimSlowSpeed)),
+      )
+      fastFactor = u * u * (3 - 2 * u)
     }
 
     const vw = typeof window !== 'undefined' ? window.innerWidth : 0
@@ -872,14 +1057,10 @@ export function usePointerLight(
       }
 
       if (soft <= 0.004 && rawEdge <= 0.004) {
-        if (hoveredSet.has(element) || litSet.has(element)) {
-          resetLightIntensity(element)
-        } else {
-          const prev = lastWritten.get(element) ?? {}
-          if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
-          if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
-          lastWritten.set(element, { ...prev, x: lx, y: ly })
-        }
+        const prev = lastWritten.get(element) ?? {}
+        if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
+        if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
+        lastWritten.set(element, { ...prev, x: lx, y: ly })
         continue
       }
 
@@ -921,6 +1102,129 @@ export function usePointerLight(
     const edgeScale = totalEdge > 1 ? 1 / totalEdge : 1
     const nextLit = new Set<HTMLElement>()
     const nextHovered = new Set<HTMLElement>()
+    const handledRim = new Set<HTMLElement>()
+    let hasActiveTrails = false
+
+    const applyRimTransition = (
+      element: HTMLElement,
+      targetEdge: number,
+      lx: number,
+      ly: number,
+      rx: number,
+      ry: number,
+      ex: number,
+      ey: number,
+    ): boolean => {
+      handledRim.add(element)
+      const prevState = rimStates.get(element)
+      if (!prevState && targetEdge <= 0.004) {
+        if (litSet.has(element)) {
+          resetRimIntensity(element)
+        }
+        return false
+      }
+
+      const state: RimState = prevState ?? {
+        value: 0,
+        target: targetEdge,
+        rimX: lx,
+        rimY: ly,
+        rx,
+        ry,
+        ex,
+        ey,
+        fadeStartValue: 0,
+        fadeStartAt: 0,
+        fadeDurationMs: 0,
+      }
+      state.target = targetEdge
+      state.rx = rx
+      state.ry = ry
+      state.ex = ex
+      state.ey = ey
+
+      if (targetEdge >= state.value && targetEdge > 0.004) {
+        state.value = targetEdge
+        state.rimX = lx
+        state.rimY = ly
+        state.fadeDurationMs = 0
+        rimStates.set(element, state)
+        writeRim(element, state)
+        return true
+      }
+
+      if (targetEdge < state.value) {
+        if (
+          (fastFactor === 0 && state.fadeDurationMs <= 0) ||
+          rimFadeMs <= 0 ||
+          prefersReducedMotion()
+        ) {
+          state.fadeDurationMs = 0
+          state.value = targetEdge
+          state.rimX = lx
+          state.rimY = ly
+          if (targetEdge <= 0.004) {
+            resetRimIntensity(element)
+            return false
+          }
+          rimStates.set(element, state)
+          writeRim(element, state)
+          return true
+        }
+
+        if (state.fadeDurationMs <= 0) {
+          state.fadeStartValue = state.value
+          state.fadeStartAt = now
+          state.fadeDurationMs = rimFadeMs * fastFactor
+        }
+        const p =
+          state.fadeDurationMs > 0
+            ? Math.min(1, Math.max(0, (now - state.fadeStartAt) / state.fadeDurationMs))
+            : 1
+        const rem = 1 - p
+        const decayed = state.fadeStartValue * rem * rem
+
+        if (decayed <= targetEdge) {
+          state.fadeDurationMs = 0
+          state.value = targetEdge
+          state.rimX = lx
+          state.rimY = ly
+          if (targetEdge <= 0.004) {
+            resetRimIntensity(element)
+            return false
+          }
+          rimStates.set(element, state)
+          writeRim(element, state)
+          return true
+        }
+
+        if (decayed <= 0.004) {
+          resetRimIntensity(element)
+          return false
+        }
+
+        state.value = decayed
+        if (targetEdge > 0.004) {
+          const pull = 0.15 * (targetEdge / decayed)
+          state.rimX = Math.round((state.rimX + (lx - state.rimX) * pull) * 2) / 2
+          state.rimY = Math.round((state.rimY + (ly - state.rimY) * pull) * 2) / 2
+        }
+        rimStates.set(element, state)
+        writeRim(element, state)
+        hasActiveTrails = true
+        return true
+      }
+
+      if (targetEdge <= 0.004) {
+        resetRimIntensity(element)
+        return false
+      }
+      state.rimX = lx
+      state.rimY = ly
+      rimStates.set(element, state)
+      writeRim(element, state)
+      return true
+    }
 
     for (const candidate of candidates) {
       const { element, lx, ly, rawLx, rawLy, W, H, rx, ry, rCorner, vx, vy, vLen, rawEdge } =
@@ -985,23 +1289,14 @@ export function usePointerLight(
         style.setProperty('--akari-light-soft', '0')
       }
 
-      if (edgeEased <= 0.004) {
-        if (litSet.has(element)) {
-          resetRimIntensity(element)
-        }
-        lastWritten.set(element, {
-          x: lx,
-          y: ly,
-          soft: soft > 0.004 ? soft : 0,
-          alpha: 0,
-          mid: 0,
-          sheen: 0,
-          opacity: 0,
-          bleed,
-          bleedMix,
-        })
-        continue
-      }
+      lastWritten.set(element, {
+        ...prev,
+        x: lx,
+        y: ly,
+        soft: soft > 0.004 ? soft : 0,
+        bleed,
+        bleedMix,
+      })
 
       const nx = vLen > 1e-4 ? vx / vLen : 0
       const ny = vLen > 1e-4 ? vy / vLen : -1
@@ -1009,53 +1304,63 @@ export function usePointerLight(
       const cyCard = Math.min(Math.max(rawLy, rCorner), H - rCorner)
       const ex = Math.round((cxCard + nx * rCorner) * 2) / 2
       const ey = Math.round((cyCard + ny * rCorner) * 2) / 2
-      const alpha = Math.round(edgeEased * 38)
-      const mid = Math.round(edgeEased * 24)
-      const sheen = Math.round(edgeEased * 100) / 10
-      const opacity = Math.round(edgeEased * 100) / 100
-
-      if (prev.rx !== rx) style.setProperty('--akari-light-rx', `${rx}px`)
-      if (prev.ry !== ry) style.setProperty('--akari-light-ry', `${ry}px`)
-      if (prev.ex !== ex) style.setProperty('--akari-light-edge-x', `${ex}px`)
-      if (prev.ey !== ey) style.setProperty('--akari-light-edge-y', `${ey}px`)
-      if (prev.alpha !== alpha) style.setProperty('--akari-light-alpha', `${alpha}%`)
-      if (prev.mid !== mid) style.setProperty('--akari-light-mid', `${mid}%`)
-      if (prev.sheen !== sheen) style.setProperty('--akari-light-sheen', `${sheen.toFixed(1)}%`)
-      if (prev.opacity !== opacity) style.setProperty('--akari-light-opacity', `${opacity}`)
-
-      if (!litSet.has(element)) {
-        element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
-      }
-      lastWritten.set(element, {
-        x: lx,
-        y: ly,
+      const active = applyRimTransition(
+        element,
+        edgeEased > 0.004 ? edgeEased : 0,
+        lx,
+        ly,
         rx,
         ry,
-        soft: soft > 0.004 ? soft : 0,
         ex,
         ey,
-        alpha,
-        mid,
-        sheen,
-        opacity,
-        bleed,
-        bleedMix,
-      })
-      nextLit.add(element)
+      )
+      if (active) {
+        nextLit.add(element)
+      }
     }
 
     for (const element of litSet) {
-      if (!nextLit.has(element)) {
-        if (nextHovered.has(element)) {
-          resetRimIntensity(element)
+      if (handledRim.has(element)) continue
+      const state = rimStates.get(element)
+      const box = rectCache.get(element)
+      if (box) {
+        const prev = lastWritten.get(element) ?? {}
+        const lx = Math.round((x - box.left) * 2) / 2
+        const ly = Math.round((y - box.top) * 2) / 2
+        if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
+        if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
+        lastWritten.set(element, { ...prev, x: lx, y: ly })
+      }
+      if (!state) {
+        resetRimIntensity(element)
+        continue
+      }
+      const active = applyRimTransition(
+        element,
+        0,
+        state.rimX,
+        state.rimY,
+        state.rx,
+        state.ry,
+        state.ex,
+        state.ey,
+      )
+      if (active) {
+        nextLit.add(element)
+      }
+    }
+
+    for (const element of hoveredSet) {
+      if (!nextHovered.has(element)) {
+        if (nextLit.has(element)) {
+          element.removeAttribute(LIT_HOVER_ATTRIBUTE)
+          element.style.setProperty('--akari-light-soft', '0')
+          element.style.setProperty('--akari-light-bleed-mix', '0%')
+          const prev = lastWritten.get(element) ?? {}
+          lastWritten.set(element, { ...prev, soft: 0, bleedMix: 0 })
         } else {
           resetLightIntensity(element)
         }
-      }
-    }
-    for (const element of hoveredSet) {
-      if (!nextHovered.has(element)) {
-        resetLightIntensity(element)
       }
     }
     litSet.clear()
@@ -1065,6 +1370,12 @@ export function usePointerLight(
     hoveredSet.clear()
     for (const element of nextHovered) {
       hoveredSet.add(element)
+    }
+
+    if (hasActiveTrails && !frame && !decayFrame && typeof requestAnimationFrame === 'function') {
+      if (!rimTrailFrame) {
+        rimTrailFrame = requestAnimationFrame(stepRimTrails)
+      }
     }
   }
 
@@ -1115,6 +1426,7 @@ export function usePointerLight(
     } else {
       lastClientPos = null
       pointerInsideScope = false
+      resetPointerVelocity()
       cancelDecay()
       cancelSettleRamp()
       clearLit()
@@ -1146,6 +1458,7 @@ export function usePointerLight(
     }
     if (isLightSuppressed()) return
     cancelDecay()
+    cancelRimTrails()
     pointer = { target: event.target, x: event.clientX, y: event.clientY }
     if (!frame && typeof requestAnimationFrame === 'function') {
       frame = requestAnimationFrame(apply)
@@ -1162,11 +1475,13 @@ export function usePointerLight(
       return
     }
     pointerInsideScope = false
+    resetPointerVelocity()
     if (frame && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(frame)
       frame = 0
     }
     cancelSettleRamp()
+    cancelRimTrails()
     pointer = null
     startDecay()
   }
@@ -1183,6 +1498,7 @@ export function usePointerLight(
         prev.removeAttribute(LIGHT_SCOPE_ATTRIBUTE)
         cancelDecay()
         cancelSettleRamp()
+        resetPointerVelocity()
         pointerInsideScope = false
         lastClientPos = null
         wasLightSettling = false
@@ -1219,6 +1535,7 @@ export function usePointerLight(
     }
     cancelDecay()
     cancelSettleRamp()
+    resetPointerVelocity()
     pointerInsideScope = false
     lastClientPos = null
     wasLightSettling = false

@@ -434,6 +434,8 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 .link-card--surface-luminous .link-card__media {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-rim-x: inherit;
+  --akari-light-rim-y: inherit;
   --akari-light-rx: inherit;
   --akari-light-ry: inherit;
   --akari-light-soft: inherit;
@@ -537,6 +539,8 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 .link-card--surface-luminous[data-akari-lit-active] .link-card__media::after {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-rim-x: inherit;
+  --akari-light-rim-y: inherit;
   --akari-light-rx: inherit;
   --akari-light-ry: inherit;
   --akari-light-alpha: inherit;
@@ -580,8 +584,8 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
       color-mix(in oklab, var(--md-sys-color-shadow, #000) 12%, transparent) 100%
     );
   background-position:
-    calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15),
+    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15),
     0 0;
   background-size:
     calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3),

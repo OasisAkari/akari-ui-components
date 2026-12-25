@@ -531,6 +531,8 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__text[data-akari-lit-active]::before {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-rim-x: inherit;
+  --akari-light-rim-y: inherit;
   --akari-light-rx: inherit;
   --akari-light-ry: inherit;
   --akari-light-opacity: inherit;
@@ -562,8 +564,8 @@ watch([src, darkSrc], async () => {
       color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
       transparent 100%
     )
-    calc(var(--akari-light-x, -999px) + 3px - var(--akari-light-rx, 136px) * 1.05)
-    calc(var(--akari-light-y, -999px) + 3px - var(--akari-light-ry, 136px) * 1.05) /
+    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 3px - var(--akari-light-rx, 136px) * 1.05)
+    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 3px - var(--akari-light-ry, 136px) * 1.05) /
     calc(var(--akari-light-rx, 136px) * 2.1)
     calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
 }
@@ -579,8 +581,8 @@ watch([src, darkSrc], async () => {
       color-mix(in oklab, var(--akari-energy-base) 6%, transparent) 76%,
       transparent 100%
     )
-    calc(var(--akari-light-x, -999px) + 3px - var(--akari-light-rx, 136px) * 1.05)
-    calc(var(--akari-light-y, -999px) + 3px - var(--akari-light-ry, 136px) * 1.05) /
+    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 3px - var(--akari-light-rx, 136px) * 1.05)
+    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 3px - var(--akari-light-ry, 136px) * 1.05) /
     calc(var(--akari-light-rx, 136px) * 2.1)
     calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
 }
@@ -595,6 +597,8 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-rim-x: inherit;
+  --akari-light-rim-y: inherit;
   --akari-light-rx: inherit;
   --akari-light-ry: inherit;
   --akari-light-soft: inherit;
@@ -713,8 +717,8 @@ watch([src, darkSrc], async () => {
       color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
       color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+    ) calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
       calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
       no-repeat border-box,
     linear-gradient(
@@ -759,8 +763,8 @@ watch([src, darkSrc], async () => {
       color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-mid, 0%) * 0.8), transparent) 48%,
       color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-sheen, 0%) * 0.8), transparent) 74%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+    ) calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
       calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
       no-repeat border-box,
     linear-gradient(
@@ -864,8 +868,8 @@ watch([src, darkSrc], async () => {
       color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
       color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+    ) calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
       calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
       no-repeat border-box,
     linear-gradient(
@@ -911,8 +915,8 @@ watch([src, darkSrc], async () => {
       color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-mid, 0%) * 0.8), transparent) 48%,
       color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-sheen, 0%) * 0.8), transparent) 74%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+    ) calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
       calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
       no-repeat border-box,
     linear-gradient(
@@ -1131,6 +1135,8 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-type='aurora'] .akari-page-hero__media::after {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-rim-x: inherit;
+  --akari-light-rim-y: inherit;
   --akari-light-rx: inherit;
   --akari-light-ry: inherit;
   --akari-light-alpha: inherit;
@@ -1203,8 +1209,8 @@ watch([src, darkSrc], async () => {
       color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-mid, 0%) * 0.8), transparent) 48%,
       color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-sheen, 0%) * 0.8), transparent) 74%,
       transparent 100%
-    ) calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+    ) calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
       calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3) no-repeat,
     var(--_media-bevel);
 }

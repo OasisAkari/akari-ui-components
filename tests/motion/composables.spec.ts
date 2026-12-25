@@ -4,6 +4,9 @@ import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_LIT_SELECTOR,
+  DEFAULT_RIM_FADE_MS,
+  DEFAULT_RIM_FAST_SPEED_PX_S,
+  DEFAULT_RIM_SLOW_SPEED_PX_S,
   DEFAULT_SOFT_RADIUS_PX,
   LIGHT_SCOPE_ATTRIBUTE,
   LIGHT_SETTLE_ATTRIBUTE,
@@ -133,6 +136,7 @@ describe('usePointerLight', () => {
             selector: '[data-custom-lit]',
             hoverAttribute: 'data-custom-hover',
             leaveDecayMs: 0,
+            rimFadeMs: 0,
           })
           return () =>
             h('div', { ref: surface }, [
@@ -231,10 +235,35 @@ describe('usePointerLight', () => {
   })
 
   it('deactivates edge rim sweep in the deep interior of a large surface', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
 
     const surface = ref<HTMLElement | null>(null)
@@ -244,7 +273,7 @@ describe('usePointerLight', () => {
     const app = createApp(
       defineComponent({
         setup() {
-          usePointerLight(surface)
+          usePointerLight(surface, { rimFadeMs: 0 })
           return () =>
             h('div', { ref: surface }, [h('div', { ref: big, 'data-akari-lit': 'custom' })])
         },
@@ -386,10 +415,35 @@ describe('usePointerLight', () => {
   })
 
   it('conserves total luminous flux when pointer sits between multiple adjacent cards', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
 
     const surface = ref<HTMLElement | null>(null)
@@ -445,10 +499,35 @@ describe('usePointerLight', () => {
   })
 
   it('scales rim spot axes and trigger reach proportionally on narrow strip containers', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
 
     const surface = ref<HTMLElement | null>(null)
@@ -458,7 +537,7 @@ describe('usePointerLight', () => {
     const app = createApp(
       defineComponent({
         setup() {
-          usePointerLight(surface)
+          usePointerLight(surface, { rimFadeMs: 0 })
           return () =>
             h('div', { ref: surface }, [h('div', { ref: strip, 'data-akari-lit': 'custom' })])
         },
@@ -508,10 +587,35 @@ describe('usePointerLight', () => {
   })
 
   it('ramps rim sweep smoothly without sudden jumps near edges or across nested child borders', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
 
     const surface = ref<HTMLElement | null>(null)
@@ -522,7 +626,7 @@ describe('usePointerLight', () => {
     const app = createApp(
       defineComponent({
         setup() {
-          usePointerLight(surface)
+          usePointerLight(surface, { rimFadeMs: 0 })
           return () =>
             h('div', { ref: surface }, [
               h('div', { ref: outer, 'data-akari-lit': 'custom' }, [
@@ -624,10 +728,35 @@ describe('usePointerLight', () => {
   })
 
   it('blends distinct adjacent surface colors via OKLab and caches computed color reads', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
 
     const surface = ref<HTMLElement | null>(null)
@@ -639,7 +768,7 @@ describe('usePointerLight', () => {
     const app = createApp(
       defineComponent({
         setup() {
-          usePointerLight(surface)
+          usePointerLight(surface, { rimFadeMs: 0 })
           return () =>
             h('div', { ref: surface }, [
               h('div', { ref: cardA, 'data-akari-lit': 'custom' }),
@@ -746,10 +875,35 @@ describe('usePointerLight', () => {
   })
 
   it('suppresses light during capturing/flight/hold and smoothly ramps back on fade for stationary, moving, and leaving pointers', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
 
     const surface = ref<HTMLElement | null>(null)
@@ -876,10 +1030,35 @@ describe('usePointerLight', () => {
   })
 
   it('ignores synthetic VT pointerleave inside surface bounds while honoring genuine leaves', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
 
     const surface = ref<HTMLElement | null>(null)
@@ -983,6 +1162,178 @@ describe('usePointerLight', () => {
     drainRamp(1900)
     expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+  })
+
+  it('velocity-gates rim fade-out trails on fast flicks while keeping slow tracking instantaneous', async () => {
+    expect(DEFAULT_RIM_FADE_MS).toBe(240)
+    expect(DEFAULT_RIM_SLOW_SPEED_PX_S).toBe(500)
+    expect(DEFAULT_RIM_FAST_SPEED_PX_S).toBe(1200)
+
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: card, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    card.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // 1. Slow movement into deep interior (<= 500 px/s) -> zero buffer, immediate clear.
+    card.value!.dispatchEvent(makeMove(300, 4))
+    rafCallbacks.shift()!(100)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('300px')
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('4px')
+
+    // Move 196px over 1000ms (~196 px/s) -> instant off with zero trail rAFs.
+    card.value!.dispatchEvent(makeMove(300, 200))
+    rafCallbacks.shift()!(1100)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
+    expect(rafCallbacks.length).toBe(0)
+
+    // 2. Fast flick into deep interior (>= 1200 px/s) -> pinned rim-x/y + quadratic decay.
+    card.value!.dispatchEvent(makeMove(300, 4))
+    rafCallbacks.shift()!(1200)
+    const startOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
+    expect(startOpacity).toBeGreaterThan(0.8)
+
+    // Move 196px in 16ms (~12,250 px/s).
+    card.value!.dispatchEvent(makeMove(300, 200))
+    rafCallbacks.shift()!(1216)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(card.value!.style.getPropertyValue('--akari-light-x')).toBe('300px')
+    expect(card.value!.style.getPropertyValue('--akari-light-y')).toBe('200px')
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('300px')
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('4px')
+    expect(rafCallbacks.length).toBe(1)
+
+    // Halfway through 240ms trail (p = 0.5 -> rem^2 = 0.25).
+    rafCallbacks.shift()!(1216 + 120)
+    const midOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(midOpacity).toBeCloseTo(startOpacity * 0.25, 1)
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('4px')
+    expect(rafCallbacks.length).toBe(1)
+
+    // Complete trail at 240ms -> cleans up and schedules 0 more rAFs.
+    rafCallbacks.shift()!(1216 + 240)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
+    expect(rafCallbacks.length).toBe(0)
+
+    // 3. Fast flick far outside (> 210px) clears data-akari-lit-hover without killing rim trail.
+    card.value!.dispatchEvent(makeMove(300, 4))
+    rafCallbacks.shift()!(2000)
+    surface.value!.dispatchEvent(makeMove(300, -260))
+    rafCallbacks.shift()!(2016)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(card.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(card.value!.style.getPropertyValue('--akari-light-x')).toBe('300px')
+    expect(card.value!.style.getPropertyValue('--akari-light-y')).toBe('-260px')
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('300px')
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('4px')
+
+    // 4. Mid-fade re-entry snaps cleanly back to live tracking.
+    card.value!.dispatchEvent(makeMove(200, 2))
+    rafCallbacks.shift()!(2048)
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('200px')
+    expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('2px')
+    expect(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))).toBeGreaterThan(0.8)
+
+    // 5. Fast flick then pointerleave (leaveDecayMs: 0) cancels trail immediately.
+    card.value!.dispatchEvent(makeMove(300, 200))
+    rafCallbacks.shift()!(2064)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    surface.value!.dispatchEvent(new Event('pointerleave'))
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
+    rafCallbacks.length = 0
+
+    // 6. Fast flick then VT flight suppression cancels trail immediately.
+    card.value!.dispatchEvent(makeMove(300, 4))
+    rafCallbacks.shift()!(2500)
+    card.value!.dispatchEvent(makeMove(300, 200))
+    rafCallbacks.shift()!(2516)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'flight')
+    await Promise.resolve()
+    await nextTick()
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    document.documentElement.removeAttribute(LIGHT_SETTLE_ATTRIBUTE)
+    rafCallbacks.length = 0
+
+    // 7. prefers-reduced-motion: reduce bypasses trail buffer immediately.
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    card.value!.dispatchEvent(makeMove(300, 4))
+    rafCallbacks.shift()!(3000)
+    card.value!.dispatchEvent(makeMove(300, 200))
+    rafCallbacks.shift()!(3016)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(rafCallbacks.length).toBe(0)
   })
 })
 
@@ -1229,10 +1580,35 @@ describe('useContainerTransform', () => {
 
 describe('usePointerLight nested scopes', () => {
   it('isolates nested [data-akari-light-scope] containers from outer tracking and decays outer glow', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
 
@@ -1305,10 +1681,35 @@ describe('usePointerLight nested scopes', () => {
 
 describe('usePointerLight M3E energy auto-tracking', () => {
   it('auto-tracks M3E controls inside energy scopes, ignores disabled/off scopes, and clears stale state', async () => {
-    const rafCallbacks: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      set length(value: number) {
+        if (value === 0) rafQueue.clear()
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+      pop(): FrameRequestCallback | undefined {
+        const last = Array.from(rafQueue.entries()).pop()
+        if (!last) return undefined
+        rafQueue.delete(last[0])
+        return last[1]
+      },
+    }
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
     })
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
 
@@ -1326,7 +1727,7 @@ describe('usePointerLight M3E energy auto-tracking', () => {
     const app = createApp(
       defineComponent({
         setup() {
-          usePointerLight(root, { leaveDecayMs: 0 })
+          usePointerLight(root, { leaveDecayMs: 0, rimFadeMs: 0 })
           return () =>
             h('div', { ref: root }, [
               h('div', { ref: energyScope, 'data-akari-energy-m3e': '' }, [
