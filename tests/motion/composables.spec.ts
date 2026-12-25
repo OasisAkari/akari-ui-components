@@ -1245,15 +1245,16 @@ describe('usePointerLight', () => {
     expect(card.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
     expect(rafCallbacks.length).toBe(0)
 
-    // 2. Fast flick into deep interior (>= 1200 px/s) -> pinned rim-x/y + quadratic decay.
+    // 2. Fast flick into deep interior (>= 1200 px/s) -> pinned rim-x/y + smooth exponential decay.
+    // Approach slowly (dt = 400ms -> ~490 px/s <= 500) so resting edge starts at full steady intensity.
     card.value!.dispatchEvent(makeMove(300, 4))
-    rafCallbacks.shift()!(1200)
+    rafCallbacks.shift()!(1500)
     const startOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
     expect(startOpacity).toBeGreaterThan(0.8)
 
     // Move 196px in 16ms (~12,250 px/s).
     card.value!.dispatchEvent(makeMove(300, 200))
-    rafCallbacks.shift()!(1216)
+    rafCallbacks.shift()!(1516)
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     expect(card.value!.style.getPropertyValue('--akari-light-x')).toBe('300px')
     expect(card.value!.style.getPropertyValue('--akari-light-y')).toBe('200px')
@@ -1261,25 +1262,33 @@ describe('usePointerLight', () => {
     expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('4px')
     expect(rafCallbacks.length).toBe(1)
 
-    // Halfway through 240ms trail (p = 0.5 -> rem^2 = 0.25).
-    rafCallbacks.shift()!(1216 + 120)
+    // Advance 64ms (~1 release tau of 63.16ms -> ~36% remaining).
+    const firstDecayOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
+    expect(firstDecayOpacity).toBeLessThan(startOpacity)
+    expect(firstDecayOpacity).toBeGreaterThan(startOpacity * 0.5)
+    rafCallbacks.shift()!(1516 + 64)
     const midOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
-    expect(midOpacity).toBeCloseTo(startOpacity * 0.25, 1)
+    expect(midOpacity).toBeLessThan(firstDecayOpacity)
+    expect(midOpacity).toBeGreaterThan(0.15)
     expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('4px')
     expect(rafCallbacks.length).toBe(1)
 
-    // Complete trail at 240ms -> cleans up and schedules 0 more rAFs.
-    rafCallbacks.shift()!(1216 + 240)
+    // Advance in 32ms steps until converged -> cleans up and schedules 0 more rAFs.
+    let settleTs = 1516 + 64
+    for (let i = 0; i < 16 && rafCallbacks.length; i += 1) {
+      settleTs += 32
+      rafCallbacks.shift()!(settleTs)
+    }
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
     expect(card.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
     expect(rafCallbacks.length).toBe(0)
 
     // 3. Fast flick far outside (> 210px) clears data-akari-lit-hover without killing rim trail.
     card.value!.dispatchEvent(makeMove(300, 4))
-    rafCallbacks.shift()!(2000)
+    rafCallbacks.shift()!(2500)
     surface.value!.dispatchEvent(makeMove(300, -260))
-    rafCallbacks.shift()!(2016)
+    rafCallbacks.shift()!(2516)
     expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
     expect(card.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
@@ -1288,16 +1297,27 @@ describe('usePointerLight', () => {
     expect(card.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('300px')
     expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('4px')
 
-    // 4. Mid-fade re-entry snaps cleanly back to live tracking.
+    // 4. Mid-fade re-entry glides rim-x/y smoothly toward live pointer and blooms upward.
+    const beforeReenterX = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-rim-x'))
     card.value!.dispatchEvent(makeMove(200, 2))
-    rafCallbacks.shift()!(2048)
+    rafCallbacks.shift()!(2532)
+    const afterReenterX = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-rim-x'))
+    expect(afterReenterX).toBeLessThan(beforeReenterX)
+    expect(afterReenterX).toBeGreaterThan(200)
+    // Drain stepRimTrails until settled at target (200, 2)
+    let reenterTs = 2532
+    for (let i = 0; i < 20 && rafCallbacks.length; i += 1) {
+      reenterTs += 20
+      rafCallbacks.shift()!(reenterTs)
+    }
     expect(card.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('200px')
     expect(card.value!.style.getPropertyValue('--akari-light-rim-y')).toBe('2px')
     expect(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))).toBeGreaterThan(0.8)
+    expect(rafCallbacks.length).toBe(0)
 
     // 5. Fast flick then pointerleave (leaveDecayMs: 0) cancels trail immediately.
     card.value!.dispatchEvent(makeMove(300, 200))
-    rafCallbacks.shift()!(2064)
+    rafCallbacks.shift()!(reenterTs + 16)
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     surface.value!.dispatchEvent(new Event('pointerleave'))
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
@@ -1306,9 +1326,9 @@ describe('usePointerLight', () => {
 
     // 6. Fast flick then VT flight suppression cancels trail immediately.
     card.value!.dispatchEvent(makeMove(300, 4))
-    rafCallbacks.shift()!(2500)
+    rafCallbacks.shift()!(reenterTs + 500)
     card.value!.dispatchEvent(makeMove(300, 200))
-    rafCallbacks.shift()!(2516)
+    rafCallbacks.shift()!(reenterTs + 516)
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
     document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'flight')
     await Promise.resolve()
@@ -1329,11 +1349,184 @@ describe('usePointerLight', () => {
       dispatchEvent: vi.fn(),
     }))
     card.value!.dispatchEvent(makeMove(300, 4))
-    rafCallbacks.shift()!(3000)
+    rafCallbacks.shift()!(reenterTs + 1000)
     card.value!.dispatchEvent(makeMove(300, 200))
-    rafCallbacks.shift()!(3016)
+    rafCallbacks.shift()!(reenterTs + 1016)
     expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
     expect(rafCallbacks.length).toBe(0)
+  })
+
+  it('smoothly glides rim-x/y and opacity during fast parallel edge jiggle without freezing or teleporting', async () => {
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: card, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    card.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+    const flushOne = (ts: number) => {
+      const first = rafQueue.entries().next()
+      if (!first.done) {
+        rafQueue.delete(first.value[0])
+        first.value[1](ts)
+      }
+    }
+
+    // Rest at top edge first so opacity starts steady near 1.
+    card.value!.dispatchEvent(makeMove(100, 2))
+    flushOne(100)
+
+    const opacities: number[] = []
+    const sweepXs: number[] = []
+    let ts = 100
+    // Fast right sweep (x = 100 -> 260 in 5 steps of 16ms, y wobbling 2 <-> 10 -> > 2000 px/s).
+    for (let i = 1; i <= 5; i += 1) {
+      ts += 16
+      const x = 100 + i * 32
+      const y = i % 2 === 0 ? 2 : 10
+      card.value!.dispatchEvent(makeMove(x, y))
+      flushOne(ts)
+      opacities.push(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity')))
+      sweepXs.push(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-rim-x')))
+    }
+    // Reverse sweep back toward 100.
+    for (let i = 1; i <= 5; i += 1) {
+      ts += 16
+      const x = 260 - i * 32
+      const y = i % 2 === 0 ? 2 : 10
+      card.value!.dispatchEvent(makeMove(x, y))
+      flushOne(ts)
+      opacities.push(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity')))
+    }
+
+    for (let i = 1; i < opacities.length; i += 1) {
+      expect(Math.abs(opacities[i]! - opacities[i - 1]!)).toBeLessThanOrEqual(0.15)
+    }
+    // During the right sweep, rim-x glides strictly forward without freezing or snapping straight to 260.
+    for (let i = 1; i < sweepXs.length; i += 1) {
+      expect(sweepXs[i]!).toBeGreaterThan(sweepXs[i - 1]!)
+    }
+    expect(sweepXs[sweepXs.length - 1]!).toBeLessThan(260)
+  })
+
+  it('damps fast perpendicular border oscillation and blooms smoothly via stepRimTrails', async () => {
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: card, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    card.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+    const flushOne = (ts: number) => {
+      const first = rafQueue.entries().next()
+      if (!first.done) {
+        rafQueue.delete(first.value[0])
+        first.value[1](ts)
+      }
+    }
+
+    // Seed fast motion outside top edge.
+    surface.value!.dispatchEvent(makeMove(300, -60))
+    flushOne(100)
+
+    const opacities: number[] = []
+    let ts = 100
+    // Oscillate y = -60 <-> y = 0 every 32ms (> 1800 px/s).
+    for (let i = 0; i < 6; i += 1) {
+      ts += 32
+      const y = i % 2 === 0 ? 0 : -60
+      const target = y >= 0 ? card.value! : surface.value!
+      target.dispatchEvent(makeMove(300, y))
+      flushOne(ts)
+      opacities.push(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity') || '0'))
+    }
+
+    for (let i = 1; i < opacities.length; i += 1) {
+      expect(Math.abs(opacities[i]! - opacities[i - 1]!)).toBeLessThanOrEqual(0.3)
+    }
+
+    // Land directly on the border after a fast flick -> blooms smoothly via stepRimTrails and stops.
+    ts += 16
+    card.value!.dispatchEvent(makeMove(300, 0))
+    flushOne(ts)
+    const onLandOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
+    expect(onLandOpacity).toBeLessThan(0.9)
+    expect(rafQueue.size).toBe(1)
+
+    for (let i = 0; i < 30 && rafQueue.size > 0; i += 1) {
+      ts += 16
+      flushOne(ts)
+    }
+    expect(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))).toBeCloseTo(1, 2)
+    expect(rafQueue.size).toBe(0)
   })
 })
 

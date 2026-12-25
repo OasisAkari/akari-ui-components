@@ -248,13 +248,14 @@ interface RimState {
   target: number
   rimX: number
   rimY: number
+  targetRimX: number
+  targetRimY: number
   rx: number
   ry: number
   ex: number
   ey: number
-  fadeStartValue: number
-  fadeStartAt: number
-  fadeDurationMs: number
+  trailFast: number
+  lastStepAt: number
 }
 
 /**
@@ -405,9 +406,11 @@ export function usePointerLight(
     const mid = Math.round(state.value * 24)
     const sheen = Math.round(state.value * 100) / 10
     const opacity = Math.round(state.value * 100) / 100
+    const rimX = Math.round(state.rimX * 2) / 2
+    const rimY = Math.round(state.rimY * 2) / 2
 
-    if (prev.rimX !== state.rimX) style.setProperty('--akari-light-rim-x', `${state.rimX}px`)
-    if (prev.rimY !== state.rimY) style.setProperty('--akari-light-rim-y', `${state.rimY}px`)
+    if (prev.rimX !== rimX) style.setProperty('--akari-light-rim-x', `${rimX}px`)
+    if (prev.rimY !== rimY) style.setProperty('--akari-light-rim-y', `${rimY}px`)
     if (prev.rx !== state.rx) style.setProperty('--akari-light-rx', `${state.rx}px`)
     if (prev.ry !== state.ry) style.setProperty('--akari-light-ry', `${state.ry}px`)
     if (prev.ex !== state.ex) style.setProperty('--akari-light-edge-x', `${state.ex}px`)
@@ -422,8 +425,8 @@ export function usePointerLight(
     }
     lastWritten.set(element, {
       ...prev,
-      rimX: state.rimX,
-      rimY: state.rimY,
+      rimX,
+      rimY,
       rx: state.rx,
       ry: state.ry,
       ex: state.ex,
@@ -433,6 +436,91 @@ export function usePointerLight(
       sheen,
       opacity,
     })
+  }
+
+  function advanceRimState(
+    element: HTMLElement,
+    state: RimState,
+    lx: number,
+    ly: number,
+    now: number,
+    fastFactor: number,
+  ): { active: boolean; trailing: boolean } {
+    const effectiveFast = Math.max(fastFactor, state.trailFast)
+    if (effectiveFast === 0 || rimFadeMs <= 0 || prefersReducedMotion()) {
+      state.value = state.target
+      state.rimX = lx
+      state.rimY = ly
+      state.targetRimX = lx
+      state.targetRimY = ly
+      state.trailFast = 0
+      state.lastStepAt = now
+      if (state.target <= 0.004) {
+        resetRimIntensity(element)
+        return { active: false, trailing: false }
+      }
+      rimStates.set(element, state)
+      writeRim(element, state)
+      return { active: true, trailing: false }
+    }
+
+    const prevTrailFast = state.trailFast
+    state.trailFast = effectiveFast
+    const rawDt = Math.max(0, now - state.lastStepAt)
+    const stepDt = prevTrailFast === 0 ? Math.min(rawDt, 16) : rawDt
+    state.lastStepAt = now
+
+    const prevValue = state.value
+    if (state.target > state.value) {
+      const tau = Math.max(1, rimFadeMs * 0.22 * effectiveFast)
+      const k = stepDt > 0 ? 1 - Math.exp(-stepDt / tau) : 0
+      state.value = state.value + (state.target - state.value) * k
+    } else if (state.target < state.value) {
+      const tau = Math.max(1, (rimFadeMs * effectiveFast) / 3.8)
+      const k = stepDt > 0 ? 1 - Math.exp(-stepDt / tau) : 0
+      state.value = state.value + (state.target - state.value) * k
+    }
+
+    if (state.target > 0.004) {
+      state.targetRimX = lx
+      state.targetRimY = ly
+      if (prevValue <= 0.01) {
+        state.rimX = lx
+        state.rimY = ly
+      } else {
+        const posTau = Math.max(1, 28 * effectiveFast)
+        const posK = stepDt > 0 ? 1 - Math.exp(-stepDt / posTau) : 0
+        state.rimX = state.rimX + (state.targetRimX - state.rimX) * posK
+        state.rimY = state.rimY + (state.targetRimY - state.rimY) * posK
+      }
+    }
+
+    if (state.target <= 0.004 && state.value <= 0.008) {
+      resetRimIntensity(element)
+      return { active: false, trailing: false }
+    }
+
+    const valueSettled = Math.abs(state.value - state.target) <= 0.004
+    const posSettled =
+      state.target <= 0.004 ||
+      (Math.abs(state.rimX - state.targetRimX) <= 0.5 &&
+        Math.abs(state.rimY - state.targetRimY) <= 0.5)
+
+    if (valueSettled && posSettled) {
+      state.value = state.target
+      if (state.target > 0.004) {
+        state.rimX = state.targetRimX
+        state.rimY = state.targetRimY
+      }
+      state.trailFast = 0
+      rimStates.set(element, state)
+      writeRim(element, state)
+      return { active: true, trailing: false }
+    }
+
+    rimStates.set(element, state)
+    writeRim(element, state)
+    return { active: true, trailing: true }
   }
 
   function stepRimTrails(frameNow: number): void {
@@ -454,29 +542,23 @@ export function usePointerLight(
         resetRimIntensity(element)
         continue
       }
-      if (state.fadeDurationMs <= 0) continue
-      const p = Math.min(1, Math.max(0, (now - state.fadeStartAt) / state.fadeDurationMs))
-      const rem = 1 - p
-      const decayed = state.fadeStartValue * rem * rem
-      if (decayed <= state.target) {
-        state.fadeDurationMs = 0
-        state.value = state.target
-        if (state.target <= 0.004) {
-          litSet.delete(element)
-          resetRimIntensity(element)
-        } else {
-          writeRim(element, state)
-        }
-        continue
-      }
-      if (decayed <= 0.004) {
+      if (state.trailFast <= 0) continue
+      const result = advanceRimState(
+        element,
+        state,
+        state.targetRimX,
+        state.targetRimY,
+        now,
+        0,
+      )
+      if (!result.active) {
         litSet.delete(element)
-        resetRimIntensity(element)
-        continue
+      } else {
+        litSet.add(element)
       }
-      state.value = decayed
-      writeRim(element, state)
-      hasActiveTrails = true
+      if (result.trailing) {
+        hasActiveTrails = true
+      }
     }
     if (hasActiveTrails && !frame && !decayFrame && typeof requestAnimationFrame === 'function') {
       rimTrailFrame = requestAnimationFrame(stepRimTrails)
@@ -921,7 +1003,7 @@ export function usePointerLight(
         } else if (instantSpeed >= pointerSpeed) {
           pointerSpeed = instantSpeed
         } else {
-          const decay = Math.exp(-dt / 80)
+          const decay = Math.exp(-dt / 110)
           pointerSpeed = pointerSpeed * decay + instantSpeed * (1 - decay)
         }
       }
@@ -1129,13 +1211,14 @@ export function usePointerLight(
         target: targetEdge,
         rimX: lx,
         rimY: ly,
+        targetRimX: lx,
+        targetRimY: ly,
         rx,
         ry,
         ex,
         ey,
-        fadeStartValue: 0,
-        fadeStartAt: 0,
-        fadeDurationMs: 0,
+        trailFast: 0,
+        lastStepAt: now,
       }
       state.target = targetEdge
       state.rx = rx
@@ -1143,87 +1226,11 @@ export function usePointerLight(
       state.ex = ex
       state.ey = ey
 
-      if (targetEdge >= state.value && targetEdge > 0.004) {
-        state.value = targetEdge
-        state.rimX = lx
-        state.rimY = ly
-        state.fadeDurationMs = 0
-        rimStates.set(element, state)
-        writeRim(element, state)
-        return true
-      }
-
-      if (targetEdge < state.value) {
-        if (
-          (fastFactor === 0 && state.fadeDurationMs <= 0) ||
-          rimFadeMs <= 0 ||
-          prefersReducedMotion()
-        ) {
-          state.fadeDurationMs = 0
-          state.value = targetEdge
-          state.rimX = lx
-          state.rimY = ly
-          if (targetEdge <= 0.004) {
-            resetRimIntensity(element)
-            return false
-          }
-          rimStates.set(element, state)
-          writeRim(element, state)
-          return true
-        }
-
-        if (state.fadeDurationMs <= 0) {
-          state.fadeStartValue = state.value
-          state.fadeStartAt = now
-          state.fadeDurationMs = rimFadeMs * fastFactor
-        }
-        const p =
-          state.fadeDurationMs > 0
-            ? Math.min(1, Math.max(0, (now - state.fadeStartAt) / state.fadeDurationMs))
-            : 1
-        const rem = 1 - p
-        const decayed = state.fadeStartValue * rem * rem
-
-        if (decayed <= targetEdge) {
-          state.fadeDurationMs = 0
-          state.value = targetEdge
-          state.rimX = lx
-          state.rimY = ly
-          if (targetEdge <= 0.004) {
-            resetRimIntensity(element)
-            return false
-          }
-          rimStates.set(element, state)
-          writeRim(element, state)
-          return true
-        }
-
-        if (decayed <= 0.004) {
-          resetRimIntensity(element)
-          return false
-        }
-
-        state.value = decayed
-        if (targetEdge > 0.004) {
-          const pull = 0.15 * (targetEdge / decayed)
-          state.rimX = Math.round((state.rimX + (lx - state.rimX) * pull) * 2) / 2
-          state.rimY = Math.round((state.rimY + (ly - state.rimY) * pull) * 2) / 2
-        }
-        rimStates.set(element, state)
-        writeRim(element, state)
+      const result = advanceRimState(element, state, lx, ly, now, fastFactor)
+      if (result.trailing) {
         hasActiveTrails = true
-        return true
       }
-
-      if (targetEdge <= 0.004) {
-        resetRimIntensity(element)
-        return false
-      }
-      state.rimX = lx
-      state.rimY = ly
-      rimStates.set(element, state)
-      writeRim(element, state)
-      return true
+      return result.active
     }
 
     for (const candidate of candidates) {
