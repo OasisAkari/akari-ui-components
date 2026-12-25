@@ -1993,11 +1993,24 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialogSrc).toContain('akari-search-laser-b')
     expect(dialogSrc).toContain('akari-search-radiate-near')
     expect(dialogSrc).toContain('akari-search-radiate-far')
-    expect(dialogSrc).toContain('--_aura-pad: 112px;')
+    expect(dialogSrc).toContain('--_aura-pad: 118px;')
     expect(dialogSrc).toContain('akari-search-dialog__aura-stage')
     expect(dialogSrc).toContain('akari-search-dialog__aura-dot-stage')
     expect(dialogSrc).toContain('scale(2, 2)')
-    expect(dialogSrc).not.toContain('mask-composite: intersect')
+    expect(dialogSrc).toContain('mask-composite: intersect;')
+    const auraBlocks = [
+      ...dialogSrc.matchAll(/\.akari-search-dialog__aura\s*\{[\s\S]*?\n\}/g),
+    ].map((match) => match[0])
+    expect(auraBlocks.length).toBeGreaterThanOrEqual(4)
+    for (const block of auraBlocks) {
+      expect(block).not.toMatch(/\b(mask-image|mask-composite)\b/)
+    }
+    const stageMaskBlock = [
+      ...dialogSrc.matchAll(/\.akari-search-dialog__aura-stage\s*\{[\s\S]*?\n\}/g),
+    ]
+      .map((match) => match[0])
+      .find((block) => block.includes('mask-composite: intersect;'))
+    expect(stageMaskBlock).toBeDefined()
     expect(dialogSrc).not.toContain('rotate(22deg)')
     expect(dialogSrc).not.toContain('rotate(-22deg)')
     expect(dialogSrc).not.toContain('akari-search-dialog__aura-dot-mask--fine')
@@ -2012,7 +2025,9 @@ describe('ghost topbar SearchTrigger regressions', () => {
       expect(kfBlock, kfName).not.toBeNull()
       expect(kfBlock![0]).toContain('scale(')
       expect(kfBlock![0]).toContain('translate3d(')
-      expect(kfBlock![0]).toContain('opacity: 0;')
+      if (kfName !== 'akari-search-radiate-far') {
+        expect(kfBlock![0]).toContain('opacity: 0;')
+      }
     }
     const dotMaskBlocks = [
       ...dialogSrc.matchAll(/\.akari-search-dialog__aura-dot-mask\s*\{[\s\S]*?\n\}/g),
