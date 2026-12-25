@@ -674,7 +674,24 @@ onUnmounted(() => {
   --_prism-magenta: var(--akari-prism-magenta, #ff3d9a);
   --_prism-gold: var(--akari-prism-gold, #ffb300);
   --_prism-mint: var(--akari-prism-mint, #12df99);
+  position: relative;
+  isolation: isolate;
   border-color: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* Opaque pill body + bezel (z-index -1) sits above the outward ::after glow (z-index -2) */
+.akari-search-field[data-akari-lit='custom']::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  border: 1.5px solid transparent;
+  box-sizing: border-box;
+  pointer-events: none;
   background-color: transparent;
   background-image:
     linear-gradient(
@@ -699,7 +716,7 @@ onUnmounted(() => {
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-search-field[data-akari-lit='custom'] {
+  .akari-search-field[data-akari-lit='custom']::before {
   background-image:
     linear-gradient(
       132deg var(--akari-in-oklab),
@@ -725,6 +742,11 @@ onUnmounted(() => {
 .akari-search-field[data-searching] {
   border-color: transparent;
   background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+.akari-search-field[data-searching]::before {
   background-image:
     linear-gradient(
       132deg var(--akari-in-oklab),
@@ -764,11 +786,10 @@ onUnmounted(() => {
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 8%, var(--md-sys-color-shadow, #000) 6%),
     0 10px 26px -8px color-mix(in oklab, var(--_prism-violet) 32%, transparent),
     0 4px 18px -5px color-mix(in oklab, var(--_prism-cyan) 26%, transparent);
-  animation: akari-search-field-radiate 2.3s ease-in-out infinite alternate;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-search-field[data-searching] {
+  .akari-search-field[data-searching]::before {
   background-image:
     linear-gradient(
       132deg var(--akari-in-oklab),
@@ -808,40 +829,77 @@ onUnmounted(() => {
     inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
     0 12px 30px -8px color-mix(in oklab, var(--_prism-violet) 38%, #000000 32%),
     0 4px 18px -5px color-mix(in oklab, var(--_prism-cyan) 30%, transparent);
-  animation: akari-search-field-radiate-dark 2.3s ease-in-out infinite alternate;
+}
+
+/* GPU-composited outward radial glow behind opaque ::before body (z-index -2, zero blur filter) */
+.akari-search-field[data-searching]::after {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  z-index: -2;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: transform, opacity;
+  background:
+    radial-gradient(
+      28% 48% at 29% 50%,
+      color-mix(in oklab, var(--_prism-cyan) 44%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 24%, transparent) 42%,
+      color-mix(in oklab, var(--_prism-cyan) 7%, transparent) 72%,
+      transparent 100%
+    ),
+    radial-gradient(
+      36% 48% at 50% 50%,
+      color-mix(in oklab, var(--_prism-mint) 36%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-mint) 19%, transparent) 42%,
+      color-mix(in oklab, var(--_prism-mint) 6%, transparent) 72%,
+      transparent 100%
+    ),
+    radial-gradient(
+      28% 48% at 71% 50%,
+      color-mix(in oklab, var(--_prism-magenta) 44%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 24%, transparent) 42%,
+      color-mix(in oklab, var(--_prism-violet) 7%, transparent) 72%,
+      transparent 100%
+    );
+  animation: akari-search-field-radiate 2.3s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-field[data-searching]::after {
+  background:
+    radial-gradient(
+      28% 48% at 29% 50%,
+      color-mix(in oklab, var(--_prism-cyan) 56%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 30%, transparent) 42%,
+      color-mix(in oklab, var(--_prism-cyan) 9%, transparent) 72%,
+      transparent 100%
+    ),
+    radial-gradient(
+      36% 48% at 50% 50%,
+      color-mix(in oklab, var(--_prism-mint) 44%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-mint) 23%, transparent) 42%,
+      color-mix(in oklab, var(--_prism-mint) 7%, transparent) 72%,
+      transparent 100%
+    ),
+    radial-gradient(
+      28% 48% at 71% 50%,
+      color-mix(in oklab, var(--_prism-magenta) 56%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 30%, transparent) 42%,
+      color-mix(in oklab, var(--_prism-violet) 9%, transparent) 72%,
+      transparent 100%
+    );
 }
 
 @keyframes akari-search-field-radiate {
-  from {
-    box-shadow:
-      inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
-      inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-violet) 6%, var(--md-sys-color-shadow, #000) 6%),
-      0 8px 22px -8px color-mix(in oklab, var(--_prism-cyan) 28%, transparent),
-      0 3px 16px -4px color-mix(in oklab, var(--_prism-mint) 24%, transparent);
+  0%,
+  100% {
+    transform: scale(0.96, 0.92);
+    opacity: 0.58;
   }
-  to {
-    box-shadow:
-      inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
-      inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 10%, var(--md-sys-color-shadow, #000) 6%),
-      0 12px 30px -6px color-mix(in oklab, var(--_prism-violet) 38%, transparent),
-      0 5px 22px -4px color-mix(in oklab, var(--_prism-magenta) 32%, transparent);
-  }
-}
-
-@keyframes akari-search-field-radiate-dark {
-  from {
-    box-shadow:
-      inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
-      inset 0 -1.5px 2px color-mix(in oklab, #000000 48%, transparent),
-      0 10px 26px -8px color-mix(in oklab, var(--_prism-cyan) 34%, #000000 28%),
-      0 4px 18px -4px color-mix(in oklab, var(--_prism-mint) 28%, transparent);
-  }
-  to {
-    box-shadow:
-      inset 0 1px 0.5px color-mix(in oklab, #ffffff 30%, transparent),
-      inset 0 -1.5px 2px color-mix(in oklab, #000000 52%, transparent),
-      0 14px 34px -6px color-mix(in oklab, var(--_prism-violet) 46%, #000000 26%),
-      0 6px 24px -4px color-mix(in oklab, var(--_prism-magenta) 38%, transparent);
+  50% {
+    transform: scale(1.03, 1.06);
+    opacity: 0.98;
   }
 }
 
@@ -861,18 +919,28 @@ onUnmounted(() => {
   }
 
   .akari-search-field__spinner,
-  .akari-search-field[data-searching] {
+  .akari-search-field[data-searching]::after {
     animation: none;
   }
 }
 
 @media (forced-colors: active) {
+  .akari-search-field[data-akari-lit='custom']::before,
+  .akari-search-field[data-searching]::after {
+    display: none;
+  }
+
+  .akari-search-field[data-akari-lit='custom'],
   .akari-search-field[data-searching] {
-    border-color: Highlight;
+    border-color: ButtonBorder;
     background-image: none;
     background-color: Field;
+    color: FieldText;
     box-shadow: none;
-    animation: none;
+  }
+
+  .akari-search-field[data-searching] {
+    border-color: Highlight;
   }
 }
 </style>

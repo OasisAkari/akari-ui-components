@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
+import { computed, createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -1161,5 +1161,91 @@ describe('usePointerLight M3E energy auto-tracking', () => {
     expect(seg.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
     expect(chip.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
     expect(card.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
+  })
+
+  it('skips MutationObserver rebuilds for non-lit class/row mutations and accepts ComputedRef scopes', async () => {
+    const root = ref<HTMLElement | null>(null)
+    const energyScope = ref<HTMLElement | null>(null)
+    const row = ref<HTMLElement | null>(null)
+    const btn = ref<HTMLElement | null>(null)
+    const enabled = ref(true)
+    const scope = computed(() => (enabled.value ? root.value : null))
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(scope, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: root }, [
+              h('div', { ref: energyScope, 'data-akari-energy-m3e': '' }, [
+                h('m3e-button', { ref: btn, variant: 'tonal' }),
+              ]),
+              h('div', { ref: row, class: 'row' }),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    const rootEl = root.value!
+    const qsaSpy = vi.spyOn(rootEl, 'querySelectorAll')
+
+    // 1. Class toggles (e.g. .is-active hover / Transition classes) do NOT trigger rebuild
+    row.value!.classList.add('is-active')
+    row.value!.classList.remove('is-active')
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).not.toHaveBeenCalled()
+
+    // 2. Adding/removing non-lit rows/list-actions/text nodes do NOT trigger rebuild
+    const listAction = document.createElement('m3e-list-action')
+    const plainDiv = document.createElement('div')
+    plainDiv.className = 'row'
+    plainDiv.appendChild(document.createTextNode('result row'))
+    rootEl.append(listAction, plainDiv)
+    await Promise.resolve()
+    await nextTick()
+    listAction.remove()
+    plainDiv.remove()
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).not.toHaveBeenCalled()
+
+    // 3. Adding/removing a [data-akari-lit] node DOES trigger rebuild
+    const litNode = document.createElement('div')
+    litNode.setAttribute('data-akari-lit', 'custom')
+    rootEl.appendChild(litNode)
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).toHaveBeenCalledTimes(1)
+
+    litNode.remove()
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).toHaveBeenCalledTimes(2)
+
+    // 4. Toggling disabled and data-akari-energy-m3e DOES trigger rebuild
+    btn.value!.setAttribute('disabled', '')
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).toHaveBeenCalledTimes(3)
+
+    energyScope.value!.setAttribute('data-akari-energy-m3e', 'off')
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).toHaveBeenCalledTimes(4)
+
+    // 5. ComputedRef scope detach cleans up light-scope attribute
+    expect(rootEl.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(true)
+    enabled.value = false
+    await nextTick()
+    expect(rootEl.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(false)
   })
 })

@@ -235,7 +235,7 @@ function isVtCapturing(): boolean {
  * by the pointer. Pauses automatically while `data-akari-vt-capturing` is active.
  */
 export function usePointerLight(
-  surface: Ref<HTMLElement | null>,
+  surface: Readonly<Ref<HTMLElement | null>>,
   options?: PointerLightOptions,
 ): void {
   const selector = options?.selector ?? DEFAULT_LIT_SELECTOR
@@ -467,28 +467,71 @@ export function usePointerLight(
     resizeObserver = null
   }
 
+  function nodeAffectsTracked(node: Node): boolean {
+    if (node.nodeType !== 1) return false
+    const el = node as HTMLElement
+    if (
+      tracked.has(el) ||
+      el.hasAttribute(LIGHT_SCOPE_ATTRIBUTE) ||
+      el.matches(selector)
+    ) {
+      return true
+    }
+    if (
+      el.querySelector(`[${LIGHT_SCOPE_ATTRIBUTE}]`) !== null ||
+      el.querySelector(selector) !== null
+    ) {
+      return true
+    }
+    for (const existing of tracked) {
+      if (el.contains(existing)) return true
+    }
+    return false
+  }
+
   function attachObservers(element: HTMLElement): void {
     detachObservers()
     if (typeof MutationObserver !== 'undefined') {
       const simpleAttr = /^\[([a-zA-Z0-9_-]+)\]$/.exec(selector.trim())?.[1]
-      mutationObserver = new MutationObserver(() => {
-        rebuildTracked()
+      const watchClass = selector.includes('.')
+      const attributeFilter = simpleAttr
+        ? [simpleAttr, LIGHT_SCOPE_ATTRIBUTE]
+        : [
+            ...(watchClass ? ['class'] : []),
+            'data-akari-lit',
+            'data-akari-energy',
+            'data-akari-energy-m3e',
+            'disabled',
+            'disabled-interactive',
+            LIGHT_SCOPE_ATTRIBUTE,
+          ]
+      mutationObserver = new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === 'attributes') {
+            rebuildTracked()
+            return
+          }
+          if (record.type === 'childList') {
+            for (const added of record.addedNodes) {
+              if (nodeAffectsTracked(added)) {
+                rebuildTracked()
+                return
+              }
+            }
+            for (const removed of record.removedNodes) {
+              if (nodeAffectsTracked(removed)) {
+                rebuildTracked()
+                return
+              }
+            }
+          }
+        }
       })
       mutationObserver.observe(element, {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: simpleAttr
-          ? [simpleAttr, LIGHT_SCOPE_ATTRIBUTE]
-          : [
-              'class',
-              'data-akari-lit',
-              'data-akari-energy',
-              'data-akari-energy-m3e',
-              'disabled',
-              'disabled-interactive',
-              LIGHT_SCOPE_ATTRIBUTE,
-            ],
+        attributeFilter,
       })
       if (typeof document !== 'undefined') {
         rootObserver = new MutationObserver(() => {

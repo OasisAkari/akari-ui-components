@@ -248,16 +248,9 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 22%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 13%), transparent) 44%,
-      color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 6%), transparent) 72%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 16%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 10%), transparent) 40%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 4%), transparent) 72%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 18% + var(--_sweep) * 10%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 11% + var(--_sweep) * 7%), transparent) 44%,
+      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 4%), transparent) 74%,
       transparent 100%
     ),
     linear-gradient(
@@ -268,13 +261,9 @@ onUnmounted(() => setTrigger(null, props.role))
     ),
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 78%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 72%), transparent) 55%,
+      color-mix(in oklab, color-mix(in oklab, #ffffff 74%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 96%), transparent) 38%,
+      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 72%), transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
@@ -286,13 +275,8 @@ onUnmounted(() => setTrigger(null, props.role))
     radial-gradient(
       circle closest-side,
       color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 70%), transparent) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 92%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 60%), transparent) 55%,
+      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 68%), transparent) 46%,
+      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 60%), transparent) 72%,
       transparent 100%
     ),
     linear-gradient(
@@ -302,28 +286,22 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 100%
     );
   background-position:
-    calc(var(--akari-light-x, -999px) - 70px) calc(var(--akari-light-y, -999px) - 70px),
-    calc(var(--akari-light-x, -999px) - 170px) calc(var(--akari-light-y, -999px) - 170px),
+    calc(var(--akari-light-x, -999px) - 150px) calc(var(--akari-light-y, -999px) - 150px),
     0 0,
-    calc(var(--akari-light-x, -999px) - 28px) calc(var(--akari-light-y, -999px) - 28px),
-    calc(var(--akari-light-x, -999px) - 80px) calc(var(--akari-light-y, -999px) - 58px),
-    calc(var(--akari-light-x, -999px) - 58px) calc(var(--akari-light-y, -999px) - 44px),
-    calc(var(--akari-light-x, -999px) - 20px) calc(var(--akari-light-y, -999px) - 56px),
-    calc(var(--akari-light-x, -999px) + 6px) calc(var(--akari-light-y, -999px) - 34px),
+    calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
+    calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
+    calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
-    140px 140px,
-    340px 340px,
+    300px 300px,
     100% 100%,
-    56px 56px,
     96px 96px,
     104px 104px,
-    96px 96px,
-    88px 88px,
+    94px 94px,
     100% 100%;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-origin: padding-box, padding-box, padding-box, border-box, border-box, border-box, border-box, border-box, border-box;
-  background-clip: padding-box, padding-box, padding-box, border-box, border-box, border-box, border-box, border-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box, border-box, border-box, border-box;
+  background-clip: padding-box, padding-box, border-box, border-box, border-box, border-box;
 }
 
 .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible) {
@@ -400,16 +378,9 @@ onUnmounted(() => setTrigger(null, props.role))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 26%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 16%), transparent) 44%,
-      color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 8%), transparent) 72%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 22%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 14%), transparent) 40%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 6%), transparent) 72%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 24% + var(--_sweep) * 12%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 15% + var(--_sweep) * 8%), transparent) 44%,
+      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 6%), transparent) 74%,
       transparent 100%
     ),
     linear-gradient(
@@ -420,31 +391,22 @@ onUnmounted(() => setTrigger(null, props.role))
     ),
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, color-mix(in oklab, #ffffff 78%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 72%), transparent) 55%,
+      color-mix(in oklab, color-mix(in oklab, #ffffff 74%, var(--_prism-cyan)) calc(var(--_sweep) * 100%), transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 98%), transparent) 38%,
+      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 74%), transparent) 68%,
       transparent 100%
     ),
     radial-gradient(
       circle closest-side,
       color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-violet) calc(var(--_sweep) * 84%), transparent) 55%,
+      color-mix(in oklab, var(--_prism-violet) calc(var(--_sweep) * 86%), transparent) 55%,
       transparent 100%
     ),
     radial-gradient(
       circle closest-side,
       color-mix(in oklab, var(--_prism-gold) calc(var(--_sweep) * 98%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 70%), transparent) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 92%), transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) calc(var(--_sweep) * 60%), transparent) 55%,
+      color-mix(in oklab, var(--_prism-magenta) calc(var(--_sweep) * 70%), transparent) 46%,
+      color-mix(in oklab, var(--_prism-mint) calc(var(--_sweep) * 62%), transparent) 72%,
       transparent 100%
     ),
     linear-gradient(
@@ -454,28 +416,22 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 100%
     );
   background-position:
-    calc(var(--akari-light-x, -999px) - 70px) calc(var(--akari-light-y, -999px) - 70px),
-    calc(var(--akari-light-x, -999px) - 170px) calc(var(--akari-light-y, -999px) - 170px),
+    calc(var(--akari-light-x, -999px) - 150px) calc(var(--akari-light-y, -999px) - 150px),
     0 0,
-    calc(var(--akari-light-x, -999px) - 28px) calc(var(--akari-light-y, -999px) - 28px),
-    calc(var(--akari-light-x, -999px) - 80px) calc(var(--akari-light-y, -999px) - 58px),
-    calc(var(--akari-light-x, -999px) - 58px) calc(var(--akari-light-y, -999px) - 44px),
-    calc(var(--akari-light-x, -999px) - 20px) calc(var(--akari-light-y, -999px) - 56px),
-    calc(var(--akari-light-x, -999px) + 6px) calc(var(--akari-light-y, -999px) - 34px),
+    calc(var(--akari-light-x, -999px) - 48px) calc(var(--akari-light-y, -999px) - 48px),
+    calc(var(--akari-light-x, -999px) - 66px) calc(var(--akari-light-y, -999px) - 48px),
+    calc(var(--akari-light-x, -999px) - 16px) calc(var(--akari-light-y, -999px) - 52px),
     0 0;
   background-size:
-    140px 140px,
-    340px 340px,
+    300px 300px,
     100% 100%,
-    56px 56px,
     96px 96px,
     104px 104px,
-    96px 96px,
-    88px 88px,
+    94px 94px,
     100% 100%;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  background-origin: padding-box, padding-box, padding-box, border-box, border-box, border-box, border-box, border-box, border-box;
-  background-clip: padding-box, padding-box, padding-box, border-box, border-box, border-box, border-box, border-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box, border-box, border-box, border-box;
+  background-clip: padding-box, padding-box, border-box, border-box, border-box, border-box;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
