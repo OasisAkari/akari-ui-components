@@ -1982,6 +1982,10 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(fieldSrc).toContain('@media (forced-colors: active)')
 
     expect(dialogSrc).toContain('akari-search-dialog__aura')
+    expect(dialogSrc).toContain('akari-search-dialog__aura-dots')
+    expect(dialogSrc).toContain('akari-search-radiate-dots')
+    expect(dialogSrc).toContain('mask-composite: intersect')
+    expect(dialogSrc).toContain('-webkit-mask-composite: source-in')
     expect(dialogSrc).toContain('akari-search-radiate-near')
     expect(dialogSrc).toContain('akari-search-radiate-far')
     expect(dialogSrc).not.toContain('akari-search-flow-spin')
@@ -1989,5 +1993,135 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialogSrc).toContain('z-index: 1;')
     expect(dialogSrc).toContain('@media (forced-colors: active)')
     expect(dialogSrc).toContain('@media (prefers-reduced-motion: reduce)')
+  })
+
+  it('keeps existing results mounted with data-updating during query refinement', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const pending = { resolve: (() => {}) as (items: Array<{ id: string; title: string; href: string }>) => void }
+    const settle = (items: Array<{ id: string; title: string; href: string }>) => {
+      const fn = pending.resolve
+      pending.resolve = () => {}
+      fn(items)
+    }
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          searchApi = provideSearch({
+            debounce: 0,
+            search: () =>
+              new Promise((resolve) => {
+                pending.resolve = resolve
+              }),
+          })
+          return () => h(SearchDialog, { surface: 'luminous' })
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+    searchApi.openSearch()
+    await flushMicrotasks()
+
+    // First query resolves with 2 results
+    searchApi.setQuery('hello')
+    await flushMicrotasks()
+    settle([
+      { id: 'r1', title: 'Hello One', href: '/one' },
+      { id: 'r2', title: 'Hello Two', href: '/two' },
+    ])
+    await flushMicrotasks()
+
+    const resultsWrap = container.querySelector<HTMLElement>('.akari-search-dialog__results-wrap')!
+    expect(resultsWrap).not.toBeNull()
+    expect(resultsWrap.hasAttribute('data-updating')).toBe(false)
+
+    // Refined query stays loading -> results remain mounted with data-updating=""
+    searchApi.setQuery('hello world')
+    await flushMicrotasks()
+    expect(searchApi.loading.value).toBe(true)
+    expect(container.querySelector('.akari-search-dialog__results-wrap')).toBe(resultsWrap)
+    expect(resultsWrap.hasAttribute('data-updating')).toBe(true)
+    expect(container.querySelector('.akari-search-dialog__updating-spinner')).not.toBeNull()
+    expect(container.querySelectorAll('.akari-search-result').length).toBe(2)
+
+    // Resolving clears data-updating and spinner cleanly
+    settle([{ id: 'r1', title: 'Hello One', href: '/one' }])
+    await flushMicrotasks()
+    expect(resultsWrap.hasAttribute('data-updating')).toBe(false)
+    expect(container.querySelector('.akari-search-dialog__updating-spinner')).toBeNull()
+    expect(container.querySelectorAll('.akari-search-result').length).toBe(1)
+  })
+
+  it('morphs panel height with spring keyframes (296px -> 460px) after dialog settles and cleans up on close', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const animateCalls: Array<{ keyframes: Keyframe[] | PropertyIndexedKeyframes | null; options?: number | KeyframeAnimationOptions }> = []
+    const cancelSpy = vi.fn()
+    vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      animateCalls.push({ keyframes, options })
+      return {
+        cancel: cancelSpy,
+        finished: Promise.resolve(),
+      } as unknown as Animation
+    })
+
+    const pending = { resolve: (() => {}) as (items: Array<{ id: string; title: string; href: string }>) => void }
+    let searchApi!: AkariSearchApi
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          searchApi = provideSearch({
+            debounce: 0,
+            search: () =>
+              new Promise((resolve) => {
+                pending.resolve = resolve
+              }),
+          })
+          return () => h(SearchDialog, { surface: 'luminous' })
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    const panel = container.querySelector<HTMLElement>('.akari-search-dialog__panel')!
+    const dialog = container.querySelector<HTMLDialogElement>('.akari-search-dialog')!
+    panel.getBoundingClientRect = () =>
+      makeRect(0, 0, 680, panel.querySelectorAll('.akari-search-result').length > 0 ? 460 : 296)
+
+    searchApi.openSearch()
+    await flushMicrotasks()
+    animateCalls.length = 0
+
+    // Transition loading -> results with height jump 296px -> 460px
+    searchApi.setQuery('spring')
+    await flushMicrotasks()
+    pending.resolve([
+      { id: 's1', title: 'Spring One', href: '/s1' },
+      { id: 's2', title: 'Spring Two', href: '/s2' },
+    ])
+    await flushMicrotasks()
+
+    const heightAnim = animateCalls.find(
+      (call) =>
+        Array.isArray(call.keyframes) &&
+        call.keyframes.length === 2 &&
+        (call.keyframes[0] as Keyframe).height === '296px' &&
+        (call.keyframes[1] as Keyframe).height === '460px',
+    )
+    expect(heightAnim).toBeDefined()
+
+    // Closing cancels cleanly and clears inline height + morph attr
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-size-morphing')).toBe(false)
+    expect(panel.style.height).toBe('')
   })
 })

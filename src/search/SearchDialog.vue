@@ -39,7 +39,12 @@ import {
   useMediaQuery,
   useUiVariant,
 } from '../core'
-import { useContainerTransform, usePointerLight } from '../motion'
+import {
+  resolveMotionCurve,
+  safeAnimate,
+  useContainerTransform,
+  usePointerLight,
+} from '../motion'
 import { SEARCH_DOCK_VARIANTS } from './dock'
 import { splitHighlight } from './highlight'
 import {
@@ -139,6 +144,18 @@ const placeholder = computed(
 const shortcut = computed(() => search?.shortcut.value ?? false)
 const hasQuery = computed(() => !!query.value.trim())
 
+type SearchViewKey = 'intro' | 'error' | 'results' | 'loading' | 'empty'
+const activeViewKey = computed<SearchViewKey>(() => {
+  if (!hasQuery.value) return 'intro'
+  if (error.value) return 'error'
+  if (results.value.length > 0) return 'results'
+  if (loading.value) return 'loading'
+  return 'empty'
+})
+const bodyLayoutSignature = computed(() =>
+  `${activeViewKey.value}:${activeViewKey.value === 'results' ? results.value.map((r) => r.id).join('\u0000') : ''}`,
+)
+
 const resultCount = computed(() => {
   const count = results.value.length
   const key =
@@ -225,6 +242,28 @@ function startSearchingFlow(): void {
   }, SEARCH_FLOW_MIN_HOLD_MS)
 }
 
+const dialogSettled = ref(false)
+const panelMorphing = ref(false)
+let panelHeightAnim: Animation | null = null
+let rowAnims: Animation[] = []
+let prevView: SearchViewKey = activeViewKey.value
+
+function cancelBodyMotion(): void {
+  if (panelHeightAnim) {
+    const active = panelHeightAnim
+    panelHeightAnim = null
+    active.cancel()
+  }
+  if (rowAnims.length) {
+    for (const anim of rowAnims) anim.cancel()
+    rowAnims = []
+  }
+  if (panel.value) {
+    panel.value.style.height = ''
+  }
+  panelMorphing.value = false
+}
+
 function focusInput(): void {
   input.value?.focus({ preventScroll: true })
 }
@@ -245,6 +284,8 @@ const { open: openDialog, close: closeDialog } = useContainerTransform({
   motion: () => search?.motion.value ?? 'expressive',
   focus: focusInput,
   onClosed: () => {
+    dialogSettled.value = false
+    cancelBodyMotion()
     resetSearchFlow()
     search?.finalizeClose()
     latchedLuminous.value = liveLuminous.value
@@ -346,6 +387,8 @@ watch(isLuminous, (luminous) => {
 })
 
 onUnmounted(() => {
+  dialogSettled.value = false
+  cancelBodyMotion()
   resetSearchFlow()
   detachViewport()
   releaseScrollLock?.()
@@ -354,16 +397,140 @@ onUnmounted(() => {
 
 watch(
   () => search?.isOpen.value ?? false,
-  (open) => {
+  async (open) => {
     if (!search) return
     if (open) {
       latchedLuminous.value = liveLuminous.value
-      void openDialog()
+      dialogSettled.value = false
+      cancelBodyMotion()
+      await openDialog()
+      if (search.isOpen.value) {
+        prevView = activeViewKey.value
+        dialogSettled.value = true
+      }
     } else {
+      dialogSettled.value = false
+      cancelBodyMotion()
       void closeDialog()
     }
   },
   { flush: 'post' },
+)
+
+watch(
+  bodyLayoutSignature,
+  async () => {
+    const previousView = prevView
+    const panelEl = panel.value
+    if (
+      !dialogSettled.value ||
+      !(search?.isOpen.value ?? false) ||
+      !panelEl ||
+      isFullscreen.value
+    ) {
+      prevView = activeViewKey.value
+      return
+    }
+
+    const fromH = panelEl.getBoundingClientRect().height
+    const prevRowTops = new Map<string, number>()
+    if (previousView === 'results') {
+      for (const el of resultElements.value) {
+        const id = el?.getAttribute('data-result-id')
+        if (el && id) prevRowTops.set(id, el.getBoundingClientRect().top)
+      }
+    }
+
+    cancelBodyMotion()
+    await nextTick()
+
+    const currentPanel = panel.value
+    if (
+      !dialogSettled.value ||
+      !(search?.isOpen.value ?? false) ||
+      !currentPanel ||
+      isFullscreen.value
+    ) {
+      prevView = activeViewKey.value
+      return
+    }
+
+    const nextView = activeViewKey.value
+    prevView = nextView
+    const toH = currentPanel.getBoundingClientRect().height
+    const spatial = resolveMotionCurve(
+      {
+        type: 'spring',
+        dampingRatio: search?.motion.value === 'standard' ? 0.96 : 0.86,
+        stiffness: 520,
+      },
+      { respectReducedMotion: true },
+    )
+
+    if (spatial.durationMs > 0 && Math.abs(toH - fromH) > 1) {
+      panelMorphing.value = true
+      const anim = safeAnimate(
+        currentPanel,
+        [{ height: `${fromH}px` }, { height: `${toH}px` }],
+        { duration: spatial.durationMs, easing: spatial.cssEasing },
+        spatial.fallbackEasing,
+      )
+      if (anim) {
+        panelHeightAnim = anim
+        const cleanup = () => {
+          if (panelHeightAnim === anim) {
+            panelHeightAnim = null
+            panelMorphing.value = false
+            if (panel.value) panel.value.style.height = ''
+          }
+        }
+        anim.finished?.then(cleanup, cleanup)
+      } else {
+        panelMorphing.value = false
+      }
+    }
+
+    if (
+      spatial.durationMs > 0 &&
+      previousView === 'results' &&
+      nextView === 'results' &&
+      prevRowTops.size > 0
+    ) {
+      const nextAnims: Animation[] = []
+      for (const el of resultElements.value) {
+        const id = el?.getAttribute('data-result-id')
+        if (!el || !id) continue
+        const prevTop = prevRowTops.get(id)
+        if (prevTop !== undefined) {
+          const dy = prevTop - el.getBoundingClientRect().top
+          if (Math.abs(dy) > 0.5) {
+            const anim = safeAnimate(
+              el,
+              [
+                { transform: `translate3d(0, ${dy}px, 0)` },
+                { transform: 'translate3d(0, 0, 0)' },
+              ],
+              { duration: spatial.durationMs, easing: spatial.cssEasing },
+              spatial.fallbackEasing,
+            )
+            if (anim) nextAnims.push(anim)
+          }
+        } else {
+          const anim = safeAnimate(
+            el,
+            [
+              { opacity: 0, transform: 'translate3d(0, 8px, 0)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+            ],
+            { duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+          )
+          if (anim) nextAnims.push(anim)
+        }
+      }
+      rowAnims = nextAnims
+    }
+  },
+  { flush: 'pre' },
 )
 
 watch(activeIndex, async (index) => {
@@ -431,6 +598,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     :data-akari-energy-m3e="isLuminous ? '' : undefined"
     :data-searching="isLuminous && searchingStage ? '' : undefined"
     :data-flow-running="isLuminous && flowAnimating ? '' : undefined"
+    :data-size-morphing="panelMorphing ? '' : undefined"
     :data-keyboard-open="keyboardOpen ? '' : undefined"
     :style="dialogStyle"
     tabindex="-1"
@@ -450,7 +618,9 @@ function parts(text: string | undefined, result: AkariSearchResult) {
       tabindex="-1"
       @click.stop
     >
-      <div class="akari-search-dialog__aura" aria-hidden="true"></div>
+      <div class="akari-search-dialog__aura" aria-hidden="true">
+        <span class="akari-search-dialog__aura-dots"></span>
+      </div>
       <div ref="content" class="akari-search-dialog__content">
         <header class="akari-search-dialog__header">
           <m3e-icon-button
@@ -525,110 +695,125 @@ function parts(text: string | undefined, result: AkariSearchResult) {
         </header>
 
         <div ref="body" class="akari-search-dialog__body">
-          <div v-if="!hasQuery" class="akari-search-state">
-            <m3e-icon class="akari-search-state__icon" name="search"></m3e-icon>
-            <h2>{{ t('introTitle') }}</h2>
-            <p>{{ t('introText') }}</p>
-            <p v-if="shortcut" class="akari-search-state__hint">
-              {{ introShortcut[0] }}<kbd>⌘</kbd>/<kbd>Ctrl</kbd> +
-              <kbd>{{ shortcut.toUpperCase() }}</kbd
-              >{{ introShortcut[1] }}
-            </p>
-          </div>
-
-          <div
-            v-else-if="loading"
-            class="akari-search-state"
-            aria-live="polite"
-          >
-            <m3e-loading-indicator></m3e-loading-indicator>
-            <p>{{ t('loading') }}</p>
-          </div>
-
-          <div
-            v-else-if="error"
-            class="akari-search-state akari-search-state--error"
-            role="alert"
-          >
-            <m3e-icon class="akari-search-state__icon" name="error"></m3e-icon>
-            <h2>{{ t('errorTitle') }}</h2>
-            <p>{{ error }}</p>
-            <m3e-button variant="tonal" @click="onRetry">
-              {{ t('retry') }}
-            </m3e-button>
-          </div>
-
-          <div v-else-if="!results.length" class="akari-search-state">
-            <m3e-icon
-              class="akari-search-state__icon"
-              name="search_off"
-            ></m3e-icon>
-            <h2>{{ t('emptyTitle') }}</h2>
-            <p>{{ t('emptyText') }}</p>
-          </div>
-
-          <template v-else>
-            <div class="akari-search-dialog__summary" aria-live="polite">
-              {{ resultCount }}
+          <Transition :css="dialogSettled" name="akari-search-stage">
+            <div v-if="activeViewKey === 'intro'" key="intro" class="akari-search-state">
+              <m3e-icon class="akari-search-state__icon" name="search"></m3e-icon>
+              <h2>{{ t('introTitle') }}</h2>
+              <p>{{ t('introText') }}</p>
+              <p v-if="shortcut" class="akari-search-state__hint">
+                {{ introShortcut[0] }}<kbd>⌘</kbd>/<kbd>Ctrl</kbd> +
+                <kbd>{{ shortcut.toUpperCase() }}</kbd
+                >{{ introShortcut[1] }}
+              </p>
             </div>
 
-            <m3e-list
-              id="akari-search-results"
-              class="akari-search-dialog__results"
-              :aria-label="t('resultsLabel')"
+            <div
+              v-else-if="activeViewKey === 'loading'"
+              key="loading"
+              class="akari-search-state"
+              aria-live="polite"
             >
-              <m3e-list-action
-                v-for="(result, index) in results"
-                :key="result.id"
-                :ref="(element: unknown) => setResultRef(element, index)"
-                :href="hrefFor(result)"
-                class="akari-search-result"
-                :class="{ 'is-active': index === activeIndex }"
-                @click.capture="onResultClick($event, result)"
-                @mouseenter="activeIndex = index"
-              >
-                <m3e-icon slot="leading" name="article"></m3e-icon>
-                <span slot="overline" class="akari-search-result__overline">
-                  {{ result.heading ? result.pageTitle : t('resultPage') }}
-                </span>
-                <span class="akari-search-result__title">
-                  <template
-                    v-for="(part, partIndex) in parts(result.title, result)"
-                    :key="partIndex"
-                  >
-                    <mark v-if="part.match">{{ part.text }}</mark>
-                    <template v-else>{{ part.text }}</template>
-                  </template>
-                </span>
-                <span
-                  v-if="result.excerpt"
-                  slot="supporting-text"
-                  class="akari-search-result__excerpt"
-                >
-                  <template
-                    v-for="(part, partIndex) in parts(result.excerpt, result)"
-                    :key="partIndex"
-                  >
-                    <mark v-if="part.match">{{ part.text }}</mark>
-                    <template v-else>{{ part.text }}</template>
-                  </template>
-                </span>
-              </m3e-list-action>
-            </m3e-list>
-
-            <div class="akari-search-dialog__footer">
-              <span>{{ resultCount }}</span>
-              <span class="akari-search-dialog__hints">
-                <kbd>↑</kbd>
-                <kbd>↓</kbd>
-                <span>{{ t('hintSelect') }}</span>
-                <kbd>Enter</kbd>
-                <span>{{ t('hintOpen') }}</span>
-                <kbd>Esc</kbd>
-                <span>{{ t('hintClose') }}</span>
-              </span>
+              <m3e-loading-indicator></m3e-loading-indicator>
+              <p>{{ t('loading') }}</p>
             </div>
-          </template>
+
+            <div
+              v-else-if="activeViewKey === 'error'"
+              key="error"
+              class="akari-search-state akari-search-state--error"
+              role="alert"
+            >
+              <m3e-icon class="akari-search-state__icon" name="error"></m3e-icon>
+              <h2>{{ t('errorTitle') }}</h2>
+              <p>{{ error }}</p>
+              <m3e-button variant="tonal" @click="onRetry">
+                {{ t('retry') }}
+              </m3e-button>
+            </div>
+
+            <div v-else-if="activeViewKey === 'empty'" key="empty" class="akari-search-state">
+              <m3e-icon
+                class="akari-search-state__icon"
+                name="search_off"
+              ></m3e-icon>
+              <h2>{{ t('emptyTitle') }}</h2>
+              <p>{{ t('emptyText') }}</p>
+            </div>
+
+            <div
+              v-else
+              key="results"
+              class="akari-search-dialog__results-wrap"
+              :data-updating="loading ? '' : undefined"
+            >
+              <div class="akari-search-dialog__summary" aria-live="polite">
+                <span>{{ resultCount }}</span>
+                <m3e-loading-indicator
+                  v-if="loading"
+                  class="akari-search-dialog__updating-spinner"
+                  aria-hidden="true"
+                ></m3e-loading-indicator>
+              </div>
+
+              <m3e-list
+                id="akari-search-results"
+                class="akari-search-dialog__results"
+                :aria-label="t('resultsLabel')"
+              >
+                <m3e-list-action
+                  v-for="(result, index) in results"
+                  :key="result.id"
+                  :ref="(element: unknown) => setResultRef(element, index)"
+                  :data-result-id="result.id"
+                  :href="hrefFor(result)"
+                  class="akari-search-result"
+                  :class="{ 'is-active': index === activeIndex }"
+                  @click.capture="onResultClick($event, result)"
+                  @mouseenter="activeIndex = index"
+                >
+                  <m3e-icon slot="leading" name="article"></m3e-icon>
+                  <span slot="overline" class="akari-search-result__overline">
+                    {{ result.heading ? result.pageTitle : t('resultPage') }}
+                  </span>
+                  <span class="akari-search-result__title">
+                    <template
+                      v-for="(part, partIndex) in parts(result.title, result)"
+                      :key="partIndex"
+                    >
+                      <mark v-if="part.match">{{ part.text }}</mark>
+                      <template v-else>{{ part.text }}</template>
+                    </template>
+                  </span>
+                  <span
+                    v-if="result.excerpt"
+                    slot="supporting-text"
+                    class="akari-search-result__excerpt"
+                  >
+                    <template
+                      v-for="(part, partIndex) in parts(result.excerpt, result)"
+                      :key="partIndex"
+                    >
+                      <mark v-if="part.match">{{ part.text }}</mark>
+                      <template v-else>{{ part.text }}</template>
+                    </template>
+                  </span>
+                </m3e-list-action>
+              </m3e-list>
+
+              <div class="akari-search-dialog__footer">
+                <span>{{ resultCount }}</span>
+                <span class="akari-search-dialog__hints">
+                  <kbd>↑</kbd>
+                  <kbd>↓</kbd>
+                  <span>{{ t('hintSelect') }}</span>
+                  <kbd>Enter</kbd>
+                  <span>{{ t('hintOpen') }}</span>
+                  <kbd>Esc</kbd>
+                  <span>{{ t('hintClose') }}</span>
+                </span>
+              </div>
+            </div>
+          </Transition>
         </div>
       </div>
     </section>
@@ -648,10 +833,22 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   height: var(--akari-search-vp-height, 100dvh);
 }
 
+.akari-search-dialog[open][data-layout='modal'] {
+  --_modal-top: clamp(40px, 11vh, 104px);
+  align-items: flex-start;
+  padding-block-start: var(--_modal-top);
+  box-sizing: border-box;
+}
+
 .akari-search-dialog__panel {
   width: min(720px, calc(100vw - 32px));
   max-height: min(680px, calc(var(--akari-search-vp-height, 100dvh) - 32px));
   min-height: 280px;
+}
+
+.akari-search-dialog[data-layout='modal'] .akari-search-dialog__panel {
+  max-height: min(640px, calc(var(--akari-search-vp-height, 100dvh) - var(--_modal-top, 64px) - 24px));
+  min-height: 296px;
 }
 
 .akari-search-dialog__content {
@@ -713,6 +910,17 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   flex: none;
 }
 
+.akari-search-dialog__clear {
+  animation: akari-search-clear-in 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes akari-search-clear-in {
+  from {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+}
+
 .akari-search-dialog__input {
   width: 100%;
   border: 0;
@@ -733,18 +941,71 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 .akari-search-dialog__body {
+  position: relative;
+  --_body-pad-inline: 24px;
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
   flex-direction: column;
   gap: 12px;
-  padding: 0 24px 24px;
+  padding: 0 var(--_body-pad-inline) 24px;
+}
+
+.akari-search-dialog__results-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.akari-search-stage-leave-active {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--_body-pad-inline, 24px);
+  z-index: 0;
+  pointer-events: none;
+  transition:
+    opacity 140ms cubic-bezier(0.4, 0, 1, 1),
+    transform 140ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.akari-search-stage-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0) scale(0.99);
+}
+
+.akari-search-stage-enter-active {
+  position: relative;
+  z-index: 1;
+  transition:
+    opacity 210ms cubic-bezier(0.2, 0, 0, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.akari-search-stage-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
 }
 
 .akari-search-dialog__summary {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 17px;
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.75rem;
   line-height: 1.4;
+}
+
+.akari-search-dialog__updating-spinner {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  --m3e-loading-indicator-container-size: 14px;
+  --m3e-loading-indicator-active-indicator-size: 14px;
+  color: var(--md-sys-color-primary);
 }
 
 .akari-search-dialog__results {
@@ -760,6 +1021,15 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     transparent;
   padding-inline: 4px;
   margin-inline: -4px;
+  transition: opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.akari-search-dialog__results-wrap[data-updating] .akari-search-dialog__results {
+  opacity: 0.64;
+}
+
+.akari-search-dialog[data-size-morphing] .akari-search-dialog__results {
+  overflow-y: hidden;
 }
 
 /*
@@ -874,7 +1144,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 .akari-search-state {
   display: flex;
   flex: 1 1 auto;
-  min-height: 144px;
+  min-height: 192px;
+  box-sizing: border-box;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -970,6 +1241,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 .akari-search-dialog[data-layout='fullscreen'] .akari-search-dialog__body {
+  --_body-pad-inline: max(16px, env(safe-area-inset-left, 0px));
   padding-block: 12px max(16px, env(safe-area-inset-bottom, 0px));
   padding-inline: max(16px, env(safe-area-inset-left, 0px))
     max(16px, env(safe-area-inset-right, 0px));
@@ -1021,6 +1293,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 .akari-search-dialog[data-layout='top-sheet'] .akari-search-dialog__body {
+  --_body-pad-inline: 16px;
   padding-block: 0 max(16px, env(safe-area-inset-bottom, 0px));
   padding-inline: max(16px, env(safe-area-inset-left, 0px))
     max(16px, env(safe-area-inset-right, 0px));
@@ -1055,9 +1328,13 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 @media (max-width: 600px) {
+  .akari-search-dialog[open][data-layout='modal'] {
+    --_modal-top: 12px;
+  }
+
   .akari-search-dialog[data-layout='modal'] .akari-search-dialog__panel {
     width: calc(100vw - 16px);
-    max-height: calc(var(--akari-search-vp-height, 100dvh) - 16px);
+    max-height: calc(var(--akari-search-vp-height, 100dvh) - 24px);
     border-radius: 24px;
   }
 
@@ -1067,6 +1344,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   }
 
   .akari-search-dialog[data-layout='modal'] .akari-search-dialog__body {
+    --_body-pad-inline: 16px;
     padding: 0 16px 16px;
   }
 
@@ -1381,6 +1659,141 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   opacity: calc(var(--akari-search-flow-energy, 0) * 0.98);
 }
 
+/* Crisp staggered halftone polka-dot field radiating strictly outside panel::after */
+.akari-search-dialog__aura-dots {
+  display: none;
+}
+
+.akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
+  .akari-search-dialog__aura-dots,
+.akari-search-dialog[data-surface='luminous'][data-flow-running]:not([data-layout='fullscreen'])
+  .akari-search-dialog__aura-dots {
+  --_aura-dot-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='14'%20height='14'%3E%3Ccircle%20cx='3.5'%20cy='3.5'%20r='1.85'/%3E%3Ccircle%20cx='10.5'%20cy='10.5'%20r='1.25'%20fill-opacity='.78'/%3E%3C/svg%3E");
+  --_aura-feather-x: linear-gradient(
+    90deg,
+    transparent 0px,
+    rgb(0 0 0 / 0.28) 7px,
+    rgb(0 0 0 / 0.74) 17px,
+    #000 28px,
+    #000 calc(100% - 28px),
+    rgb(0 0 0 / 0.74) calc(100% - 17px),
+    rgb(0 0 0 / 0.28) calc(100% - 7px),
+    transparent 100%
+  );
+  --_aura-feather-y: linear-gradient(
+    180deg,
+    transparent 0px,
+    rgb(0 0 0 / 0.28) 7px,
+    rgb(0 0 0 / 0.74) 17px,
+    #000 28px,
+    #000 calc(100% - 28px),
+    rgb(0 0 0 / 0.74) calc(100% - 17px),
+    rgb(0 0 0 / 0.28) calc(100% - 7px),
+    transparent 100%
+  );
+  display: block;
+  position: absolute;
+  inset: -30px;
+  border-radius: calc(var(--_panel-radius, 28px) + 30px);
+  pointer-events: none;
+  will-change: transform, opacity;
+  background:
+    radial-gradient(56% 56% at 10% 12%, color-mix(in oklab, var(--_prism-cyan) 70%, #002233) 0%, transparent 72%),
+    radial-gradient(52% 46% at 50% 0%, color-mix(in oklab, var(--_prism-mint) 70%, #002a1d) 0%, transparent 70%),
+    radial-gradient(56% 56% at 90% 12%, color-mix(in oklab, var(--_prism-violet) 72%, #180830) 0%, transparent 72%),
+    radial-gradient(56% 56% at 92% 88%, color-mix(in oklab, var(--_prism-magenta) 72%, #380522) 0%, transparent 72%),
+    radial-gradient(52% 46% at 50% 100%, color-mix(in oklab, var(--_prism-gold) 74%, #3d2000) 0%, transparent 70%),
+    radial-gradient(56% 56% at 8% 88%, color-mix(in oklab, color-mix(in oklab, var(--_prism-gold) 65%, var(--_prism-magenta)) 74%, #330c22) 0%, transparent 72%);
+  -webkit-mask-image: var(--_aura-dot-tile), var(--_aura-feather-x), var(--_aura-feather-y);
+  mask-image: var(--_aura-dot-tile), var(--_aura-feather-x), var(--_aura-feather-y);
+  -webkit-mask-size: 14px 14px, 100% 100%, 100% 100%;
+  mask-size: 14px 14px, 100% 100%, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat, no-repeat;
+  mask-repeat: repeat, no-repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: akari-search-radiate-dots 2.6s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
+  .akari-search-dialog__aura-dots,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dialog[data-surface='luminous'][data-flow-running]:not([data-layout='fullscreen'])
+  .akari-search-dialog__aura-dots {
+  background:
+    radial-gradient(56% 56% at 10% 12%, color-mix(in oklab, #ffffff 44%, var(--_prism-cyan)) 0%, transparent 72%),
+    radial-gradient(52% 46% at 50% 0%, color-mix(in oklab, #ffffff 42%, var(--_prism-mint)) 0%, transparent 70%),
+    radial-gradient(56% 56% at 90% 12%, color-mix(in oklab, #ffffff 44%, var(--_prism-violet)) 0%, transparent 72%),
+    radial-gradient(56% 56% at 92% 88%, color-mix(in oklab, #ffffff 42%, var(--_prism-magenta)) 0%, transparent 72%),
+    radial-gradient(52% 46% at 50% 100%, color-mix(in oklab, #ffffff 40%, var(--_prism-gold)) 0%, transparent 70%),
+    radial-gradient(56% 56% at 8% 88%, color-mix(in oklab, #ffffff 38%, color-mix(in oklab, var(--_prism-gold) 55%, var(--_prism-magenta))) 0%, transparent 72%);
+}
+
+.akari-search-dialog[data-surface='luminous'][data-searching][data-layout='top-sheet']
+  .akari-search-dialog__aura-dots,
+.akari-search-dialog[data-surface='luminous'][data-flow-running][data-layout='top-sheet']
+  .akari-search-dialog__aura-dots {
+  inset: 0 -30px -30px;
+  border-radius: 0 0 58px 58px;
+  --_aura-feather-y: linear-gradient(
+    180deg,
+    #000 0px,
+    #000 calc(100% - 28px),
+    rgb(0 0 0 / 0.74) calc(100% - 17px),
+    rgb(0 0 0 / 0.28) calc(100% - 7px),
+    transparent 100%
+  );
+}
+
+@media (max-width: 600px) {
+  .akari-search-dialog[data-surface='luminous'][data-searching][data-layout='modal']
+    .akari-search-dialog__aura-dots,
+  .akari-search-dialog[data-surface='luminous'][data-flow-running][data-layout='modal']
+    .akari-search-dialog__aura-dots {
+    inset: -16px;
+    border-radius: calc(var(--_panel-radius, 24px) + 16px);
+    --_aura-feather-x: linear-gradient(
+      90deg,
+      transparent 0px,
+      rgb(0 0 0 / 0.28) 4px,
+      rgb(0 0 0 / 0.74) 10px,
+      #000 15px,
+      #000 calc(100% - 15px),
+      rgb(0 0 0 / 0.74) calc(100% - 10px),
+      rgb(0 0 0 / 0.28) calc(100% - 4px),
+      transparent 100%
+    );
+    --_aura-feather-y: linear-gradient(
+      180deg,
+      transparent 0px,
+      rgb(0 0 0 / 0.28) 4px,
+      rgb(0 0 0 / 0.74) 10px,
+      #000 15px,
+      #000 calc(100% - 15px),
+      rgb(0 0 0 / 0.74) calc(100% - 10px),
+      rgb(0 0 0 / 0.28) calc(100% - 4px),
+      transparent 100%
+    );
+  }
+}
+
+@keyframes akari-search-radiate-dots {
+  0%,
+  100% {
+    transform: scale(0.968, 0.962);
+    opacity: 0.62;
+  }
+  45% {
+    transform: scale(1.028, 1.036);
+    opacity: 1;
+  }
+  76% {
+    transform: scale(1.036, 1.016);
+    opacity: 0.88;
+  }
+}
+
 /* Near-field outward corona */
 .akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
   .akari-search-dialog__aura::before,
@@ -1496,7 +1909,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   box-shadow: none;
 }
 
-.akari-search-dialog[data-surface='luminous'][data-layout='fullscreen'] .akari-search-dialog__aura {
+.akari-search-dialog[data-surface='luminous'][data-layout='fullscreen'] .akari-search-dialog__aura,
+.akari-search-dialog[data-surface='luminous'][data-layout='fullscreen'] .akari-search-dialog__aura-dots {
   display: none;
 }
 
@@ -1832,8 +2246,15 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .akari-search-result {
+  .akari-search-result,
+  .akari-search-dialog__results,
+  .akari-search-stage-enter-active,
+  .akari-search-stage-leave-active {
     transition: none;
+  }
+
+  .akari-search-dialog__clear {
+    animation: none;
   }
 
   .akari-search-dialog[data-surface='luminous'],
@@ -1852,6 +2273,14 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     animation: none;
   }
 
+  .akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
+    .akari-search-dialog__aura-dots,
+  .akari-search-dialog[data-surface='luminous'][data-flow-running]:not([data-layout='fullscreen'])
+    .akari-search-dialog__aura-dots {
+    animation: none;
+    opacity: 0.82;
+  }
+
   .akari-search-dialog:not([data-layout='fullscreen'])[data-surface='luminous']
     .akari-search-dialog__bar {
     transition: none;
@@ -1860,6 +2289,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 
 @media (forced-colors: active) {
   .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__aura,
+  .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__aura-dots,
   .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__panel::after {
     display: none;
   }
