@@ -526,8 +526,8 @@ onUnmounted(() => dock?.setDockElement(null))
   box-shadow:
     inset 0 1px 0.75px color-mix(in oklab, #ffffff 92%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 7%, var(--md-sys-color-shadow, #000) 6%),
-    0 14px 32px -6px color-mix(in oklab, var(--_prism-violet) 26%, var(--md-sys-color-shadow, #000) 12%),
-    0 5px 20px -4px color-mix(in oklab, var(--_prism-cyan) 24%, transparent);
+    0 14px 32px -6px color-mix(in oklab, var(--_prism-violet) 18%, var(--md-sys-color-shadow, #000) 12%),
+    0 5px 20px -4px color-mix(in oklab, var(--_prism-cyan) 15%, transparent);
 }
 
 .akari-search-dock[data-variant='luminous']
@@ -738,8 +738,8 @@ onUnmounted(() => dock?.setDockElement(null))
   box-shadow:
     inset 0 1px 0.75px color-mix(in oklab, #ffffff 32%, transparent),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
-    0 16px 36px -6px color-mix(in oklab, var(--_prism-violet) 36%, #000000 44%),
-    0 5px 22px -4px color-mix(in oklab, var(--_prism-cyan) 28%, transparent);
+    0 16px 36px -6px color-mix(in oklab, var(--_prism-violet) 24%, #000000 44%),
+    0 5px 22px -4px color-mix(in oklab, var(--_prism-cyan) 19%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
