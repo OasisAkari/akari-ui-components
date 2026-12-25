@@ -426,6 +426,62 @@ describe('dynamic theme-derived energy & pattern CSS contracts', () => {
     expect(iconButtonSection).not.toContain('border-radius: var(--md-sys-shape-corner-full, 9999px);')
   })
 
+  it('preserves exact resting base layers on m3e-button lit-hover teardown to prevent fade-out flicker', () => {
+    const btnBgDeclCount = (energyM3eCss.match(/--_akari-btn-bg:\s*linear-gradient\(/g) ?? []).length
+    expect(btnBgDeclCount).toBe(6)
+
+    const lightRestBgCount = (energyM3eCss.match(/background-image:\s*var\(--_akari-btn-bg\);/g) ?? []).length
+    expect(lightRestBgCount).toBe(3)
+
+    const litHoverStart = energyM3eCss.indexOf('/* Boosted 3-color soft glow on lit-hover tonal')
+    const litHoverEnd = energyM3eCss.indexOf('/* ---------------------------------------------------------------------------\n * m3e-icon-button')
+    const litHoverSection = energyM3eCss.slice(litHoverStart, litHoverEnd)
+    expect(litHoverSection).not.toContain('linear-gradient(')
+    expect((litHoverSection.match(/var\(--_akari-btn-bg\)/g) ?? []).length).toBe(2)
+
+    const prismStart = energyM3eCss.indexOf('/* Strong cursor-localized 5-hue rainbow edge sweep while hovered */')
+    const prismEnd = energyM3eCss.indexOf('/* Keyboard focus fallback without pointer coordinates */')
+    const prismLitBlock = energyM3eCss.slice(prismStart, prismEnd)
+    expect(prismLitBlock).toMatch(/var\(--_akari-prism-gloss\),\s*var\(--_akari-prism-body\),/)
+
+    const extractList = (prop: string): string[] => {
+      const match = prismLitBlock.match(new RegExp(`${prop}:\\s*([\\s\\S]*?);`))
+      expect(match).not.toBeNull()
+      const items: string[] = []
+      let depth = 0
+      let current = ''
+      for (const ch of match![1]!) {
+        if (ch === '(') depth += 1
+        else if (ch === ')') depth -= 1
+        if (ch === ',' && depth === 0) {
+          if (current.trim()) items.push(current.trim())
+          current = ''
+        } else {
+          current += ch
+        }
+      }
+      if (current.trim()) items.push(current.trim())
+      return items
+    }
+
+    expect(extractList('background-origin').length).toBe(10)
+    expect(extractList('background-clip').length).toBe(10)
+    expect(extractList('background-size').length).toBe(10)
+    expect(extractList('background-position').length).toBe(10)
+    expect(extractList('background-origin').slice(0, 4)).toEqual([
+      'padding-box',
+      'padding-box',
+      'padding-box',
+      'padding-box',
+    ])
+    expect(extractList('background-clip').slice(0, 4)).toEqual([
+      'padding-box',
+      'padding-box',
+      'padding-box',
+      'padding-box',
+    ])
+  })
+
   it('defines distinct dark-mode pattern glow and spot strength', () => {
     expect(patternsCss).toContain('--akari-pattern-glow: 4%;')
     expect(patternsCss).toContain('--akari-pattern-spot: 0.1;')

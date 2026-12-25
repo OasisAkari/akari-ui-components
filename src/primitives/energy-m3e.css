@@ -444,6 +444,7 @@
       color-mix(in oklab, var(--akari-prism-cyan) calc(var(--akari-light-soft, 0) * var(--_akari-prism-soft) * 0.16), transparent) 84%,
       transparent 100%
     ),
+    var(--_akari-prism-gloss),
     var(--_akari-prism-body),
     radial-gradient(
       circle closest-side,
@@ -483,6 +484,7 @@
     padding-box,
     padding-box,
     padding-box,
+    padding-box,
     border-box,
     border-box,
     border-box,
@@ -490,6 +492,7 @@
     border-box,
     border-box;
   background-clip:
+    padding-box,
     padding-box,
     padding-box,
     padding-box,
@@ -503,6 +506,7 @@
     280px 280px,
     480px 480px,
     100% 100%,
+    100% 100%,
     56px 56px,
     96px 96px,
     104px 104px,
@@ -512,6 +516,7 @@
   background-position:
     calc(var(--akari-light-x, -999px) - 140px) calc(var(--akari-light-y, -999px) - 140px),
     calc(var(--akari-light-x, -999px) - 240px) calc(var(--akari-light-y, -999px) - 240px),
+    0 0,
     0 0,
     calc(var(--akari-light-x, -999px) - 28px) calc(var(--akari-light-y, -999px) - 28px),
     calc(var(--akari-light-x, -999px) - 80px) calc(var(--akari-light-y, -999px) - 58px),
@@ -617,7 +622,7 @@
   --m3e-tonal-button-focus-icon-color: var(--_akari-tonal-ink);
   --m3e-tonal-button-pressed-icon-color: var(--_akari-tonal-ink);
   --m3e-tonal-button-hover-state-layer-color: var(--akari-energy-shift);
-  background-image: linear-gradient(
+  --_akari-btn-bg: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
       in oklab,
@@ -630,6 +635,7 @@
       var(--md-sys-color-surface-container-high, #ece6f0)
     ) 100%
   );
+  background-image: var(--_akari-btn-bg);
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
@@ -637,7 +643,7 @@
   --m3e-elevated-button-container-color: transparent;
   --m3e-elevated-button-icon-color: var(--akari-energy-base);
   --m3e-elevated-button-hover-state-layer-color: var(--akari-energy-shift);
-  background-image: linear-gradient(
+  --_akari-btn-bg: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
       in oklab,
@@ -650,13 +656,14 @@
       var(--md-sys-color-surface-container, #f3edf7)
     ) 100%
   );
+  background-image: var(--_akari-btn-bg);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-button[variant='tonal']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]) {
   --_akari-tonal-ink: var(--md-sys-color-on-surface, #e6e0e9);
-  background-image: linear-gradient(
+  --_akari-btn-bg: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
       in oklab,
@@ -674,7 +681,7 @@
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-button[variant='elevated']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]) {
-  background-image: linear-gradient(
+  --_akari-btn-bg: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
       in oklab,
@@ -697,7 +704,7 @@
   --m3e-outlined-button-pressed-outline-color: transparent;
   --m3e-button-outline-thickness: 0px;
   --m3e-outlined-button-hover-state-layer-color: var(--akari-energy-shift);
-  background-image: linear-gradient(
+  --_akari-btn-bg: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
       in oklab,
@@ -710,6 +717,7 @@
       var(--md-sys-color-surface-container, #f3edf7)
     ) 100%
   );
+  background-image: var(--_akari-btn-bg);
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 78%, transparent),
     inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
@@ -735,7 +743,7 @@
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]) {
-  background-image: linear-gradient(
+  --_akari-btn-bg: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
       in oklab,
@@ -794,19 +802,7 @@
       color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.8%), transparent) 80%,
       transparent 100%
     ),
-    linear-gradient(
-      135deg var(--akari-in-oklab),
-      color-mix(
-        in oklab,
-        var(--akari-energy-base) 9%,
-        var(--md-sys-color-surface-container-low, #f7f2fa)
-      ) 0%,
-      color-mix(
-        in oklab,
-        var(--akari-energy-shift) 11%,
-        var(--md-sys-color-surface-container-high, #ece6f0)
-      ) 100%
-    );
+    var(--_akari-btn-bg);
   background-size:
     520px 520px,
     100% 100%;
@@ -828,19 +824,7 @@
       color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 2.2%), transparent) 80%,
       transparent 100%
     ),
-    linear-gradient(
-      135deg var(--akari-in-oklab),
-      color-mix(
-        in oklab,
-        var(--akari-energy-base) 14%,
-        var(--md-sys-color-surface-container, #211f26)
-      ) 0%,
-      color-mix(
-        in oklab,
-        var(--akari-energy-shift) 15%,
-        var(--md-sys-color-surface-container-high, #2b2930)
-      ) 100%
-    );
+    var(--_akari-btn-bg);
 }
 
 /* ---------------------------------------------------------------------------
