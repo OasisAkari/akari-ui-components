@@ -1804,10 +1804,8 @@ void main() {
       if (currentMoteColor) {
         particleMaterial.uniforms.u_color!.value.copy(colorFromRgb(currentMoteColor));
       } else {
-        particleMaterial.uniforms.u_color!.value.setRGB(
-          lightWall ? 1 : 1,
-          lightWall ? 0.62 : 0.62,
-          lightWall ? 0.82 : 0.8,
+        particleMaterial.uniforms.u_color!.value.copy(
+          paletteBase.clone().lerp(new THREE.Color(1, 1, 1), lightWall ? 0.28 : 0.42),
         );
       }
       particleMaterial.uniforms.u_opacity!.value = (fillEmphasis ? 0.95 : lightWall ? 0.95 : 0.95) * paletteAlpha;

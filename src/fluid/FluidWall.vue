@@ -380,9 +380,11 @@ const textureTone = computed(() => fluidTextureTone(props.textureTone, scheme.va
 const textureInk = computed(() => {
   const custom = props.textureColor?.trim();
   if (custom) return custom;
-  if (textureTone.value === "light") return "#ffffff";
-  if (textureTone.value === "ink") return "#1d1b20";
-  return "var(--md-sys-color-on-surface, #1d1b20)";
+  if (props.textureTone === "light") return "#ffffff";
+  if (props.textureTone === "ink") return "#1d1b20";
+  return scheme.value === "dark"
+    ? "var(--md-sys-color-on-surface, #e6e0e9)"
+    : "var(--md-sys-color-on-surface, #1d1b20)";
 });
 const VINE_PARTS = ["fill", "tint", "halo", "edge", "fine"] as const;
 const VINE_BOTANICAL_PARTS = ["leaf", "flower", "bud", "flowerStem", "leafStem"] as const;
@@ -1370,7 +1372,7 @@ function rebuildVineScene(plan?: VinePlanSize): void {
     underlayOpacity: underlayOpacity.value,
     underlayBlend: underlayBlend.value,
     mote: mote.value,
-    moteColor: moteColorRgb.value ?? undefined,
+    moteColor: effectiveMoteColor(),
     moteBlend: moteBlend.value,
     lightWall: scheme.value === "light",
     keep: vinePlannedKeep,
@@ -1890,6 +1892,9 @@ let onScreen = false;
 /** Cleared until the wall has a measurable box, so a late layout never ends up blank. */
 let sized = false;
 let refreshFrame = 0;
+let refreshWaiting = false;
+let themeHost: Element | null = null;
+let isUnmounted = false;
 let boundReadyEvent: string | null = null;
 let themeObserver: MutationObserver | null = null;
 let resizeObserver: ResizeObserver | null = null;
@@ -2018,9 +2023,13 @@ function textureInkRgb(): FluidRgb {
     const rgba = readColor(custom);
     return rgba ? [rgba[0], rgba[1], rgba[2]] : readTokens(scheme.value).onSurface;
   }
-  if (textureTone.value === "light") return [1, 1, 1];
-  if (textureTone.value === "ink") return [0x1d / 255, 0x1b / 255, 0x20 / 255];
+  if (props.textureTone === "light") return [1, 1, 1];
+  if (props.textureTone === "ink") return [0x1d / 255, 0x1b / 255, 0x20 / 255];
   return readTokens(scheme.value).onSurface;
+}
+
+function effectiveMoteColor(): FluidRgb {
+  return moteColorRgb.value ?? (scheme.value === "light" ? palette.core : palette.spark);
 }
 
 /** Alpha carried by `texture-color`, so the picker can dim the whole overlay. */
@@ -2081,22 +2090,44 @@ function refresh(): void {
   scheme.value = currentScheme();
   const tokens = readTokens(scheme.value);
   palette = fluidPalette(tokens, scheme.value, spec.value.tone, spec.value.accent);
+  const moteRgb = effectiveMoteColor();
   vineScene?.setColor(textureInkRgb(), textureEmphasis.value, 1);
   vineScene?.setColors(vinePalette.value, textureEmphasis.value);
   vineScene?.setOpacity(vineOpacity.value);
+  vineScene?.setMoteColor(moteRgb);
   vinePopOutsideScene?.setColor(textureInkRgb(), textureEmphasis.value, 1);
   vinePopOutsideScene?.setColors(vinePopoutPalette.value, textureEmphasis.value);
   vinePopOutsideScene?.setOpacity(vineOpacity.value);
+  vinePopOutsideScene?.setMoteColor(moteRgb);
   applyPalette();
   if (!frame) draw();
 }
 
 function scheduleRefresh(): void {
-  if (refreshFrame) return;
-  refreshFrame = requestAnimationFrame(() => {
-    refreshFrame = 0;
-    refresh();
-  });
+  if (isUnmounted || refreshFrame || refreshWaiting) return;
+  const hostEl = themeHost as (Element & { updateComplete?: Promise<unknown> }) | null;
+  const queueFrame = () => {
+    if (isUnmounted || refreshFrame) return;
+    refreshFrame = requestAnimationFrame(() => {
+      refreshFrame = 0;
+      if (!isUnmounted) refresh();
+    });
+  };
+  if (hostEl?.updateComplete && typeof hostEl.updateComplete.then === "function") {
+    refreshWaiting = true;
+    void hostEl.updateComplete.then(
+      () => {
+        refreshWaiting = false;
+        queueFrame();
+      },
+      () => {
+        refreshWaiting = false;
+        queueFrame();
+      },
+    );
+    return;
+  }
+  queueFrame();
 }
 
 function syncWallLight(): void {
@@ -2570,6 +2601,7 @@ async function bootstrap(): Promise<void> {
   // The token values live on whichever element carries them, so both the
   // document (scheme) and the theme host (seed, variant, contrast) are watched.
   const scope = host.closest("m3e-theme") ?? document.documentElement;
+  themeHost = scope;
   themeObserver = new MutationObserver(scheduleRefresh);
   themeObserver.observe(document.documentElement, {
     attributes: true,
@@ -2622,6 +2654,10 @@ watch(
   () => [props.variant, props.scale, props.curl, props.tone, props.warp, props.petal, props.glow, props.light],
   () => {
     syncWallLight();
+    palette = fluidPalette(readTokens(scheme.value), scheme.value, spec.value.tone, spec.value.accent);
+    const moteRgb = effectiveMoteColor();
+    vineScene?.setMoteColor(moteRgb);
+    vinePopOutsideScene?.setMoteColor(moteRgb);
     applyPalette();
     if (!frame) draw();
   },
@@ -2707,8 +2743,9 @@ watch(mote, () => {
   if (overlay.value === "vine") void nextTick(() => rebuildVineScene(currentVinePlan()));
 });
 watch([moteColorRgb, moteBlend], () => {
+  const moteRgb = effectiveMoteColor();
   for (const scene of [vineScene, vinePopOutsideScene]) {
-    scene?.setMoteColor(moteColorRgb.value);
+    scene?.setMoteColor(moteRgb);
     scene?.setMoteBlend(moteBlend.value);
   }
 });
@@ -2752,6 +2789,7 @@ watch(vinePopSplit, () => {
 });
 
 onMounted(() => {
+  isUnmounted = false;
   // Capture phase runs before the router handles the click, while the
   // 出屏 canvas still holds its last frame.
   onLinkPress = (event: PointerEvent) => {
@@ -2864,6 +2902,9 @@ function syncNavigationHooks(): void {
 watch([() => overlay.value, () => wallType.value], syncNavigationHooks);
 
 onBeforeUnmount(() => {
+  isUnmounted = true;
+  refreshWaiting = false;
+  themeHost = null;
   navHooksMounted = false;
   navHooksAttached = false;
   removeRouteGuard?.();
@@ -3045,7 +3086,6 @@ onBeforeUnmount(() => {
       :style="{
         '--_texture-alpha': String(texturePaintAlpha),
         '--_texture-ink': textureInk,
-        '--_texture-press-ink': 'color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 62%, white)',
         '--_overlay': textureMask,
         '--_overlay-size': `${textureFrameWidth}px ${textureFrameHeight}px`,
       }"
@@ -3188,30 +3228,42 @@ onBeforeUnmount(() => {
   isolation: isolate;
   contain: paint;
   background-color: color-mix(
-    in srgb,
+    in oklab,
     var(--md-sys-color-surface-container-lowest, #ffffff) 82%,
     var(--md-sys-color-primary, #6750a4) 18%
   );
-  background-image: radial-gradient(
-    118% 132% at var(--_wall-light-x, 84%) 48%,
-    color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 34%, transparent) 0%,
-    transparent 62%
-  );
+  background-image:
+    radial-gradient(
+      118% 132% at var(--_wall-light-x, 84%) 48%,
+      color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 34%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      88% 108% at 18% 82%,
+      color-mix(in oklab, var(--md-sys-color-tertiary, #7d5260) 20%, transparent) 0%,
+      transparent 60%
+    );
   box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--md-sys-color-outline-variant, #cac4d0) 26%, transparent);
+    color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 26%, transparent);
 }
 
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall {
   background-color: color-mix(
-    in srgb,
+    in oklab,
     var(--md-sys-color-surface-container-lowest, #0f0d13) 88%,
     var(--md-sys-color-primary-container, #4f378b) 12%
   );
-  background-image: radial-gradient(
-    118% 132% at var(--_wall-light-x, 84%) 48%,
-    color-mix(in srgb, var(--md-sys-color-primary, #d0bcff) 22%, transparent) 0%,
-    transparent 64%
-  );
+  background-image:
+    radial-gradient(
+      118% 132% at var(--_wall-light-x, 84%) 48%,
+      color-mix(in oklab, var(--md-sys-color-primary, #d0bcff) 22%, transparent) 0%,
+      transparent 64%
+    ),
+    radial-gradient(
+      88% 108% at 18% 82%,
+      color-mix(in oklab, var(--md-sys-color-tertiary, #ffd8e4) 14%, transparent) 0%,
+      transparent 62%
+    );
 }
 
 .akari-fluid-wall__canvas {
@@ -3549,6 +3601,11 @@ onBeforeUnmount(() => {
   --_press-y: 50%;
   --_press-radius: 0px;
   --_press-alpha: 0;
+  --_texture-press-ink: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 86%,
+    #ffffff
+  );
   background:
     radial-gradient(
       circle var(--_press-radius) at var(--_press-x) var(--_press-y),
@@ -3563,6 +3620,10 @@ onBeforeUnmount(() => {
       transparent 70%
     );
   opacity: calc(var(--_press-alpha) * var(--_texture-alpha) * 0.55);
+}
+
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__texture-press {
+  --_texture-press-ink: var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff));
 }
 
 /*
@@ -3580,14 +3641,32 @@ onBeforeUnmount(() => {
   --_vine-halo-alpha: 0;
   background: radial-gradient(
     circle var(--_vine-halo-radius) at var(--_vine-halo-x) var(--_vine-halo-y),
-    color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 48%, white) 0%,
-    color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 22%, transparent) 42%,
+    color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 34%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 14%, transparent) 42%,
     transparent 72%
   );
   opacity: var(--_vine-halo-alpha);
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
   transition: opacity var(--md-sys-motion-duration-medium-4, 400ms)
     var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__vine-halo {
+  background: radial-gradient(
+    circle var(--_vine-halo-radius) at var(--_vine-halo-x) var(--_vine-halo-y),
+    color-mix(
+      in oklab,
+      color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 82%, #ffffff) 42%,
+      transparent
+    ) 0%,
+    color-mix(
+      in oklab,
+      color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 82%, #ffffff) 18%,
+      transparent
+    ) 42%,
+    transparent 72%
+  );
+  mix-blend-mode: screen;
 }
 
 .akari-fluid-wall__ribbons,
@@ -3674,8 +3753,8 @@ onBeforeUnmount(() => {
   inset: 0;
   background-image: linear-gradient(
     100deg,
-    color-mix(in srgb, var(--md-sys-color-surface, #fef7ff) 72%, transparent) 0%,
-    color-mix(in srgb, var(--md-sys-color-surface, #fef7ff) 32%, transparent) 48%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 72%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 32%, transparent) 48%,
     transparent 86%
   );
 }
@@ -3683,8 +3762,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
     130% 170% at 50% 62%,
-    color-mix(in srgb, var(--md-sys-color-surface, #fef7ff) 74%, transparent) 0%,
-    color-mix(in srgb, var(--md-sys-color-surface, #fef7ff) 34%, transparent) 52%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 74%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 34%, transparent) 52%,
     transparent 86%
   );
 }
@@ -3692,8 +3771,8 @@ onBeforeUnmount(() => {
 .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in srgb, var(--md-sys-color-surface, #fef7ff) 72%, transparent) 0%,
-    color-mix(in srgb, var(--md-sys-color-surface, #fef7ff) 32%, transparent) 48%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 72%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 32%, transparent) 48%,
     transparent 86%
   );
 }
@@ -3701,8 +3780,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__veil {
   background-image: linear-gradient(
     100deg,
-    color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
-    color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 22%, transparent) 50%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 22%, transparent) 50%,
     transparent 88%
   );
 }
@@ -3710,8 +3789,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
     130% 170% at 50% 62%,
-    color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 76%, transparent) 0%,
-    color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 32%, transparent) 54%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 76%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 32%, transparent) 54%,
     transparent 88%
   );
 }
@@ -3719,8 +3798,8 @@ onBeforeUnmount(() => {
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
-    color-mix(in srgb, var(--md-sys-color-surface-container-lowest, #0f0d13) 22%, transparent) 50%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 22%, transparent) 50%,
     transparent 88%
   );
 }

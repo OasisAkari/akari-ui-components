@@ -57,7 +57,124 @@ export interface FluidPalette {
 }
 
 const BLACK: FluidRgb = [0, 0, 0];
-const WHITE: FluidRgb = [1, 1, 1];
+const DEG_TO_RAD = Math.PI / 180;
+const ACHROMATIC_CHROMA_CUTOFF = 0.004;
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function srgbToLinear(channel: number): number {
+  const c = clamp01(channel);
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function linearToSrgb(channel: number): number {
+  const c = clamp01(channel);
+  return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+}
+
+type Oklab = readonly [number, number, number];
+
+function rgbToOklab([r, g, b]: FluidRgb): Oklab {
+  const lr = srgbToLinear(r);
+  const lg = srgbToLinear(g);
+  const lb = srgbToLinear(b);
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function oklabToLinear([L, a, b]: Oklab): readonly [number, number, number] {
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = L - 0.0894841775 * a - 1.291485548 * b;
+  const l = l_ * l_ * l_;
+  const m = m_ * m_ * m_;
+  const s = s_ * s_ * s_;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+function isInLinearSrgbGamut([r, g, b]: readonly [number, number, number]): boolean {
+  return r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1;
+}
+
+function oklchToRgb(targetL: number, targetC: number, hueRad: number): FluidRgb {
+  const L = clamp01(targetL);
+  const C = Math.max(0, targetC);
+  const cosH = Math.cos(hueRad);
+  const sinH = Math.sin(hueRad);
+
+  if (C === 0) {
+    const linear = oklabToLinear([L, 0, 0]);
+    const gray = linearToSrgb((linear[0] + linear[1] + linear[2]) / 3);
+    return [gray, gray, gray];
+  }
+
+  let candidate = oklabToLinear([L, C * cosH, C * sinH]);
+  if (!isInLinearSrgbGamut(candidate)) {
+    let low = 0;
+    let high = C;
+    for (let step = 0; step < 10; step += 1) {
+      const mid = (low + high) * 0.5;
+      const test = oklabToLinear([L, mid * cosH, mid * sinH]);
+      if (isInLinearSrgbGamut(test)) {
+        low = mid;
+        candidate = test;
+      } else {
+        high = mid;
+      }
+    }
+    if (!isInLinearSrgbGamut(candidate)) {
+      candidate = oklabToLinear([L, low * cosH, low * sinH]);
+    }
+  }
+
+  return [
+    linearToSrgb(candidate[0]),
+    linearToSrgb(candidate[1]),
+    linearToSrgb(candidate[2]),
+  ];
+}
+
+/** Perceptually blends two sRGB colours in OKLab with constant-L/hue sRGB gamut mapping. */
+export function mixFluidOklab(a: FluidRgb, b: FluidRgb, t: number): FluidRgb {
+  const amount = clamp01(t);
+  if (amount === 0) return [a[0], a[1], a[2]];
+  if (amount === 1) return [b[0], b[1], b[2]];
+  const labA = rgbToOklab(a);
+  const labB = rgbToOklab(b);
+  const L = labA[0] + (labB[0] - labA[0]) * amount;
+  const okA = labA[1] + (labB[1] - labA[1]) * amount;
+  const okB = labA[2] + (labB[2] - labA[2]) * amount;
+  const C = Math.hypot(okA, okB);
+  if (C < 1e-6) return oklchToRgb(L, 0, 0);
+  return oklchToRgb(L, C, Math.atan2(okB, okA));
+}
+
+function deriveFluidTone(
+  source: FluidRgb,
+  targetL: number,
+  chromaScale: number,
+  maxC: number,
+  hueShiftDeg = 0,
+): FluidRgb {
+  const [, a, b] = rgbToOklab(source);
+  const C = Math.hypot(a, b);
+  if (C < ACHROMATIC_CHROMA_CUTOFF) return oklchToRgb(targetL, 0, 0);
+  const hueRad = Math.atan2(b, a) + hueShiftDeg * DEG_TO_RAD;
+  const scaledC = Math.min(maxC, C * chromaScale);
+  return oklchToRgb(targetL, scaledC, hueRad);
+}
 
 /** Blends between two colours; `amount` is clamped, as `mix` does in GLSL. */
 export function mixFluid(from: FluidRgb, to: FluidRgb, amount: number): FluidRgb {
@@ -147,15 +264,15 @@ export function fluidPalette(
     scheme === "dark"
       // Tone lifts toward the page surface in either scheme; on a dark page the
       // paper is darker than the wall's own base, so lift must not brighten it.
-      ? mixFluid(BLACK, tokens.surfaceContainer, 0.6)
-      : mixFluid(tokens.surface, tokens.surfaceContainer, 0.6);
+      ? mixFluidOklab(BLACK, tokens.surfaceContainer, 0.6)
+      : mixFluidOklab(tokens.surface, tokens.surfaceContainer, 0.6);
   const [c1, c2, c3, c4, c5] = palette.stops;
   const stops: FluidPalette["stops"] = [
-    mixFluid(c1, paper, lift),
-    mixFluid(c2, paper, lift),
-    mixFluid(c3, paper, lift),
-    mixFluid(c4, paper, lift),
-    mixFluid(c5, paper, lift),
+    mixFluidOklab(c1, paper, lift),
+    mixFluidOklab(c2, paper, lift),
+    mixFluidOklab(c3, paper, lift),
+    mixFluidOklab(c4, paper, lift),
+    mixFluidOklab(c5, paper, lift),
   ];
 
   return {
@@ -168,21 +285,20 @@ export function fluidPalette(
 
 function basePalette(tokens: FluidTokens, scheme: FluidScheme, accent: number): FluidPalette {
   if (scheme === "dark") {
-    // Every stop is pulled toward black: on a dark page the wall has to sit
-    // below the text, not glow behind it.
-    const shade = (color: FluidRgb, amount: number): FluidRgb => mixFluid(BLACK, color, amount);
     const base = mixFluid(tokens.surfaceContainer, tokens.surface, 0.8);
+    const coolCrest = deriveFluidTone(tokens.primary, 0.35, 1.15, 0.12, -26);
+    const warmCrest = deriveFluidTone(tokens.tertiary, 0.405, 1.38, 0.155, 8);
     return {
       stops: [
         base,
-        shade(mixFluid(base, tokens.primaryContainer, 0.78), 0.64),
-        shade(mixFluid(tokens.primaryContainer, tokens.primary, 0.22), 0.57),
-        shade(mixFluid(tokens.surface, tokens.tertiary, 0.66 * accent), 0.49),
-        shade(mixFluid(base, tokens.secondaryContainer, 1), 0.7),
+        deriveFluidTone(mixFluidOklab(tokens.primary, tokens.primaryContainer, 0.3), 0.29, 1.1, 0.11, -12),
+        deriveFluidTone(tokens.primary, 0.39, 1.35, 0.145, 0),
+        mixFluidOklab(coolCrest, warmCrest, accent),
+        deriveFluidTone(mixFluidOklab(tokens.secondaryContainer, tokens.primary, 0.35), 0.31, 1.12, 0.11, 28),
       ],
-      core: mixFluid(WHITE, tokens.tertiary, 0.4 * accent),
-      halo: mixFluid(tokens.primary, WHITE, 0.2),
-      spark: mixFluid(WHITE, tokens.onSurface, 0.4),
+      core: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.65 * accent), 0.72, 1.85, 0.22, 6),
+      halo: deriveFluidTone(tokens.primary, 0.68, 1.45, 0.175, -26),
+      spark: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.45 * accent), 0.8, 1.35, 0.15, 18),
       lightCore: 0.105,
       lightHalo: 0.035,
       bloomThreshold: 0.55,
@@ -197,17 +313,27 @@ function basePalette(tokens: FluidTokens, scheme: FluidScheme, accent: number): 
     };
   }
 
+  const coolWash = mixFluidOklab(
+    tokens.surfaceContainer,
+    deriveFluidTone(tokens.primary, 0.83, 1.05, 0.09, -32),
+    0.48,
+  );
+  const warmWash = mixFluidOklab(
+    tokens.surfaceContainer,
+    deriveFluidTone(tokens.tertiary, 0.77, 1.35, 0.135, 6),
+    0.68,
+  );
   return {
     stops: [
-      mixFluid(tokens.primaryContainer, tokens.primary, 0.52),
-      mixFluid(tokens.primaryContainer, tokens.primary, 0.26),
-      mixFluid(tokens.surfaceContainer, tokens.secondaryContainer, 0.7),
-      mixFluid(tokens.tertiaryContainer, tokens.tertiary, 0.3 * accent),
-      mixFluid(tokens.secondaryContainer, tokens.primaryContainer, 0.45),
+      mixFluidOklab(tokens.surfaceContainer, deriveFluidTone(tokens.primary, 0.74, 1.28, 0.135, 0), 0.72),
+      mixFluidOklab(tokens.surfaceContainer, deriveFluidTone(tokens.primary, 0.81, 1.15, 0.11, -18), 0.56),
+      mixFluidOklab(tokens.surfaceContainer, tokens.secondaryContainer, 0.45),
+      mixFluidOklab(coolWash, warmWash, accent),
+      mixFluidOklab(tokens.secondaryContainer, deriveFluidTone(tokens.primary, 0.84, 1.12, 0.105, 32), 0.42),
     ],
-    core: mixFluid(WHITE, tokens.tertiary, 0.45 * accent),
-    halo: mixFluid(WHITE, tokens.primary, 0.35),
-    spark: mixFluid(WHITE, tokens.primary, 0.45),
+    core: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.65 * accent), 0.64, 1.65, 0.21, 8),
+    halo: deriveFluidTone(tokens.primary, 0.63, 1.25, 0.15, -26),
+    spark: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.45 * accent), 0.66, 1.55, 0.19, 18),
     lightCore: 0,
     lightHalo: 0,
     bloomThreshold: 0.9,

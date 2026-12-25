@@ -22,9 +22,11 @@ import {
   ribbonLacePath,
   ribbonScallopPath,
   mixFluid,
+  mixFluidOklab,
   randomFluidHeroTexture,
   resolveFluid,
   type FluidRgb,
+  type FluidTokens,
 } from "../../src/fluid/fluid";
 
 function luma([r, g, b]: FluidRgb): number {
@@ -544,5 +546,168 @@ describe("FluidWall SSR, variants, plugin, and zero-coupling", () => {
 
     const i18nSrc = readFileSync(resolve(process.cwd(), "src/fluid/i18n.ts"), "utf8");
     expect(i18nSrc).not.toContain("dockDemo");
+  });
+});
+
+function saturation([r, g, b]: FluidRgb): number {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  return max === 0 ? 0 : (max - min) / max;
+}
+
+function rgbFromHex(hex: string): FluidRgb {
+  const value = hex.replace(/^#/, "");
+  return [
+    Number.parseInt(value.slice(0, 2), 16) / 255,
+    Number.parseInt(value.slice(2, 4), 16) / 255,
+    Number.parseInt(value.slice(4, 6), 16) / 255,
+  ];
+}
+
+const GREEN_TOKENS: Readonly<Record<"light" | "dark", FluidTokens>> = {
+  light: {
+    primary: rgbFromHex("#386a20"),
+    primaryContainer: rgbFromHex("#b7f397"),
+    secondary: rgbFromHex("#55624c"),
+    secondaryContainer: rgbFromHex("#d9e7cb"),
+    tertiary: rgbFromHex("#19686a"),
+    tertiaryContainer: rgbFromHex("#a8eff0"),
+    surface: rgbFromHex("#fdfdf5"),
+    surfaceContainer: rgbFromHex("#edeee6"),
+    onSurface: rgbFromHex("#1a1c18"),
+  },
+  dark: {
+    primary: rgbFromHex("#9cd67d"),
+    primaryContainer: rgbFromHex("#205107"),
+    secondary: rgbFromHex("#bdcbb0"),
+    secondaryContainer: rgbFromHex("#3e4a36"),
+    tertiary: rgbFromHex("#a0cfd0"),
+    tertiaryContainer: rgbFromHex("#1e4e4f"),
+    surface: rgbFromHex("#121410"),
+    surfaceContainer: rgbFromHex("#1e201b"),
+    onSurface: rgbFromHex("#e3e3dc"),
+  },
+};
+
+const ORANGE_TOKENS: Readonly<Record<"light" | "dark", FluidTokens>> = {
+  light: {
+    primary: rgbFromHex("#9a4500"),
+    primaryContainer: rgbFromHex("#ffdbc9"),
+    secondary: rgbFromHex("#765848"),
+    secondaryContainer: rgbFromHex("#ffdbc9"),
+    tertiary: rgbFromHex("#656032"),
+    tertiaryContainer: rgbFromHex("#ede4aa"),
+    surface: rgbFromHex("#fff8f6"),
+    surfaceContainer: rgbFromHex("#f8ebe5"),
+    onSurface: rgbFromHex("#221a15"),
+  },
+  dark: {
+    primary: rgbFromHex("#ffb68c"),
+    primaryContainer: rgbFromHex("#753400"),
+    secondary: rgbFromHex("#e6beab"),
+    secondaryContainer: rgbFromHex("#5c4132"),
+    tertiary: rgbFromHex("#d0c890"),
+    tertiaryContainer: rgbFromHex("#4d481d"),
+    surface: rgbFromHex("#19120e"),
+    surfaceContainer: rgbFromHex("#261e19"),
+    onSurface: rgbFromHex("#f0dfd7"),
+  },
+};
+
+const MONOCHROME_TOKENS: Readonly<Record<"light" | "dark", FluidTokens>> = {
+  light: {
+    primary: rgbFromHex("#5e5e5e"),
+    primaryContainer: rgbFromHex("#e2e2e2"),
+    secondary: rgbFromHex("#5e5e5e"),
+    secondaryContainer: rgbFromHex("#e2e2e2"),
+    tertiary: rgbFromHex("#5e5e5e"),
+    tertiaryContainer: rgbFromHex("#e2e2e2"),
+    surface: rgbFromHex("#f9f9f9"),
+    surfaceContainer: rgbFromHex("#eeeeee"),
+    onSurface: rgbFromHex("#1b1b1b"),
+  },
+  dark: {
+    primary: rgbFromHex("#c6c6c6"),
+    primaryContainer: rgbFromHex("#474747"),
+    secondary: rgbFromHex("#c6c6c6"),
+    secondaryContainer: rgbFromHex("#474747"),
+    tertiary: rgbFromHex("#c6c6c6"),
+    tertiaryContainer: rgbFromHex("#474747"),
+    surface: rgbFromHex("#131313"),
+    surfaceContainer: rgbFromHex("#1f1f1f"),
+    onSurface: rgbFromHex("#e2e2e2"),
+  },
+};
+
+describe("OKLab/OKLCH fluid color derivation and hygiene", () => {
+  it("mixFluidOklab holds endpoints, stays in gamut, and mixes perceptually", () => {
+    const a: FluidRgb = [0.1, 0.45, 0.85];
+    const b: FluidRgb = [0.92, 0.55, 0.12];
+    expect(mixFluidOklab(a, b, -0.5)).toEqual(a);
+    expect(mixFluidOklab(a, b, 1.5)).toEqual(b);
+
+    const mid = mixFluidOklab(a, b, 0.5);
+    for (const channel of mid) {
+      expect(channel).toBeGreaterThanOrEqual(0);
+      expect(channel).toBeLessThanOrEqual(1);
+    }
+    const linearMid = mixFluid(a, b, 0.5);
+    expect(mid).not.toEqual(linearMid);
+  });
+
+  it("responds dynamically to green and orange seeds across dark and light schemes", () => {
+    const greenDark = fluidPalette(GREEN_TOKENS.dark, "dark");
+    const orangeDark = fluidPalette(ORANGE_TOKENS.dark, "dark");
+    expect(greenDark.stops[2]![1]).toBeGreaterThan(greenDark.stops[2]![0]);
+    expect(orangeDark.stops[2]![0]).toBeGreaterThan(orangeDark.stops[2]![2]);
+    expect(greenDark.spark[1]).toBeGreaterThan(greenDark.spark[0]);
+    expect(orangeDark.spark[0]).toBeGreaterThan(orangeDark.spark[2]);
+
+    const greenLight = fluidPalette(GREEN_TOKENS.light, "light");
+    const orangeLight = fluidPalette(ORANGE_TOKENS.light, "light");
+    expect(greenLight.stops[0]![1]).toBeGreaterThan(greenLight.stops[0]![0]);
+    expect(orangeLight.stops[0]![0]).toBeGreaterThan(orangeLight.stops[0]![2]);
+    expect(greenLight.core[1]).toBeGreaterThan(greenLight.core[0]);
+    expect(orangeLight.core[0]).toBeGreaterThan(orangeLight.core[2]);
+  });
+
+  it("keeps dark highlights saturated without white washout and light lights tinted", () => {
+    for (const tokens of [FLUID_FALLBACK_TOKENS.dark, GREEN_TOKENS.dark, ORANGE_TOKENS.dark]) {
+      const palette = fluidPalette(tokens, "dark");
+      for (const light of [palette.core, palette.halo, palette.spark]) {
+        expect(saturation(light)).toBeGreaterThan(0.15);
+        expect(luma(light)).toBeLessThan(0.78);
+      }
+    }
+
+    for (const tokens of [FLUID_FALLBACK_TOKENS.light, GREEN_TOKENS.light, ORANGE_TOKENS.light]) {
+      const palette = fluidPalette(tokens, "light");
+      for (const light of [palette.core, palette.halo, palette.spark]) {
+        expect(luma(light)).toBeLessThan(0.75);
+      }
+    }
+  });
+
+  it("keeps monochrome palettes strictly neutral across all stops and lights", () => {
+    for (const scheme of ["light", "dark"] as const) {
+      const palette = fluidPalette(MONOCHROME_TOKENS[scheme], scheme);
+      for (const rgb of [...palette.stops, palette.core, palette.halo, palette.spark]) {
+        const spread = Math.max(...rgb) - Math.min(...rgb);
+        expect(spread).toBeLessThan(0.002);
+      }
+    }
+  });
+
+  it("removes hardcoded pink mote RGB in vine3d.ts and sRGB color-mix in FluidWall.vue", () => {
+    const vineSrc = readFileSync(resolve(process.cwd(), "src/fluid/vine3d.ts"), "utf8");
+    expect(vineSrc).not.toContain("0.62, 0.82");
+    expect(vineSrc).not.toContain("setRGB(1, 0.62, 0.82)");
+    expect(vineSrc).not.toMatch(/lightWall\s*\?\s*0\.62\s*:\s*0\.62/);
+
+    const wallSrc = readFileSync(resolve(process.cwd(), "src/fluid/FluidWall.vue"), "utf8");
+    expect(wallSrc).not.toContain("color-mix(in srgb");
+    expect(wallSrc).toMatch(
+      /watch\(\s*\(\)\s*=>\s*\[props\.variant,\s*props\.scale,\s*props\.curl,\s*props\.tone[\s\S]*?fluidPalette\(/,
+    );
   });
 });
