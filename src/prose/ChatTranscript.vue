@@ -805,6 +805,12 @@ function terminalPrompt(role: string): string {
               <div
                 class="chat-transcript__bubble"
                 :class="{ 'chat-transcript__bubble--image': isImageOnly(bubble.text) }"
+                :data-akari-energy-surface="
+                  resolvedType === 'luminous' && !isImageOnly(bubble.text) ? '' : undefined
+                "
+                :data-akari-lit="
+                  resolvedType === 'luminous' && !isImageOnly(bubble.text) ? 'custom' : undefined
+                "
                 @click="onBubbleClick"
               >
                 <div
@@ -954,7 +960,11 @@ function terminalPrompt(role: string): string {
               <m3e-icon v-else :name="stringIconName('assistant') ?? 'smart_toy'"></m3e-icon>
             </slot>
           </span>
-          <div class="chat-transcript__bubble chat-transcript__bubble--loading">
+          <div
+            class="chat-transcript__bubble chat-transcript__bubble--loading"
+            :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+            :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
+          >
             <span>{{ pendingLabel }}</span>
             <span class="chat-transcript__loading-dots">
               <span></span><span></span><span></span>
@@ -1031,9 +1041,9 @@ function terminalPrompt(role: string): string {
   inline-size: 32px;
   block-size: 32px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 34%, var(--md-sys-color-outline-variant, #cac4d0));
+  border: 1px solid color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 34%, var(--md-sys-color-outline-variant, #cac4d0));
   border-radius: 50%;
-  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-primary, #6750a4);
   cursor: pointer;
   transition:
@@ -1046,7 +1056,7 @@ function terminalPrompt(role: string): string {
 
 .chat-transcript__reset:hover:not(:disabled) {
   border-color: var(--md-sys-color-primary, #6750a4);
-  background: color-mix(in srgb, var(--md-sys-color-primary, #6750a4) 12%, var(--md-sys-color-surface-container-high, #ece6f0));
+  background-color: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 12%, var(--md-sys-color-surface-container-high, #ece6f0));
 }
 
 .chat-transcript__reset:hover:not(:disabled) m3e-icon {
@@ -1208,35 +1218,23 @@ function terminalPrompt(role: string): string {
 }
 
 /* Variant: im */
-.chat-transcript--type-im .chat-transcript__row--align-start .chat-transcript__bubble {
+.chat-transcript--type-im
+  .chat-transcript__row--align-start
+  .chat-transcript__bubble:not(.chat-transcript__bubble--image) {
   border-end-start-radius: 6px;
   background: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface, #1d1b20);
 }
 
-.chat-transcript--type-im .chat-transcript__row--align-end .chat-transcript__bubble {
+.chat-transcript--type-im
+  .chat-transcript__row--align-end
+  .chat-transcript__bubble:not(.chat-transcript__bubble--image) {
   border-end-end-radius: 6px;
   background: var(--md-sys-color-primary-container, #eaddff);
   color: var(--md-sys-color-on-primary-container, #21005d);
 }
 
-.chat-transcript__bubble.chat-transcript__bubble--image {
-  max-inline-size: min(320px, 100%);
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.chat-transcript--type-im .chat-transcript__row--align-start .chat-transcript__bubble.chat-transcript__bubble--image,
-.chat-transcript--type-im .chat-transcript__row--align-end .chat-transcript__bubble.chat-transcript__bubble--image,
-.chat-transcript--type-luminous .chat-transcript__row--align-start .chat-transcript__bubble.chat-transcript__bubble--image,
-.chat-transcript--type-luminous .chat-transcript__row--align-end .chat-transcript__bubble.chat-transcript__bubble--image {
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-/* Variant: luminous (borderless 3D-embossed bubbles + outward chromatic glow) */
+/* Variant: luminous (unified energy surface + cursor glow + 1.5px optical bevel) */
 .chat-transcript--type-luminous {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
 }
@@ -1258,91 +1256,91 @@ function terminalPrompt(role: string): string {
     0 4px 12px -6px color-mix(in oklab, #000000 44%, transparent);
 }
 
-.chat-transcript--type-luminous .chat-transcript__row--align-start .chat-transcript__bubble {
-  border-end-start-radius: 6px;
-  background: linear-gradient(
-    145deg var(--akari-in-oklab),
-    var(--md-sys-color-surface-container-low, #f7f2fa),
-    color-mix(in oklab, var(--akari-energy-base) 5%, var(--md-sys-color-surface-container, #f3edf7))
-  );
-  color: var(--md-sys-color-on-surface, #1d1b20);
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
-    inset 0 -1px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
-    0 4px 14px -8px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .chat-transcript--type-luminous
+.chat-transcript--type-luminous
   .chat-transcript__row--align-start
-  .chat-transcript__bubble {
-  background: linear-gradient(
-    145deg var(--akari-in-oklab),
-    var(--md-sys-color-surface-container, #211f26),
-    color-mix(in oklab, var(--akari-energy-base) 8%, var(--md-sys-color-surface-container-high, #2b2930))
-  );
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
-    inset 0 -1px 1.5px color-mix(in oklab, #000000 46%, transparent),
-    0 6px 18px -8px color-mix(in oklab, #000000 44%, transparent);
+  .chat-transcript__bubble:not(.chat-transcript__bubble--image),
+.chat-transcript--type-luminous .chat-transcript__bubble--loading {
+  --akari-energy-radius: 18px;
+  border-end-start-radius: 6px;
+  color: var(--md-sys-color-on-surface, #1d1b20);
 }
 
-.chat-transcript--type-luminous .chat-transcript__row--align-end .chat-transcript__bubble {
-  border-end-end-radius: 6px;
-  background: linear-gradient(
-    135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 16%, var(--md-sys-color-primary-container, #eaddff)),
-    color-mix(in oklab, var(--akari-energy-shift) 18%, var(--md-sys-color-primary-container, #eaddff))
-  );
-  color: var(--md-sys-color-on-primary-container, #21005d);
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 66%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
-    0 6px 18px -8px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .chat-transcript--type-luminous
+.chat-transcript--type-luminous
   .chat-transcript__row--align-end
-  .chat-transcript__bubble {
-  background: linear-gradient(
-    135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 26%, var(--md-sys-color-primary-container, #4f378b)),
-    color-mix(in oklab, var(--akari-energy-shift) 24%, var(--md-sys-color-primary-container, #4f378b))
+  .chat-transcript__bubble:not(.chat-transcript__bubble--image) {
+  --akari-energy-radius: 18px;
+  --akari-energy-surface-bg: color-mix(
+    in oklab,
+    var(--akari-energy-base) 14%,
+    var(--md-sys-color-primary-container, #eaddff)
   );
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
-    0 8px 20px -8px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+  --akari-energy-surface-bg-dark: color-mix(
+    in oklab,
+    var(--akari-energy-base) 22%,
+    var(--md-sys-color-primary-container, #4f378b)
+  );
+  border-end-end-radius: 6px;
+  color: var(--md-sys-color-on-primary-container, #21005d);
+}
+
+.chat-transcript__bubble.chat-transcript__bubble--image,
+.chat-transcript--type-im .chat-transcript__row--align-start .chat-transcript__bubble.chat-transcript__bubble--image,
+.chat-transcript--type-im .chat-transcript__row--align-end .chat-transcript__bubble.chat-transcript__bubble--image,
+.chat-transcript--type-luminous .chat-transcript__row--align-start .chat-transcript__bubble.chat-transcript__bubble--image,
+.chat-transcript--type-luminous .chat-transcript__row--align-end .chat-transcript__bubble.chat-transcript__bubble--image {
+  max-inline-size: min(320px, 100%);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .chat-transcript--type-luminous .chat-transcript__button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-color: transparent;
-  background: linear-gradient(
-    135deg var(--akari-in-oklab),
-    var(--md-sys-color-surface-container-low, #f7f2fa),
-    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container, #f3edf7))
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
   );
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
     0 4px 12px -6px color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
   transition:
-    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
-    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
-    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    background-color var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    color var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.8, 0.34, 1)),
     opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
     box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
-    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+.chat-transcript--type-luminous .chat-transcript__button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg var(--akari-in-oklab),
+    color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
+    color-mix(in oklab, var(--akari-energy-shift) 18%, transparent)
+  );
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.34, 0.8, 0.34, 1);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .chat-transcript--type-luminous
   .chat-transcript__button {
-  background: linear-gradient(
-    135deg var(--akari-in-oklab),
-    var(--md-sys-color-surface-container, #211f26),
-    color-mix(in oklab, var(--akari-energy-base) 10%, var(--md-sys-color-surface-container-high, #2b2930))
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 10%,
+    var(--md-sys-color-surface-container-high, #2b2930)
   );
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
@@ -1352,10 +1350,22 @@ function terminalPrompt(role: string): string {
 
 .chat-transcript--type-luminous .chat-transcript__button:hover:not(:disabled),
 .chat-transcript--type-luminous .chat-transcript__button:focus-visible {
+  border-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 16%,
+    var(--md-sys-color-surface-container-low, #f7f2fa)
+  );
+  transform: translate3d(0, -1.5px, 0);
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
     0 6px 18px -5px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
+}
+
+.chat-transcript--type-luminous .chat-transcript__button:hover:not(:disabled)::before,
+.chat-transcript--type-luminous .chat-transcript__button:focus-visible::before {
+  opacity: 1;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -1364,6 +1374,12 @@ function terminalPrompt(role: string): string {
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .chat-transcript--type-luminous
   .chat-transcript__button:focus-visible {
+  border-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 20%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 24%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 50%, transparent),
@@ -1371,6 +1387,7 @@ function terminalPrompt(role: string): string {
 }
 
 .chat-transcript--type-luminous .chat-transcript__button:active:not(:disabled) {
+  transform: translate3d(0, 0, 0) scale(0.96);
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 64%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent),
@@ -1559,7 +1576,7 @@ function terminalPrompt(role: string): string {
   padding: 6px 14px;
   border: 1px solid var(--md-sys-color-outline, #79747e);
   border-radius: 999px;
-  background: var(--md-sys-color-surface-container, #f3edf7);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
   color: var(--md-sys-color-primary, #6750a4);
   font: inherit;
   font-size: 13px;
@@ -1581,7 +1598,7 @@ function terminalPrompt(role: string): string {
 .chat-transcript__button:hover:not(:disabled),
 .chat-transcript__button:focus-visible {
   border-color: var(--md-sys-color-primary, #6750a4);
-  background: var(--md-sys-color-primary-container, #eaddff);
+  background-color: var(--md-sys-color-primary-container, #eaddff);
   color: var(--md-sys-color-on-primary-container, #21005d);
 }
 
@@ -1879,6 +1896,7 @@ function terminalPrompt(role: string): string {
   .chat-transcript__reset,
   .chat-transcript__reset m3e-icon,
   .chat-transcript__button,
+  .chat-transcript--type-luminous .chat-transcript__button::before,
   .chat-transcript__image-hint,
   .chat-transcript__markdown :deep(.chat-transcript__image-hint) {
     transition: none;
@@ -1892,6 +1910,8 @@ function terminalPrompt(role: string): string {
 
   .chat-transcript__reset:hover:not(:disabled) m3e-icon,
   .chat-transcript__reset:active:not(:disabled),
+  .chat-transcript--type-luminous .chat-transcript__button:hover:not(:disabled),
+  .chat-transcript--type-luminous .chat-transcript__button:focus-visible,
   .chat-transcript__button:active:not(:disabled),
   .chat-transcript__image-hint,
   .chat-transcript__markdown :deep(.chat-transcript__image-hint) {

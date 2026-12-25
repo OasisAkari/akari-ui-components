@@ -248,7 +248,11 @@ function toggleOpen(): void {
 }
 
 .akari-dependency-list__trigger:hover {
-  background: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 6%, transparent);
+  background-color: color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 6%, transparent);
+}
+
+.akari-dependency-list--luminous .akari-dependency-list__trigger:hover {
+  background-color: transparent;
 }
 
 .akari-dependency-list__trigger:active .akari-dependency-list__chevron-wrap {

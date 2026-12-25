@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createSSRApp, defineComponent, h, type VNode } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
@@ -319,5 +321,16 @@ describe('LinkCard', () => {
     expect(coverMetaHtml).toContain('4 min')
     expect(coverMetaHtml).toContain('link-card__tags')
     expect(coverMetaHtml).not.toContain('link-card__footer')
+  })
+
+  it('positions compact cover images edge-to-edge with zero padding and object-fit: cover', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/prose/LinkCard.vue'), 'utf8')
+    expect(css).toMatch(/\.link-card__media--compact\s*\{[^}]*position:\s*relative;/s)
+    expect(css).toMatch(
+      /\.link-card__media--compact\s+img\.link-card__img--fit-cover\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*object-fit:\s*cover;[^}]*padding:\s*0;/s,
+    )
+    expect(css).toMatch(
+      /a\.link-card:not\(\.link-card--surface-luminous\):is\(:hover,\s*:focus-visible\)\s*\{[^}]*background-color:\s*color-mix\(\s*in oklab,/s,
+    )
   })
 })

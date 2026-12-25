@@ -593,12 +593,23 @@ describe('ImagePreview', () => {
       resolve(process.cwd(), 'src/primitives/ImagePreview.vue'),
       'utf-8',
     )
-    expect(source).toContain('calc(0.42 * var(--akari-light-settle-gain, 1))')
-    expect(source).toContain('calc(0.64 * var(--akari-light-settle-gain, 1))')
-    expect(source).toContain('calc(0.34 * var(--akari-light-settle-gain, 1))')
-    expect(source).toContain('calc(0.56 * var(--akari-light-settle-gain, 1))')
-    expect(source).toContain('calc(0.80 * var(--akari-light-settle-gain, 1))')
-    expect(source).toContain('calc(0.46 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.15 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.28 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.11 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.20 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.36 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.15 * var(--akari-light-settle-gain, 1))')
+
+    const restOpacityMatches = [
+      ...source.matchAll(
+        /(?:^|\n)(?::is\(\[scheme='dark'\][^)]*\)\s+)?\.akari-image-preview__aura\.is-ready\s*\{\s*opacity:\s*calc\(([0-9.]+)\s*\*/g,
+      ),
+    ].map((m) => Number.parseFloat(m[1] ?? '1'))
+    expect(restOpacityMatches).toHaveLength(2)
+    for (const val of restOpacityMatches) {
+      expect(val).toBeLessThanOrEqual(0.25)
+    }
+
     expect(source).toContain("[data-akari-vt-capturing] .akari-image-preview__aura")
     expect(source).toContain(":root[data-akari-light-settling='flight']")
     expect(source).toContain(":root[data-akari-light-settling='hold']")

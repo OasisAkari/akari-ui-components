@@ -571,5 +571,16 @@ describe('DocHint', () => {
       const layers = decl.split(/,\s*(?=(?:inset|0)\b)/)
       expect(layers).toHaveLength(3)
     }
+
+    // Smooth sheen cross-fade: no background: linear-gradient snap directly on trigger hover/open.
+    expect(luminousBlock).toContain('.doc-hint__trigger::before')
+    expect(luminousBlock).toContain('opacity: 0.55;')
+    expect(luminousBlock).toContain('isolation: isolate;')
+    const hoverRuleMatch = luminousBlock.match(
+      /\.doc-hint--type-luminous \.doc-hint__trigger:is\(:hover[^)]*\)[^{]*\{([^}]*)\}/,
+    )
+    expect(hoverRuleMatch?.[1] ?? '').not.toContain('linear-gradient')
+    expect(hoverRuleMatch?.[1] ?? '').toContain('background-color:')
+    expect(source).toContain('.doc-hint--type-luminous .doc-hint__trigger::before,')
   })
 })

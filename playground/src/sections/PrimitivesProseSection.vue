@@ -232,7 +232,7 @@ const chatCard: ChatCard = {
   description: 'Semantic color, shape, and motion tokens shared by every subpackage.',
   url: 'https://example.com/tokens',
   image: BADGE_ICON_SVG,
-  imageFit: 'pixelated',
+  imageFit: 'cover',
   domain: 'example.com',
 }
 </script>

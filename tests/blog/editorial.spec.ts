@@ -949,4 +949,21 @@ describe('LinkCardGrid', () => {
       /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.link-card--surface-luminous\s*\.link-card__media::after/,
     )
   })
+
+  it('transitions opacity smoothly with oklab gradients on SiteNotice glow', () => {
+    const noticeSrc = readFileSync(resolve(process.cwd(), 'src/blog/SiteNotice.vue'), 'utf8')
+    const glowBlock = noticeSrc.match(/\n\.akari-site-notice__glow\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(glowBlock).toContain('color-mix(in oklab,')
+    expect(glowBlock).not.toContain('in srgb')
+    expect(glowBlock).toContain('background var(--md-sys-motion-spring-slow-effects')
+    expect(glowBlock).toContain('opacity var(--md-sys-motion-spring-default-effects')
+
+    const rtlGlowBlock =
+      noticeSrc.match(/:dir\(rtl\)\s*\.akari-site-notice__glow[\s\S]*?\{[^}]*\}/)?.[0] ?? ''
+    expect(rtlGlowBlock).toContain('color-mix(in oklab,')
+    expect(rtlGlowBlock).not.toContain('in srgb')
+    expect(noticeSrc).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.akari-site-notice__glow/,
+    )
+  })
 })

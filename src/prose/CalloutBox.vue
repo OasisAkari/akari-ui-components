@@ -245,6 +245,7 @@ function toggle(): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 60%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
+  transition: box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -283,11 +284,16 @@ function toggle(): void {
 }
 
 .callout-box__toggle:hover {
-  background-color: color-mix(in srgb, var(--callout-color) 8%, transparent);
+  background-color: color-mix(in oklab, var(--callout-color) 8%, transparent);
 }
 
 .callout-box__toggle:active {
-  background-color: color-mix(in srgb, var(--callout-color) 12%, transparent);
+  background-color: color-mix(in oklab, var(--callout-color) 12%, transparent);
+}
+
+.callout-box--type-luminous .callout-box__toggle:hover,
+.callout-box--type-luminous .callout-box__toggle:active {
+  background-color: transparent;
 }
 
 .callout-box__toggle:focus-visible {
@@ -326,7 +332,11 @@ function toggle(): void {
 }
 
 .callout-box__toggle:hover .callout-box__chevron {
-  background-color: color-mix(in srgb, var(--callout-color) 10%, transparent);
+  background-color: color-mix(in oklab, var(--callout-color) 10%, transparent);
+}
+
+.callout-box--type-luminous .callout-box__toggle:hover .callout-box__chevron {
+  background-color: color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
 }
 
 .callout-box__chevron :deep(m3e-icon) {
@@ -399,6 +409,7 @@ function toggle(): void {
 @media (prefers-reduced-motion: reduce) {
   .callout-box,
   .callout-box__toggle,
+  .callout-box--type-luminous .callout-box__icon,
   .callout-box__chevron,
   .callout-box__body-shell,
   .callout-box__body-clip,

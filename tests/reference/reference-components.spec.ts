@@ -843,4 +843,17 @@ describe('reference subpackage zero-coupling guard', () => {
       }
     }
   })
+
+  it('keeps DependencyList luminous trigger hover transparent and uses oklab background-color', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/reference/DependencyList.vue'), 'utf-8')
+    expect(src).toMatch(
+      /\.akari-dependency-list__trigger:hover\s*\{\s*background-color:\s*color-mix\(in oklab,/,
+    )
+    expect(src).toMatch(
+      /\.akari-dependency-list--luminous\s+\.akari-dependency-list__trigger:hover\s*\{\s*background-color:\s*transparent;/,
+    )
+    expect(src).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.akari-dependency-list__trigger/,
+    )
+  })
 })

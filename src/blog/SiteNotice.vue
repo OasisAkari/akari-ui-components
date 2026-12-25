@@ -789,17 +789,19 @@ onBeforeUnmount(() => clearRotationTimer(false))
   pointer-events: none;
   background: radial-gradient(
     circle 220px at 0% 50%,
-    color-mix(in srgb, var(--_notice-accent) 18%, transparent) 0%,
+    color-mix(in oklab, var(--_notice-accent) 18%, transparent) 0%,
     transparent 74%
   );
-  transition: background var(--md-sys-motion-spring-slow-effects, 360ms cubic-bezier(0.34, 0.88, 0.34, 1));
+  transition:
+    background var(--md-sys-motion-spring-slow-effects, 360ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 :dir(rtl) .akari-site-notice__glow,
 [dir='rtl'] .akari-site-notice__glow {
   background: radial-gradient(
     circle 220px at 100% 50%,
-    color-mix(in srgb, var(--_notice-accent) 18%, transparent) 0%,
+    color-mix(in oklab, var(--_notice-accent) 18%, transparent) 0%,
     transparent 74%
   );
 }

@@ -2496,4 +2496,38 @@ describe('ghost topbar SearchTrigger regressions', () => {
       expect(src, `${name} --akari-prism-mint`).toContain('--akari-prism-mint')
     }
   })
+
+  it('defines smooth reduced-motion-safe transitions on SearchDockField overline, excerpt, and retry controls', () => {
+    const fieldSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockField.vue'),
+      'utf8',
+    )
+    const overlineBlock = fieldSrc.match(/\.akari-search-field__overline\s*\{[^}]*\}/)?.[0] ?? ''
+    const excerptBlock = fieldSrc.match(/\.akari-search-field__excerpt\s*\{[^}]*\}/)?.[0] ?? ''
+    const retryBlock = fieldSrc.match(/\.akari-search-field__retry\s*\{[^}]*\}/)?.[0] ?? ''
+
+    for (const [name, block] of [
+      ['overline', overlineBlock],
+      ['excerpt', excerptBlock],
+    ] as const) {
+      expect(block, name).toContain('color var(--md-sys-motion-spring-fast-effects')
+      expect(block, name).toContain('opacity var(--md-sys-motion-spring-fast-effects')
+    }
+
+    expect(retryBlock).toContain('background-color: transparent;')
+    expect(retryBlock).toContain('background-color var(--md-sys-motion-spring-fast-effects')
+    expect(retryBlock).toContain('transform var(--md-sys-motion-spring-fast-spatial')
+    expect(fieldSrc).toMatch(
+      /\.akari-search-field__retry:hover\s*\{\s*background-color:\s*color-mix\(in oklab, currentColor 10%, transparent\);/,
+    )
+    expect(fieldSrc).toMatch(
+      /\.akari-search-field__retry:active\s*\{\s*transform:\s*scale\(0\.96\);/,
+    )
+
+    const reducedMotion =
+      fieldSrc.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?transition:\s*none;/)?.[0] ?? ''
+    expect(reducedMotion).toContain('.akari-search-field__overline')
+    expect(reducedMotion).toContain('.akari-search-field__excerpt')
+    expect(reducedMotion).toContain('.akari-search-field__retry')
+  })
 })

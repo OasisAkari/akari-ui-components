@@ -1096,15 +1096,15 @@ onBeforeUnmount(() => {
 
 .doc-hint__trigger:hover,
 .doc-hint--open .doc-hint__trigger {
-  background: color-mix(in srgb, var(--doc-hint-fg) 8%, var(--doc-hint-bg));
+  background-color: color-mix(in oklab, var(--doc-hint-fg) 8%, var(--doc-hint-bg));
   filter:
-    drop-shadow(0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 14%, transparent))
-    drop-shadow(0 1px 2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 8%, transparent));
+    drop-shadow(0 1px 4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent))
+    drop-shadow(0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint__trigger:hover,
 :is([scheme='dark'], [data-theme='dark'], .dark) .doc-hint--open .doc-hint__trigger {
-  background: color-mix(in srgb, var(--doc-hint-fg) 10%, var(--doc-hint-bg));
+  background-color: color-mix(in oklab, var(--doc-hint-fg) 10%, var(--doc-hint-bg));
 }
 
 .doc-hint__trigger:focus-visible {
@@ -1162,11 +1162,9 @@ onBeforeUnmount(() => {
 }
 
 .doc-hint--type-luminous .doc-hint__trigger {
-  background: linear-gradient(
-    135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 8%, var(--doc-hint-bg)),
-    color-mix(in oklab, var(--akari-energy-shift) 10%, var(--doc-hint-bg))
-  );
+  isolation: isolate;
+  overflow: hidden;
+  background-color: color-mix(in oklab, var(--akari-energy-base) 6%, var(--doc-hint-bg));
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 6%, transparent),
@@ -1178,13 +1176,25 @@ onBeforeUnmount(() => {
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
 }
 
-.doc-hint--type-luminous .doc-hint__trigger:is(:hover, :focus-visible, [aria-expanded='true']),
-.doc-hint--type-luminous.doc-hint--open .doc-hint__trigger {
+.doc-hint--type-luminous .doc-hint__trigger::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.55;
   background: linear-gradient(
     135deg var(--akari-in-oklch),
     color-mix(in oklab, var(--akari-energy-base) 13%, var(--doc-hint-bg)),
     color-mix(in oklab, var(--akari-energy-shift) 15%, var(--doc-hint-bg))
   );
+  transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+.doc-hint--type-luminous .doc-hint__trigger:is(:hover, :focus-visible, [aria-expanded='true']),
+.doc-hint--type-luminous.doc-hint--open .doc-hint__trigger {
+  background-color: color-mix(in oklab, var(--akari-energy-base) 10%, var(--doc-hint-bg));
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
@@ -1192,14 +1202,15 @@ onBeforeUnmount(() => {
   filter: none;
 }
 
+.doc-hint--type-luminous .doc-hint__trigger:is(:hover, :focus-visible, [aria-expanded='true'])::before,
+.doc-hint--type-luminous.doc-hint--open .doc-hint__trigger::before {
+  opacity: 1;
+}
+
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .doc-hint--type-luminous
   .doc-hint__trigger {
-  background: linear-gradient(
-    135deg var(--akari-in-oklch),
-    color-mix(in oklab, var(--akari-energy-base) 11%, var(--doc-hint-bg)),
-    color-mix(in oklab, var(--akari-energy-shift) 13%, var(--doc-hint-bg))
-  );
+  background-color: color-mix(in oklab, var(--akari-energy-base) 9%, var(--doc-hint-bg));
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
@@ -1209,15 +1220,21 @@ onBeforeUnmount(() => {
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .doc-hint--type-luminous
-  .doc-hint__trigger:is(:hover, :focus-visible, [aria-expanded='true']),
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .doc-hint--type-luminous.doc-hint--open
-  .doc-hint__trigger {
+  .doc-hint__trigger::before {
   background: linear-gradient(
     135deg var(--akari-in-oklch),
     color-mix(in oklab, var(--akari-energy-base) 16%, var(--doc-hint-bg)),
     color-mix(in oklab, var(--akari-energy-shift) 19%, var(--doc-hint-bg))
   );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .doc-hint--type-luminous
+  .doc-hint__trigger:is(:hover, :focus-visible, [aria-expanded='true']),
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .doc-hint--type-luminous.doc-hint--open
+  .doc-hint__trigger {
+  background-color: color-mix(in oklab, var(--akari-energy-base) 13%, var(--doc-hint-bg));
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 44%, transparent),
@@ -1268,7 +1285,7 @@ onBeforeUnmount(() => {
 
 .doc-hint--type-underline .doc-hint__trigger:hover,
 .doc-hint--type-underline.doc-hint--open .doc-hint__trigger {
-  background: color-mix(in srgb, var(--doc-hint-accent) 12%, transparent);
+  background-color: color-mix(in oklab, var(--doc-hint-accent) 12%, transparent);
   color: var(--doc-hint-accent);
   box-shadow: none;
   filter: none;
@@ -1686,6 +1703,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .doc-hint__trigger,
+  .doc-hint--type-luminous .doc-hint__trigger::before,
   .doc-hint__expand,
   .doc-hint__expand-inner,
   .doc-hint__cue,

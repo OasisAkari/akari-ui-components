@@ -597,6 +597,9 @@ onUnmounted(() => {
   font-size: 0.6875rem;
   line-height: 1.4;
   letter-spacing: 0.02em;
+  transition:
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .akari-search-field__result:hover .akari-search-field__overline,
@@ -622,6 +625,9 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  transition:
+    color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00));
 }
 
 .akari-search-field__result:hover .akari-search-field__excerpt,
@@ -662,11 +668,22 @@ onUnmounted(() => {
   padding: 6px 12px;
   border: 1px solid currentColor;
   border-radius: var(--md-sys-shape-corner-full);
-  background: transparent;
+  background-color: transparent;
   color: inherit;
   font: inherit;
   font-size: 0.75rem;
   cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
+    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.akari-search-field__retry:hover {
+  background-color: color-mix(in oklab, currentColor 10%, transparent);
+}
+
+.akari-search-field__retry:active {
+  transform: scale(0.96);
 }
 
 .akari-search-field[data-akari-lit='custom'] {
@@ -921,6 +938,9 @@ onUnmounted(() => {
   .akari-search-field,
   .akari-search-field__mirror,
   .akari-search-field__result,
+  .akari-search-field__overline,
+  .akari-search-field__excerpt,
+  .akari-search-field__retry,
   .akari-search-field__clear {
     transition: none;
   }

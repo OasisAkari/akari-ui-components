@@ -525,5 +525,37 @@ describe('ChatTranscript', () => {
     expect(html).toContain('position="above-after"')
     expect(html).toContain('position="above-before"')
     expect(html).toContain('data-surface="luminous"')
+    expect(html).toContain('data-akari-energy-surface')
+    expect(html).toContain('data-akari-lit="custom"')
+
+    // Image-only bubble omits energy-surface and lit attributes so corners stay transparent
+    const imageHtml = await renderChat({
+      type: 'luminous',
+      messages: [
+        { role: 'user', text: 'look' },
+        { role: 'assistant', text: '![Preview](/shot.png)' },
+      ],
+    })
+    const imgBubbleMatch = imageHtml.match(/<div[^>]*chat-transcript__bubble--image[^>]*>/)
+    expect(imgBubbleMatch).not.toBeNull()
+    expect(imgBubbleMatch![0]).not.toContain('data-akari-energy-surface')
+    expect(imgBubbleMatch![0]).not.toContain('data-akari-lit')
+
+    // Static CSS checks: image bubbles guarded with :not(.chat-transcript__bubble--image) and luminous button avoids gradient-to-solid snap
+    const source = readFileSync(
+      new URL('../../src/prose/ChatTranscript.vue', import.meta.url),
+      'utf-8',
+    )
+    expect(source).toContain(':not(.chat-transcript__bubble--image)')
+    expect(source).toMatch(
+      /\.chat-transcript--type-luminous\s+\.chat-transcript__button\s*\{[^}]*background-color:/s,
+    )
+    expect(source).not.toMatch(
+      /\.chat-transcript--type-luminous\s+\.chat-transcript__button\s*\{[^}]*background:\s*linear-gradient/s,
+    )
+    expect(source).toMatch(
+      /\.chat-transcript--type-luminous\s+\.chat-transcript__button::before\s*\{[^}]*opacity:\s*0;/s,
+    )
+    expect(source).not.toMatch(/\.chat-transcript__button:hover:not\(:disabled\)[^}]*background:\s/s)
   })
 })

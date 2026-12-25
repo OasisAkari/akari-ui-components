@@ -351,8 +351,8 @@ a.link-card:not(.link-card--surface-luminous)::after {
 }
 
 a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
-  background: color-mix(
-    in srgb,
+  background-color: color-mix(
+    in oklab,
     var(--_link-accent) 16%,
     var(--md-sys-color-surface-container, #f3edf7)
   );
@@ -364,8 +364,8 @@ a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible)::after 
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
-  background: color-mix(
-    in srgb,
+  background-color: color-mix(
+    in oklab,
     var(--_link-accent) 22%,
     var(--md-sys-color-surface-container-high, #2b2930)
   );
@@ -669,6 +669,7 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 
 /* compact */
 .link-card__media--compact {
+  position: relative;
   flex: none;
   inline-size: clamp(92px, 28%, 124px);
   block-size: auto;
@@ -676,7 +677,7 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
   margin: 0;
   border-radius: var(--link-card-radius);
   background: color-mix(
-    in srgb,
+    in oklab,
     var(--_link-accent) 9%,
     var(--md-sys-color-surface-container-high, #ece6f0)
   );
@@ -696,6 +697,15 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 }
 
 .link-card__media img.link-card__img--fit-cover {
+  object-fit: cover;
+  padding: 0;
+}
+
+.link-card__media--compact img.link-card__img--fit-cover {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
   object-fit: cover;
   padding: 0;
 }

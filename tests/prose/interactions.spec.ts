@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, createSSRApp, defineComponent, h, nextTick } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -261,5 +263,18 @@ describe('prose DOM interactions (happy-dom)', () => {
     expect(warnings.filter((w) => /hydrat|mismatch/i.test(w))).toEqual([])
     expect(host.querySelector('.chat-transcript__markdown strong')?.textContent).toBe('Bold')
     expect(host.querySelector('.chat-transcript__markdown a')?.getAttribute('href')).toBe('/guide')
+  })
+
+  it('keeps luminous CalloutBox toggle header background transparent on hover/active with oklab chevron pill', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/prose/CalloutBox.vue'), 'utf8')
+    expect(css).toMatch(
+      /\.callout-box--type-luminous\s+\.callout-box__toggle:hover,\s*\.callout-box--type-luminous\s+\.callout-box__toggle:active\s*\{\s*background-color:\s*transparent;\s*\}/,
+    )
+    expect(css).toMatch(
+      /\.callout-box--type-luminous\s+\.callout-box__toggle:hover\s+\.callout-box__chevron\s*\{\s*background-color:\s*color-mix\(in oklab,\s*var\(--akari-energy-shift\)\s*16%,\s*transparent\);\s*\}/,
+    )
+    expect(css).toMatch(
+      /\.callout-box__toggle:hover\s*\{\s*background-color:\s*color-mix\(in oklab,/,
+    )
   })
 })
