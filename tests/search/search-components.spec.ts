@@ -1818,7 +1818,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialog.hasAttribute('data-searching')).toBe(false)
     expect(dialog.hasAttribute('data-flow-running')).toBe(false)
 
-    // Start fast query that resolves in 50ms -> data-searching must hold until ~720ms
+    // Start fast query that resolves in 50ms -> data-searching must hold until ~1850ms
     searchApi.setQuery('prism')
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(true)
@@ -1828,27 +1828,27 @@ describe('ghost topbar SearchTrigger regressions', () => {
     settle()
     await flushMicrotasks()
 
-    // Still inside minimum hold window at t=50ms and t=680ms
+    // Still inside minimum hold window at t=50ms and t=1800ms
     expect(dialog.hasAttribute('data-searching')).toBe(true)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    await vi.advanceTimersByTimeAsync(630)
+    await vi.advanceTimersByTimeAsync(1750)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(true)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    // Crossing 720ms enters 520ms fade-out tail (data-searching off, data-flow-running still on)
-    await vi.advanceTimersByTimeAsync(60)
+    // Crossing 1850ms enters 1200ms fade-out tail (data-searching off, data-flow-running still on)
+    await vi.advanceTimersByTimeAsync(80)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(false)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    // After 460ms still fading; after 520ms fully stopped (0% idle GPU)
-    await vi.advanceTimersByTimeAsync(460)
+    // After 1100ms still fading; after 1200ms fully stopped (0% idle GPU)
+    await vi.advanceTimersByTimeAsync(1100)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    await vi.advanceTimersByTimeAsync(80)
+    await vi.advanceTimersByTimeAsync(120)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-flow-running')).toBe(false)
 
@@ -1901,7 +1901,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
 
     searchApi.setQuery('glow')
     await flushMicrotasks()
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-searching')).toBe(true)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
@@ -1911,7 +1911,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialog.hasAttribute('data-searching')).toBe(false)
     expect(dialog.hasAttribute('data-flow-running')).toBe(true)
 
-    await vi.advanceTimersByTimeAsync(520)
+    await vi.advanceTimersByTimeAsync(1200)
     await flushMicrotasks()
     expect(dialog.hasAttribute('data-flow-running')).toBe(false)
   })
@@ -1993,19 +1993,40 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialogSrc).toContain('akari-search-laser-b')
     expect(dialogSrc).toContain('akari-search-radiate-near')
     expect(dialogSrc).toContain('akari-search-radiate-far')
+    expect(dialogSrc).toContain('--_aura-pad: 124px;')
+    expect(dialogSrc).toContain('akari-search-dialog__aura-stage')
+    expect(dialogSrc).toContain('akari-search-dialog__aura-dot-stage')
+    expect(dialogSrc).toContain('transform: scale(0.58, 0.50);')
+    expect(dialogSrc).toContain('transform: scale(1, 1);')
     expect(dialogSrc).toContain('mask-composite: intersect;')
-    expect(dialogSrc).toContain('rotate(22deg)')
-    expect(dialogSrc).toContain('rotate(-22deg)')
-    const dotMaskBlocks = [...dialogSrc.matchAll(/\.akari-search-dialog__aura-dot-mask\s*\{[\s\S]*?\n\}/g)].map(
-      (match) => match[0],
-    )
-    expect(dotMaskBlocks.length).toBeGreaterThanOrEqual(2)
+    expect(dialogSrc).not.toContain('rotate(22deg)')
+    expect(dialogSrc).not.toContain('rotate(-22deg)')
+    for (const kfName of [
+      'akari-search-radiate-far',
+      'akari-search-laser-a',
+      'akari-search-laser-b',
+    ]) {
+      const kfBlock = new RegExp(`@keyframes ${kfName}\\s*\\{[\\s\\S]*?\\n\\}`).exec(dialogSrc)
+      expect(kfBlock, kfName).not.toBeNull()
+      expect(kfBlock![0]).toContain('scale(')
+      expect(kfBlock![0]).toContain('translate3d(')
+      expect(kfBlock![0]).toContain('opacity: 0;')
+    }
+    const dotMaskBlocks = [
+      ...dialogSrc.matchAll(/\.akari-search-dialog__aura-dot-mask(?:--(?:fine|bold))?\s*\{[\s\S]*?\n\}/g),
+    ].map((match) => match[0])
+    expect(dotMaskBlocks.length).toBeGreaterThanOrEqual(4)
     for (const block of dotMaskBlocks) {
       expect(block).not.toMatch(/\b(transform|animation|will-change|mask-composite)\b/)
     }
-    const activeDotMaskBlock = dotMaskBlocks.find((block) => block.includes('--_aura-dot-tile'))
-    expect(activeDotMaskBlock).toBeDefined()
-    expect(activeDotMaskBlock!).toContain('mask-position: 0 0;')
+    const baseDotMaskBlock = dotMaskBlocks.find((block) => block.includes('mask-size: 96px 96px;'))
+    expect(baseDotMaskBlock).toBeDefined()
+    expect(baseDotMaskBlock!).toContain('mask-position: 0 0;')
+    expect(dialogSrc).toContain('akari-search-dialog__aura-dot-mask--fine')
+    expect(dialogSrc).toContain('akari-search-dialog__aura-dot-mask--bold')
+    expect(dialogSrc).toContain('akari-search-laser-peak-a')
+    expect(dialogSrc).toContain('akari-search-laser-peak-b')
+    expect(dialogSrc).toContain('mask-size: 96px 96px;')
     expect(dialogSrc).not.toContain('filter: blur(')
     expect(dialogSrc).not.toContain('akari-search-flow-spin')
     expect(dialogSrc).toContain('--akari-prism-mint')
