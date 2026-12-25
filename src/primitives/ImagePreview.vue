@@ -53,6 +53,7 @@ import {
   previewChrome,
   rotateImage,
   rotationFitScale,
+  sampleMediaElementColor,
   scaleLabel,
   uprightRotation,
   unwindRotation,
@@ -111,6 +112,7 @@ const pictureLoaded = ref(false)
 const slottedSrc = ref('')
 const slottedMetaSrc = ref('')
 const slottedAlt = ref('')
+const sampledThumbColor = ref<string | null>(null)
 
 const effectiveSrc = computed(() => props.src || slottedSrc.value)
 const effectiveAlt = computed(() => props.alt || slottedAlt.value)
@@ -126,6 +128,16 @@ const imageMeta = computed<MediaMeta | null>(() => {
 })
 
 const useTint = computed(() => resolvedType.value === 'tinted' || resolvedType.value === 'luminous')
+
+const effectiveMediaColor = computed(() =>
+  useTint.value ? (imageMeta.value?.color || sampledThumbColor.value || '') : '',
+)
+
+const rootStyle = computed<Record<string, string> | undefined>(() =>
+  resolvedType.value === 'luminous' && effectiveMediaColor.value
+    ? { '--akari-energy-source': effectiveMediaColor.value }
+    : undefined,
+)
 
 const thumbState = computed(() =>
   thumbLoaded.value || !mounted.value ? 'loaded' : 'loading',
@@ -176,6 +188,9 @@ const overlayStyle = computed<Record<string, string>>(() => ({
   opacity: '0',
   ...(useTint.value && imageMeta.value?.color
     ? { '--akari-media-color': imageMeta.value.color }
+    : {}),
+  ...(resolvedType.value === 'luminous' && effectiveMediaColor.value
+    ? { '--akari-energy-source': effectiveMediaColor.value }
     : {}),
 }))
 
@@ -433,10 +448,21 @@ function checkThumbBox(image: HTMLImageElement | null): void {
   thumbZeroBox.value = false
 }
 
+function sampleThumbColor(image: HTMLImageElement | null): void {
+  if (!image || imageMeta.value?.color) {
+    sampledThumbColor.value = null
+    return
+  }
+  if (image.complete) {
+    sampledThumbColor.value = sampleMediaElementColor(image)
+  }
+}
+
 function onThumbSettled(): void {
   syncSlottedImage(thumbElement)
   thumbLoaded.value = true
   checkThumbBox(thumbElement)
+  sampleThumbColor(thumbElement)
 }
 
 /**
@@ -468,18 +494,21 @@ function settleThumb(): void {
     }
     thumbElement = image
     thumbSource = source
+    sampledThumbColor.value = null
     if (image) {
       image.addEventListener('load', onThumbSettled)
       image.addEventListener('error', onThumbSettled)
     }
     thumbLoaded.value = !image || image.complete
     checkThumbBox(image)
+    sampleThumbColor(image)
     return
   }
 
   if (!image || image.complete) {
     thumbLoaded.value = true
     checkThumbBox(image)
+    sampleThumbColor(image)
   }
 }
 
@@ -705,6 +734,7 @@ watch(
     thumbZeroBox.value = false
     pictureLoaded.value = false
     fluidWidth.value = null
+    sampledThumbColor.value = null
     void nextTick(settleThumb)
   },
 )
@@ -741,6 +771,7 @@ onBeforeUnmount(() => {
     :data-controlled="props.open !== null ? '' : undefined"
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
+    :style="rootStyle"
   >
     <button
       v-if="props.open === null"
@@ -752,6 +783,7 @@ onBeforeUnmount(() => {
       :disabled="mounted && !thumbLoaded"
       :aria-busy="mounted && !thumbLoaded ? 'true' : undefined"
       :data-state="thumbState"
+      :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
       :style="thumbStyle"
       @click="onTriggerClick"
     >
@@ -765,6 +797,11 @@ onBeforeUnmount(() => {
           decoding="async"
         />
       </slot>
+      <span
+        v-if="resolvedType === 'luminous'"
+        class="akari-image-preview__sheen"
+        aria-hidden="true"
+      ></span>
       <Transition name="akari-media-fade">
         <span
           v-if="mounted && !thumbLoaded"
@@ -785,6 +822,7 @@ onBeforeUnmount(() => {
         ref="dialog"
         class="akari-image-preview__overlay"
         :data-type="resolvedType"
+        :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
         :data-leaving="leaving || undefined"
         :data-state="pictureLoaded ? 'loaded' : 'loading'"
         :style="overlayStyle"
@@ -922,6 +960,8 @@ onBeforeUnmount(() => {
 
 .akari-image-preview__thumb,
 .akari-image-preview__trigger :deep(img) {
+  position: relative;
+  z-index: 0;
   display: block;
   max-inline-size: 100%;
   block-size: auto;
@@ -956,6 +996,8 @@ onBeforeUnmount(() => {
 }
 
 .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger {
+  isolation: isolate;
+  overflow: visible;
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 42%, transparent),
     0 8px 20px -10px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
@@ -1019,49 +1061,347 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.akari-image-preview[data-type='tinted'] .akari-image-preview__thumb-loading {
+.akari-image-preview:is([data-type='tinted'], [data-type='luminous'])
+  .akari-image-preview__thumb-loading {
   background: color-mix(
-    in srgb,
-    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 16%,
+    in oklab,
+    var(--akari-media-color, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4))) 16%,
     var(--md-sys-color-surface-container-high, #ece6f0)
   );
+}
+
+.akari-image-preview[data-type='luminous'] .akari-image-preview__thumb-loading {
+  background:
+    radial-gradient(
+      ellipse 72% 68% at 10% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 16%, transparent) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 68% 66% at 92% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 14%, transparent) 0%,
+      transparent 68%
+    ),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 10%,
+      var(--md-sys-color-surface-container-high, #ece6f0)
+    );
 }
 
 .akari-image-preview__thumb-loading :deep(m3e-loading-indicator) {
   --m3e-loading-indicator-container-size: 32px;
 }
 
-.akari-image-preview[data-type='tinted']
+.akari-image-preview:is([data-type='tinted'], [data-type='luminous'])
   .akari-image-preview__thumb-loading
   :deep(m3e-loading-indicator) {
   --m3e-loading-indicator-active-indicator-color: color-mix(
-    in srgb,
-    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    in oklab,
+    var(--akari-media-color, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4))) 72%,
     var(--md-sys-color-on-surface, #1d1b20)
   );
   color: color-mix(
-    in srgb,
-    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    in oklab,
+    var(--akari-media-color, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4))) 72%,
     var(--md-sys-color-on-surface, #1d1b20)
   );
+}
+
+/* Outward contour-following rim aura (luminous trigger). */
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-active]::before {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  --akari-light-rx: inherit;
+  --akari-light-ry: inherit;
+  --akari-light-opacity: inherit;
+  --akari-light-bleed: inherit;
+  --akari-light-bleed-mix: inherit;
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  content: '';
+  position: absolute;
+  inset: -3px;
+  z-index: -2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--akari-light-opacity, 0);
+  filter: blur(7.5px);
+  background: radial-gradient(
+      ellipse closest-side,
+      color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
+      color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
+      color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+      transparent 100%
+    )
+    calc(var(--akari-light-x, -999px) + 3px - var(--akari-light-rx, 136px) * 1.05)
+    calc(var(--akari-light-y, -999px) + 3px - var(--akari-light-ry, 136px) * 1.05) /
+    calc(var(--akari-light-rx, 136px) * 2.1)
+    calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-active]::before {
+  background: radial-gradient(
+      ellipse closest-side,
+      color-mix(in oklab, var(--_lit-shift) 36%, transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) 31.5%, transparent) 22%,
+      color-mix(in oklab, var(--_lit-spark) 18.5%, transparent) 50%,
+      color-mix(in oklab, var(--akari-energy-base) 6.5%, transparent) 76%,
+      transparent 100%
+    )
+    calc(var(--akari-light-x, -999px) + 3px - var(--akari-light-rx, 136px) * 1.05)
+    calc(var(--akari-light-y, -999px) + 3px - var(--akari-light-ry, 136px) * 1.05) /
+    calc(var(--akari-light-rx, 136px) * 2.1)
+    calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
+}
+
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:focus-visible:not([data-akari-lit-active])::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  z-index: -2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.55;
+  filter: blur(5px);
+  background: radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--akari-energy-shift) 27%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-spark) 14%, transparent) 46%,
+      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 74%,
+      transparent 100%
+    )
+    50% -82px / 168px 168px no-repeat;
+}
+
+/* Zero-blur cursor-following translucent surface sheen. */
+.akari-image-preview__sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-hover]
+  .akari-image-preview__sheen {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  --akari-light-soft: inherit;
+  --akari-light-bleed: inherit;
+  --akari-light-bleed-mix: inherit;
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  background: radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.2%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.4%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.9%), transparent) 80%,
+      transparent 100%
+    )
+    calc(var(--akari-light-x, -999px) - 320px)
+    calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-hover]
+  .akari-image-preview__sheen {
+  background: radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.8%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.6%), transparent) 28%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3.2%), transparent) 56%,
+      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.2%), transparent) 80%,
+      transparent 100%
+    )
+    calc(var(--akari-light-x, -999px) - 320px)
+    calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
+}
+
+/* 1.5px optical 3D glass bevel + edge-snapped luminous rim sweep. */
+.akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 56%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-shift) 14%, transparent) 44%,
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent) 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger::after {
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 22%, transparent) 0%,
+    color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 44%,
+    color-mix(in oklab, #000000 28%, transparent) 100%
+  );
+}
+
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-active]::after {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  --akari-light-rx: inherit;
+  --akari-light-ry: inherit;
+  --akari-light-alpha: inherit;
+  --akari-light-mid: inherit;
+  --akari-light-sheen: inherit;
+  --akari-light-bleed: inherit;
+  --akari-light-bleed-mix: inherit;
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 54%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    var(--_lit-shift)
+  );
+  background:
+    radial-gradient(
+      ellipse closest-side,
+      color-mix(in oklab, var(--_lit-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 0%,
+      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.8), transparent) 22%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-mid, 0%) * 0.9), transparent) 48%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-sheen, 0%) * 0.9), transparent) 74%,
+      transparent 100%
+    )
+      calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+      calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
+      no-repeat,
+    linear-gradient(
+      175deg,
+      color-mix(in oklab, #ffffff 56%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-shift) 14%, transparent) 44%,
+      color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent) 100%
+    );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-active]::after {
+  background:
+    radial-gradient(
+      ellipse closest-side,
+      color-mix(in oklab, var(--_lit-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 0%,
+      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.8), transparent) 22%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-mid, 0%) * 0.9), transparent) 48%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-sheen, 0%) * 0.9), transparent) 74%,
+      transparent 100%
+    )
+      calc(var(--akari-light-x, -999px) - var(--akari-light-rx, 136px) * 1.15)
+      calc(var(--akari-light-y, -999px) - var(--akari-light-ry, 136px) * 1.15) /
+      calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
+      no-repeat,
+    linear-gradient(
+      175deg,
+      color-mix(in oklab, #ffffff 22%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 44%,
+      color-mix(in oklab, #000000 28%, transparent) 100%
+    );
 }
 
 .akari-image-preview__hint {
   position: absolute;
   inset-block-end: 8px;
   inset-inline-end: 8px;
+  z-index: 3;
   display: grid;
   place-items: center;
   inline-size: 32px;
   block-size: 32px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 62%, transparent);
+  background: color-mix(in oklab, var(--md-sys-color-scrim, #000) 62%, transparent);
   color: var(--md-sys-color-inverse-on-surface, #f5eff7);
   opacity: 0;
   transform: scale(0.88);
   transition:
     opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+}
+
+.akari-image-preview[data-type='luminous'] .akari-image-preview__hint {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-surface-container-high, #ece6f0) 76%,
+    var(--akari-energy-base) 14%
+  );
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 62%, transparent),
+    0 4px 14px -4px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent),
+    0 1px 3px 0 color-mix(in oklab, var(--md-sys-color-shadow, #000) 16%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__hint {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-surface-container-high, #2b2930) 72%,
+    var(--akari-energy-base) 18%
+  );
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    0 4px 14px -4px color-mix(in oklab, var(--akari-energy-shift) 28%, transparent),
+    0 1px 4px 0 color-mix(in oklab, #000000 42%, transparent);
 }
 
 .akari-image-preview__trigger:hover .akari-image-preview__hint,
@@ -1081,9 +1421,21 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--md-sys-color-scrim, #000) 76%, transparent);
+  background: color-mix(in oklab, var(--md-sys-color-scrim, #000) 76%, transparent);
   color: var(--md-sys-color-inverse-on-surface, #f5eff7);
   backdrop-filter: blur(8px);
+}
+
+.akari-image-preview__overlay[data-type='luminous'] {
+  background:
+    radial-gradient(
+      ellipse 56% 52% at 50% 48%,
+      color-mix(in oklab, var(--akari-energy-base) 14%, transparent) 0%,
+      color-mix(in oklab, var(--akari-energy-shift) 8%, transparent) 44%,
+      transparent 76%
+    ),
+    color-mix(in oklab, var(--md-sys-color-scrim, #000) 78%, transparent);
+  backdrop-filter: blur(12px);
 }
 
 .akari-image-preview__overlay:focus {
@@ -1122,29 +1474,49 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.akari-image-preview__overlay[data-type='tinted'] .akari-image-preview__loading {
+.akari-image-preview__overlay:is([data-type='tinted'], [data-type='luminous'])
+  .akari-image-preview__loading {
   background: color-mix(
-    in srgb,
-    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 16%,
+    in oklab,
+    var(--akari-media-color, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4))) 16%,
     var(--md-sys-color-surface-container-high, #ece6f0)
   );
+}
+
+.akari-image-preview__overlay[data-type='luminous'] .akari-image-preview__loading {
+  background:
+    radial-gradient(
+      ellipse 72% 68% at 10% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 16%, transparent) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 68% 66% at 92% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 14%, transparent) 0%,
+      transparent 68%
+    ),
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 10%,
+      var(--md-sys-color-surface-container-high, #ece6f0)
+    );
 }
 
 .akari-image-preview__loading :deep(m3e-loading-indicator) {
   --m3e-loading-indicator-container-size: 48px;
 }
 
-.akari-image-preview__overlay[data-type='tinted']
+.akari-image-preview__overlay:is([data-type='tinted'], [data-type='luminous'])
   .akari-image-preview__loading
   :deep(m3e-loading-indicator) {
   --m3e-loading-indicator-active-indicator-color: color-mix(
-    in srgb,
-    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    in oklab,
+    var(--akari-media-color, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4))) 72%,
     var(--md-sys-color-on-surface, #1d1b20)
   );
   color: color-mix(
-    in srgb,
-    var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
+    in oklab,
+    var(--akari-media-color, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4))) 72%,
     var(--md-sys-color-on-surface, #1d1b20)
   );
 }
@@ -1183,11 +1555,18 @@ onBeforeUnmount(() => {
   border-radius: var(--md-sys-shape-corner-medium, 12px);
   object-fit: contain;
   box-shadow: 0 12px 32px
-    color-mix(in srgb, var(--md-sys-color-shadow, #000) 45%, transparent);
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 45%, transparent);
   user-select: none;
   cursor: grab;
   touch-action: none;
   will-change: transform;
+}
+
+.akari-image-preview__overlay[data-type='luminous'] .akari-image-preview__image {
+  box-shadow:
+    0 18px 46px -10px color-mix(in oklab, #000 54%, transparent),
+    0 0 44px -12px color-mix(in oklab, var(--akari-energy-shift) 30%, transparent),
+    0 0 0 1px color-mix(in oklab, #ffffff 18%, var(--akari-energy-shift) 14%);
 }
 
 .akari-image-preview__image:active {
@@ -1207,9 +1586,36 @@ onBeforeUnmount(() => {
   background: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface, #1d1b20);
   box-shadow:
-    0 4px 10px 2px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent),
-    0 1px 3px 0 color-mix(in srgb, var(--md-sys-color-shadow, #000) 30%, transparent);
+    0 4px 10px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 24%, transparent),
+    0 1px 3px 0 color-mix(in oklab, var(--md-sys-color-shadow, #000) 30%, transparent);
   transform: translateX(-50%);
+}
+
+.akari-image-preview__overlay[data-type='luminous'] .akari-image-preview__bar {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-surface-container-high, #ece6f0) 76%,
+    var(--akari-energy-base) 10%
+  );
+  backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 54%, transparent),
+    0 10px 28px -8px color-mix(in oklab, #000 32%, transparent),
+    0 0 22px -10px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview__overlay[data-type='luminous']
+  .akari-image-preview__bar {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-surface-container-high, #2b2930) 72%,
+    var(--akari-energy-base) 14%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    0 10px 28px -8px color-mix(in oklab, #000 54%, transparent),
+    0 0 24px -10px color-mix(in oklab, var(--akari-energy-shift) 26%, transparent);
 }
 
 .akari-image-preview__bar m3e-icon-button {
@@ -1234,7 +1640,7 @@ onBeforeUnmount(() => {
 }
 
 .akari-image-preview__scale:hover {
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  background: color-mix(in oklab, currentColor 8%, transparent);
 }
 
 .akari-image-preview__scale:active {
@@ -1256,6 +1662,40 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-image-preview__overlay[data-type='luminous'] .akari-image-preview__close {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-surface-container-high, #ece6f0) 76%,
+    var(--akari-energy-base) 10%
+  );
+  backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 54%, transparent),
+    0 8px 22px -6px color-mix(in oklab, #000 28%, transparent),
+    0 0 18px -8px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview__overlay[data-type='luminous']
+  .akari-image-preview__close {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-surface-container-high, #2b2930) 72%,
+    var(--akari-energy-base) 14%
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    0 8px 24px -6px color-mix(in oklab, #000 50%, transparent),
+    0 0 20px -8px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
+}
+
+[data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::before,
+[data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after,
+[data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen {
+  display: none;
+  opacity: 0;
 }
 
 .akari-image-preview__overlay[data-leaving] .akari-image-preview__bar,
@@ -1302,6 +1742,12 @@ onBeforeUnmount(() => {
 }
 
 @media (forced-colors: active) {
+  .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::before,
+  .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after,
+  .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen {
+    display: none;
+  }
+
   .akari-image-preview__thumb-loading,
   .akari-image-preview__loading {
     background: Canvas;

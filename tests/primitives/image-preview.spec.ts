@@ -35,6 +35,7 @@ import {
   IMAGE_PREVIEW_ZOOM_STEP,
   ImagePreview,
   clampImageScale,
+  extractMediaDominantHex,
   isImageTransformed,
   previewChrome,
   rotateImage,
@@ -427,5 +428,119 @@ describe('ImagePreview', () => {
       const layers = decl.split(/,\s*(?=(?:inset|0)\b)/)
       expect(layers).toHaveLength(3)
     }
+  })
+
+  it('extracts dominant chromatic hex color with transparent skip and achromatic fallback', () => {
+    // Mostly transparent pixels + a few muted grays -> returns null when all transparent
+    expect(extractMediaDominantHex(new Uint8ClampedArray([255, 0, 0, 10, 0, 255, 0, 127]))).toBeNull()
+
+    // 4 opaque teal pixels (#006874 -> 0, 104, 116) vs 1 transparent red pixel
+    const tealPixels = new Uint8ClampedArray([
+      255, 0, 0, 40,
+      0, 104, 116, 255,
+      0, 104, 116, 255,
+      0, 104, 116, 255,
+      0, 104, 116, 255,
+    ])
+    expect(extractMediaDominantHex(tealPixels)).toBe('#006874')
+
+    // Pure achromatic pixels fall back to weighted average
+    const grayPixels = new Uint8ClampedArray([
+      100, 100, 100, 255,
+      140, 140, 140, 255,
+    ])
+    expect(extractMediaDominantHex(grayPixels)).toBe('#787878')
+  })
+
+  it('wires luminous trigger lighting, sheen, root --akari-energy-source, and teleported overlay energy', async () => {
+    const variants = ref<AkariVariantMap>({ ImagePreview: { type: 'luminous' } })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiVariants(variants)
+          return () =>
+            h(ImagePreview, {
+              src: '/img/hero.png',
+              alt: 'Hero',
+              meta: { width: 800, height: 400, color: '#006874' },
+            })
+        },
+      }),
+    )
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    app.mount(container)
+
+    const controlledHost = document.createElement('div')
+    document.body.appendChild(controlledHost)
+    const controlledOpen = ref(false)
+    const controlledApp = createApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(ImagePreview, {
+              src: '/img/hero.png',
+              alt: 'Controlled Hero',
+              type: 'luminous',
+              open: controlledOpen.value,
+              meta: { width: 800, height: 400, color: '#6750a4' },
+            })
+        },
+      }),
+    )
+    controlledApp.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('m3e-')
+    controlledApp.mount(controlledHost)
+
+    try {
+      await nextTick()
+      const root = container.querySelector('.akari-image-preview') as HTMLElement
+      const trigger = container.querySelector('.akari-image-preview__trigger') as HTMLElement
+      expect(root.getAttribute('data-type')).toBe('luminous')
+      expect(root.hasAttribute('data-akari-energy')).toBe(true)
+      expect(root.style.getPropertyValue('--akari-energy-source')).toBe('#006874')
+      expect(trigger.getAttribute('data-akari-lit')).toBe('custom')
+      expect(trigger.querySelector('.akari-image-preview__sheen')).not.toBeNull()
+      // Thumbnail settles in mount when image.complete is true; trigger must not leak --akari-media-color.
+      expect(trigger.style.getPropertyValue('--akari-media-color')).toBe('')
+
+      variants.value = { ImagePreview: { type: 'neutral' } }
+      await nextTick()
+      expect(root.style.getPropertyValue('--akari-energy-source')).toBe('')
+      expect(trigger.hasAttribute('data-akari-lit')).toBe(false)
+      expect(trigger.querySelector('.akari-image-preview__sheen')).toBeNull()
+      expect(trigger.style.getPropertyValue('--akari-media-color')).toBe('')
+
+      controlledOpen.value = true
+      await nextTick()
+      await nextTick()
+      const overlay = document.body.querySelector('.akari-image-preview__overlay') as HTMLElement | null
+      expect(overlay).not.toBeNull()
+      expect(overlay?.getAttribute('data-type')).toBe('luminous')
+      expect(overlay?.hasAttribute('data-akari-energy')).toBe(true)
+      expect(overlay?.style.getPropertyValue('--akari-energy-source')).toBe('#6750a4')
+    } finally {
+      app.unmount()
+      container.remove()
+      controlledApp.unmount()
+      controlledHost.remove()
+      document.body.innerHTML = ''
+    }
+  })
+
+  it('uses oklab exclusively with zero in srgb in ImagePreview.vue and lazy-media.css', () => {
+    const imagePreviewSource = readFileSync(
+      resolve(process.cwd(), 'src/primitives/ImagePreview.vue'),
+      'utf-8',
+    )
+    const lazyMediaSource = readFileSync(
+      resolve(process.cwd(), 'src/primitives/lazy-media.css'),
+      'utf-8',
+    )
+    expect(imagePreviewSource).not.toContain('in srgb')
+    expect(lazyMediaSource).not.toContain('in srgb')
+    expect(imagePreviewSource).toContain('var(--akari-light-opacity, 0)')
+    expect(imagePreviewSource).toContain('[data-akari-vt-capturing]')
+    expect(imagePreviewSource).not.toMatch(/:is\([^)]*::/)
   })
 })

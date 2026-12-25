@@ -871,4 +871,40 @@ describe('LinkCardGrid', () => {
     expect(luminousGridHtml).toContain('data-akari-energy')
     expect(luminousGridHtml).toContain('link-card--surface-luminous')
   })
+
+  it('adds luminous optical 3D glass bevel and cursor sheen to PostCard covers (excluding cover-overlay) and all LinkCard media layouts', () => {
+    const postCardCss = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
+    expect(postCardCss).toMatch(
+      /\.akari-post-card--type-luminous\[data-akari-lit-hover\]\s*\.akari-post-card__media::before\s*\{/,
+    )
+    expect(postCardCss).toMatch(
+      /\.akari-post-card--type-luminous:not\(\.akari-post-card--cover-overlay\)\s*\.akari-post-card__media::after\s*\{/,
+    )
+    expect(postCardCss).not.toMatch(/\.akari-post-card__(?:cover|media):hover[^{]*\{[^}]*transform:/s)
+    expect(postCardCss).toMatch(
+      /\[data-akari-vt-capturing\]\s*\.akari-post-card--type-luminous\s*\.akari-post-card__media::before/,
+    )
+    expect(postCardCss).toMatch(
+      /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.akari-post-card--type-luminous:not\(\.akari-post-card--cover-overlay\)\s*\.akari-post-card__media::after/,
+    )
+
+    const linkCardCss = readFileSync(resolve(process.cwd(), 'src/prose/LinkCard.vue'), 'utf8')
+    expect(linkCardCss).toMatch(/\.link-card--surface-luminous\s*\.link-card__media\s*\{/)
+    expect(linkCardCss).toMatch(
+      /\.link-card--surface-luminous\[data-akari-lit-hover\]\s*\.link-card__media::before\s*\{/,
+    )
+    expect(linkCardCss).toMatch(
+      /\.link-card--surface-luminous\s*\.link-card__media::after\s*\{/,
+    )
+    expect(linkCardCss).toMatch(
+      /\.link-card--surface-luminous\[data-akari-lit-active\]\s*\.link-card__media::after\s*\{/,
+    )
+    expect(linkCardCss).not.toMatch(/\.link-card--type-cover\[data-akari-lit-(?:hover|active)\]\s*\.link-card__media--cover/)
+    expect(linkCardCss).toMatch(
+      /\[data-akari-vt-capturing\]\s*\.link-card--surface-luminous\s*\.link-card__media::after/,
+    )
+    expect(linkCardCss).toMatch(
+      /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.link-card--surface-luminous\s*\.link-card__media::before/,
+    )
+  })
 })

@@ -320,6 +320,16 @@ const chatCard: ChatCard = {
         </div>
 
         <div class="pp-media-item">
+          <ImagePreview
+            :src="TEAL_DIAGRAM_SVG"
+            alt="Offline SVG diagram with #006874 dominant color"
+            :meta="{ width: 560, height: 320, color: '#006874' }"
+            :type="resolvedPreviewType"
+          />
+          <span class="pp-caption">Built-in trigger (<code>#006874</code>)</span>
+        </div>
+
+        <div class="pp-media-item">
           <p class="pp-caption">Controlled instance (<code>#006874</code>) launches from the button above.</p>
           <ImagePreview
             v-model:open="controlledOpen"
@@ -485,7 +495,6 @@ const chatCard: ChatCard = {
 
 .pp-media-item :deep(img) {
   max-inline-size: 100%;
-  border-radius: 12px;
 }
 
 .pp-caption {

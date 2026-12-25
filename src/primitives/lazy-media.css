@@ -47,7 +47,7 @@ figure .akari-lazy-media {
   place-items: center;
   border-radius: 16px;
   background-color: color-mix(
-    in srgb,
+    in oklab,
     var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 16%,
     var(--md-sys-color-surface-container-high, #ece6f0)
   );
@@ -74,12 +74,12 @@ figure .akari-lazy-media {
 .akari-lazy-media m3e-loading-indicator {
   --m3e-loading-indicator-container-size: 40px;
   --m3e-loading-indicator-active-indicator-color: color-mix(
-    in srgb,
+    in oklab,
     var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
     var(--md-sys-color-on-surface, #1d1b20)
   );
   color: color-mix(
-    in srgb,
+    in oklab,
     var(--akari-media-color, var(--md-sys-color-primary, #6750a4)) 72%,
     var(--md-sys-color-on-surface, #1d1b20)
   );
