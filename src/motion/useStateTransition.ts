@@ -1,5 +1,14 @@
-import { nextTick } from 'vue'
+import { getCurrentScope, nextTick, onScopeDispose } from 'vue'
 import { resolveMotionCurve, type MotionCurve, type ResolvedMotionCurve } from './curves'
+import {
+  DEFAULT_LIGHT_SETTLE_FADE_MS,
+  DEFAULT_LIGHT_SETTLE_HOLD_MS,
+  VT_CAPTURING_ATTRIBUTE,
+  beginLightFlight,
+  clearLightSettle,
+  scheduleLightSettle,
+  type LightSettleOptions,
+} from './lightSettle'
 import { prefersReducedMotion } from './reveal'
 import {
   useSharedAnchorRegistry,
@@ -27,6 +36,7 @@ export interface RunStateTransitionOptions {
   scope?: HTMLElement | null
   registry?: SharedAnchorRegistry
   host?: Element | null
+  lightSettle?: boolean | LightSettleOptions
 }
 
 export interface StateTransitionResult {
@@ -40,6 +50,7 @@ export interface StateTransitionDefaults {
   effectsCurve?: MotionCurve
   registry?: SharedAnchorRegistry
   host?: Element | null
+  lightSettle?: boolean | LightSettleOptions
 }
 
 interface ViewTransitionLike {
@@ -192,6 +203,23 @@ interface ActiveVtCleanup {
   transition: ViewTransitionLike
   restoreNames: Array<{ el: HTMLElement; prevName: string; prevClass: string; prevRole: string | null }>
   styleEl: HTMLStyleElement | null
+  cleaned?: boolean
+}
+
+function resolveLightSettleOptions(
+  input?: boolean | LightSettleOptions,
+): Required<LightSettleOptions> | null {
+  if (input === false) return null
+  if (input && typeof input === 'object') {
+    return {
+      holdMs: input.holdMs ?? DEFAULT_LIGHT_SETTLE_HOLD_MS,
+      fadeMs: input.fadeMs ?? DEFAULT_LIGHT_SETTLE_FADE_MS,
+    }
+  }
+  return {
+    holdMs: DEFAULT_LIGHT_SETTLE_HOLD_MS,
+    fadeMs: DEFAULT_LIGHT_SETTLE_FADE_MS,
+  }
 }
 
 function sanitizeVtName(slot: string): string {
@@ -424,9 +452,22 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
   const defaultRegistry = defaults.registry ?? useSharedAnchorRegistry()
   let activeVt: ActiveVtCleanup | null = null
   const activeAnimations = new Set<Animation>()
+  const settleOwner = Symbol('akari-light-settle')
+  let flipRunSeq = 0
 
-  const cleanupVt = (state: ActiveVtCleanup | null) => {
-    if (!state) return
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      flipRunSeq += 1
+      clearLightSettle(settleOwner)
+    })
+  }
+
+  const cleanupVt = (
+    state: ActiveVtCleanup | null,
+    opts?: { settle?: boolean; settleOptions?: Required<LightSettleOptions> | null },
+  ) => {
+    if (!state || state.cleaned) return
+    state.cleaned = true
     for (const item of state.restoreNames) {
       if (item.prevName) {
         item.el.style.viewTransitionName = item.prevName
@@ -448,8 +489,11 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
     state.restoreNames.length = 0
     state.styleEl?.remove()
     state.styleEl = null
+    if (opts?.settle && opts.settleOptions) {
+      scheduleLightSettle(settleOwner, opts.settleOptions)
+    }
     if (typeof document !== 'undefined') {
-      document.documentElement.removeAttribute('data-akari-vt-capturing')
+      document.documentElement.removeAttribute(VT_CAPTURING_ATTRIBUTE)
     }
   }
 
@@ -467,6 +511,12 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
   }
 
   const run = async (options: RunStateTransitionOptions): Promise<StateTransitionResult> => {
+    flipRunSeq += 1
+    const settleOptions = resolveLightSettleOptions(
+      options.lightSettle !== undefined ? options.lightSettle : defaults.lightSettle,
+    )
+    clearLightSettle()
+
     const registry = options.registry ?? defaultRegistry
     const requestedDriver = options.driver ?? defaults.driver ?? 'auto'
     const curveInput = options.curve ?? defaults.curve ?? 'theme'
@@ -488,7 +538,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       } catch {
         // Ignore skipTransition errors on finished transitions.
       }
-      cleanupVt(previous)
+      cleanupVt(previous, { settle: false })
     }
 
     if (spatial.durationMs <= 0 || curveInput === 'none' || prefersReducedMotion()) {
@@ -746,9 +796,13 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       const finishedPromise = Promise.resolve(transition.finished)
         .catch(() => {})
         .finally(() => {
-          if (activeVt === cleanupState) activeVt = null
+          const wasActive = activeVt === cleanupState
+          if (wasActive) activeVt = null
           cleanupState.styleEl = styleEl
-          cleanupVt(cleanupState)
+          cleanupVt(cleanupState, {
+            settle: wasActive && Boolean(settleOptions),
+            settleOptions,
+          })
         })
 
       await Promise.resolve(transition.updateCallbackDone).catch(() => {})
@@ -793,10 +847,14 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
     for (const snap of lastSnapshots) {
       snap.element.removeAttribute('data-akari-vt-target')
     }
+    if (settleOptions) {
+      beginLightFlight(settleOwner)
+    }
     if (typeof document !== 'undefined') {
-      document.documentElement.removeAttribute('data-akari-vt-capturing')
+      document.documentElement.removeAttribute(VT_CAPTURING_ATTRIBUTE)
     }
 
+    const runAnimationDone: Array<Promise<void>> = []
     const trackAnimation = (anim: Animation | null, onDone?: () => void) => {
       if (!anim) {
         onDone?.()
@@ -808,7 +866,20 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         onDone?.()
       }
       if (anim.finished && typeof anim.finished.then === 'function') {
-        anim.finished.then(done, done)
+        runAnimationDone.push(
+          new Promise<void>((resolve) => {
+            anim.finished.then(
+              () => {
+                done()
+                resolve()
+              },
+              () => {
+                done()
+                resolve()
+              },
+            )
+          }),
+        )
       }
     }
 
@@ -1076,6 +1147,19 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           effects.fallbackEasing,
         )
         trackAnimation(opacityAnim)
+      }
+    }
+
+    if (settleOptions) {
+      const mySeq = flipRunSeq
+      if (runAnimationDone.length === 0) {
+        scheduleLightSettle(settleOwner, settleOptions)
+      } else {
+        void Promise.all(runAnimationDone).then(() => {
+          if (flipRunSeq === mySeq) {
+            scheduleLightSettle(settleOwner, settleOptions)
+          }
+        })
       }
     }
 

@@ -6,9 +6,12 @@ import {
   DEFAULT_LIT_SELECTOR,
   DEFAULT_SOFT_RADIUS_PX,
   LIGHT_SCOPE_ATTRIBUTE,
+  LIGHT_SETTLE_ATTRIBUTE,
+  LIGHT_SETTLE_FADE_MS_VAR,
   LIT_ACTIVE_ATTRIBUTE,
   LIT_HOVER_ATTRIBUTE,
   POINTER_HOVER_ATTRIBUTE,
+  VT_CAPTURING_ATTRIBUTE,
   useContainerTransform,
   usePointerLight,
   useTabIndicator,
@@ -24,6 +27,9 @@ afterEach(() => {
   while (cleanups.length) cleanups.pop()?.()
   document.documentElement.removeAttribute(POINTER_HOVER_ATTRIBUTE)
   document.documentElement.removeAttribute('data-custom-hover')
+  document.documentElement.removeAttribute(VT_CAPTURING_ATTRIBUTE)
+  document.documentElement.removeAttribute(LIGHT_SETTLE_ATTRIBUTE)
+  document.documentElement.style.removeProperty(LIGHT_SETTLE_FADE_MS_VAR)
   vi.restoreAllMocks()
 })
 
@@ -737,6 +743,246 @@ describe('usePointerLight', () => {
     surface2.value!.dispatchEvent(makeMove(211, 75))
     rafCallbacks.shift()!(64)
     expect(computedMock.mock.calls.length).toBe(callsAfterFirst)
+  })
+
+  it('suppresses light during capturing/flight/hold and smoothly ramps back on fade for stationary, moving, and leaving pointers', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: card, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    card.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }) as DOMRect
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    const flushObservers = async () => {
+      await Promise.resolve()
+      await nextTick()
+    }
+
+    // 1. Light up card near top edge (stationary pointer at 100, 4).
+    card.value!.dispatchEvent(makeMove(100, 4))
+    rafCallbacks.shift()!(16)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    const fullOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
+    expect(fullOpacity).toBeGreaterThan(0.8)
+
+    // 2. Enter flight -> immediately clears lit attributes and suppresses new moves.
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'flight')
+    await flushObservers()
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(card.value!.style.getPropertyValue('--akari-light-opacity')).toBe('0')
+
+    card.value!.dispatchEvent(makeMove(110, 6))
+    expect(rafCallbacks.length).toBe(0)
+
+    // 3. Enter hold -> remains suppressed.
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'hold')
+    document.documentElement.style.setProperty(LIGHT_SETTLE_FADE_MS_VAR, '400ms')
+    await flushObservers()
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+
+    // 4. Enter fade -> primes coordinates at gain=0 without lighting yet, schedules ramp rAF.
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'fade')
+    await flushObservers()
+    expect(card.value!.style.getPropertyValue('--akari-light-x')).toBe('110px')
+    expect(card.value!.style.getPropertyValue('--akari-light-y')).toBe('6px')
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(rafCallbacks.length).toBe(1)
+
+    // Frame 1 (t = 0): initializes ramp start, gain still 0.
+    rafCallbacks.shift()!(100)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+
+    // Mid-fade frame (t = 100 / 400 = 0.25 -> cubic-out gain = 1 - 0.75^3 = 0.578125).
+    rafCallbacks.shift()!(200)
+    const midSoft = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-soft'))
+    const midOpacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
+    const midAlpha = Number.parseInt(card.value!.style.getPropertyValue('--akari-light-alpha'), 10)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(midSoft).toBeGreaterThan(0)
+    expect(midSoft).toBeLessThan(1)
+    expect(midOpacity).toBeGreaterThan(0)
+    expect(midOpacity).toBeLessThan(fullOpacity)
+    expect(midAlpha).toBeGreaterThan(0)
+
+    // Moving cursor mid-fade updates coordinates while keeping gain multiplied.
+    card.value!.dispatchEvent(makeMove(140, 8))
+    const moveCb = rafCallbacks.pop()!
+    moveCb(216)
+    expect(card.value!.style.getPropertyValue('--akari-light-x')).toBe('140px')
+    expect(card.value!.style.getPropertyValue('--akari-light-y')).toBe('8px')
+    expect(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-soft'))).toBeCloseTo(
+      midSoft,
+      2,
+    )
+
+    // Final ramp frame (t = 1.0): settles cleanly at full intensity.
+    rafCallbacks.shift()!(500)
+    expect(card.value!.style.getPropertyValue('--akari-light-soft')).toBe('1')
+    expect(Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))).toBeGreaterThan(
+      midOpacity,
+    )
+
+    // 5. Leaving mid-morph prevents re-ignition when entering fade.
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'hold')
+    await flushObservers()
+    surface.value!.dispatchEvent(new Event('pointerleave'))
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'fade')
+    await flushObservers()
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    let ts = 900
+    for (let i = 0; i < 4 && rafCallbacks.length; i += 1) {
+      rafCallbacks.shift()!(ts)
+      ts += 400
+    }
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+  })
+
+  it('ignores synthetic VT pointerleave inside surface bounds while honoring genuine leaves', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const outside = document.createElement('div')
+    const host = document.createElement('div')
+    document.body.append(host, outside)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: surface }, [h('div', { ref: card, 'data-akari-lit': 'custom' })])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+      outside.remove()
+    })
+
+    surface.value!.getBoundingClientRect = () =>
+      ({ left: 10, top: 10, width: 400, height: 300, right: 410, bottom: 310 }) as DOMRect
+    card.value!.getBoundingClientRect = () =>
+      ({ left: 20, top: 20, width: 200, height: 100, right: 220, bottom: 120 }) as DOMRect
+
+    const makeMove = (x: number, y: number, bubbles = true) => {
+      const ev = new Event('pointermove', { bubbles }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+    const makeLeave = (x: number, y: number, relatedTarget: EventTarget | null) => {
+      const ev = new Event('pointerleave') as PointerEvent
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      Object.defineProperty(ev, 'relatedTarget', { value: relatedTarget })
+      return ev
+    }
+    const flushObservers = async () => {
+      await Promise.resolve()
+      await nextTick()
+    }
+    const drainRamp = (startAt: number) => {
+      let ts = startAt
+      for (let i = 0; i < 4 && rafCallbacks.length; i += 1) {
+        rafCallbacks.shift()!(ts)
+        ts += 400
+      }
+    }
+
+    // Seed stationary pointer while blocking propagation to window to confirm onMove sets lastHoverState = true.
+    const stopBubble = (e: Event) => e.stopPropagation()
+    host.addEventListener('pointermove', stopBubble)
+    card.value!.dispatchEvent(makeMove(120, 24, true))
+    host.removeEventListener('pointermove', stopBubble)
+    if (rafCallbacks.length) rafCallbacks.shift()!(16)
+
+    // 1. Synthetic VT leave with in-bounds coords & relatedTarget: null during capturing -> ignored.
+    document.documentElement.setAttribute(VT_CAPTURING_ATTRIBUTE, '')
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'hold')
+    document.documentElement.style.setProperty(LIGHT_SETTLE_FADE_MS_VAR, '300ms')
+    await flushObservers()
+    surface.value!.dispatchEvent(makeLeave(120, 24, null))
+    // Synthetic leave with relatedTarget: documentElement and zeroed (0, 0) while capturing -> ignored.
+    surface.value!.dispatchEvent(makeLeave(0, 0, document.documentElement))
+
+    document.documentElement.removeAttribute(VT_CAPTURING_ATTRIBUTE)
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'fade')
+    await flushObservers()
+    drainRamp(100)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(card.value!.style.getPropertyValue('--akari-light-x')).toBe('100px')
+    expect(card.value!.style.getPropertyValue('--akari-light-y')).toBe('4px')
+
+    // 2. Genuine leave with coords outside surface prevents re-ignition.
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'hold')
+    await flushObservers()
+    surface.value!.dispatchEvent(makeLeave(600, 24, null))
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'fade')
+    await flushObservers()
+    drainRamp(900)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+
+    // 3. Re-enter and fire genuine leave with relatedTarget pointing to an outside sibling.
+    card.value!.dispatchEvent(makeMove(120, 24, true))
+    if (rafCallbacks.length) rafCallbacks.shift()!(1500)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'hold')
+    await flushObservers()
+    surface.value!.dispatchEvent(makeLeave(120, 24, outside))
+    document.documentElement.setAttribute(LIGHT_SETTLE_ATTRIBUTE, 'fade')
+    await flushObservers()
+    drainRamp(1900)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
   })
 })
 

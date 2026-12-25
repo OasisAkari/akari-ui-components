@@ -907,4 +907,46 @@ describe('LinkCardGrid', () => {
       /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.link-card--surface-luminous\s*\.link-card__media::before/,
     )
   })
+
+  it('supports light-settle flight/hold suppression and fade transitions in PostCard, ArticleSurface, and LinkCard', () => {
+    const postCardCss = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
+    expect(postCardCss).toContain("var(--akari-light-settle-gain, 1)")
+    expect(postCardCss).toMatch(
+      /:root\[data-akari-light-settling='flight'\][\s\S]*?:root\[data-akari-light-settling='hold'\][\s\S]*?opacity:\s*0;[\s\S]*?transition:\s*none;/,
+    )
+    expect(postCardCss).toMatch(
+      /:root\[data-akari-light-settling='fade'\][\s\S]*?\.akari-post-card__media::after\s*\{\s*transition:\s*opacity var\(--akari-light-settle-fade-ms, 380ms\)/,
+    )
+    expect(postCardCss).toMatch(
+      /:root\[data-akari-light-settling='fade'\][\s\S]*?\.akari-post-card__surface::after\s*\{\s*transition:\s*box-shadow var\(--akari-light-settle-fade-ms, 380ms\)/,
+    )
+    expect(postCardCss).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?:root\[data-akari-light-settling='fade'\]/,
+    )
+
+    const surfaceCss = readFileSync(resolve(process.cwd(), 'src/blog/ArticleSurface.vue'), 'utf8')
+    expect(surfaceCss).toMatch(
+      /:root\[data-akari-vt-capturing\]\s*\.akari-article-surface__ambient,\s*:root\[data-akari-light-settling='flight'\]\s*\.akari-article-surface__ambient,\s*:root\[data-akari-light-settling='hold'\]\s*\.akari-article-surface__ambient\s*\{\s*opacity:\s*0;\s*transition:\s*none;\s*\}/,
+    )
+    expect(surfaceCss).toMatch(
+      /:root\[data-akari-light-settling='fade'\]\s*\.akari-article-surface__ambient\s*\{\s*transition:\s*opacity var\(--akari-light-settle-fade-ms, 380ms\)/,
+    )
+    expect(surfaceCss).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.akari-article-surface__ambient/,
+    )
+
+    const linkCardCss = readFileSync(resolve(process.cwd(), 'src/prose/LinkCard.vue'), 'utf8')
+    expect(linkCardCss).toMatch(
+      /:root\[data-akari-light-settling='flight'\]\s*\.link-card--surface-luminous\s*\.link-card__media::before/,
+    )
+    expect(linkCardCss).toMatch(
+      /:root\[data-akari-light-settling='hold'\]\s*\.link-card--surface-luminous\s*\.link-card__media::after/,
+    )
+    expect(linkCardCss).toMatch(
+      /:root\[data-akari-light-settling='fade'\]\s*\.link-card--surface-luminous\s*\.link-card__media::after\s*\{\s*transition:\s*opacity var\(--akari-light-settle-fade-ms, 380ms\)/,
+    )
+    expect(linkCardCss).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.link-card--surface-luminous\s*\.link-card__media::after/,
+    )
+  })
 })

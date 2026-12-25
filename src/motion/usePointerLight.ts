@@ -5,6 +5,13 @@ import {
   watch,
   type Ref,
 } from 'vue'
+import {
+  LIGHT_SETTLE_ATTRIBUTE,
+  VT_CAPTURING_ATTRIBUTE,
+  getLightSettleFadeMs,
+  getLightSettlePhase,
+  isLightSuppressed,
+} from './lightSettle'
 import { prefersReducedMotion } from './reveal'
 
 /**
@@ -37,7 +44,6 @@ export const DEFAULT_SOFT_RADIUS_PX = 210
 
 const RECT_CACHE_MAX_AGE_MS = 200
 const COLOR_CACHE_MAX_AGE_MS = 2000
-const VT_CAPTURING_ATTRIBUTE = 'data-akari-vt-capturing'
 
 export interface OklabColor {
   L: number
@@ -220,13 +226,6 @@ interface WrittenLight {
   bleedMix?: number
 }
 
-function isVtCapturing(): boolean {
-  return (
-    typeof document !== 'undefined' &&
-    document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)
-  )
-}
-
 /**
  * Tracks mouse/pen pointer position in a batched read-before-write rAF loop and
  * writes `--akari-light-x` / `--akari-light-y`, perimeter-snapped rim-glow
@@ -258,7 +257,14 @@ export function usePointerLight(
   let frame = 0
   let decayFrame = 0
   let decayStartAt = -1
+  let settleRampFrame = 0
+  let settleRampStartAt = -1
+  let settleRampDurationMs = 0
+  let settleGain = 1
+  let wasLightSettling = false
   let pointer: { target: Element; x: number; y: number } | null = null
+  let lastClientPos: { x: number; y: number } | null = null
+  let pointerInsideScope = false
   let attached: HTMLElement | null = null
   let lastHoverState: boolean | null = null
   const tracked = new Set<HTMLElement>()
@@ -345,6 +351,136 @@ export function usePointerLight(
       }
       decayFrame = 0
       decayStartAt = -1
+    }
+  }
+
+  function cancelSettleRamp(): void {
+    if (settleRampFrame && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(settleRampFrame)
+    }
+    settleRampFrame = 0
+    settleRampStartAt = -1
+    settleRampDurationMs = 0
+    settleGain = 1
+  }
+
+  function resolveActivePointer(): { target: Element; x: number; y: number } | null {
+    if (!pointerInsideScope || !attached) return null
+    if (lastHoverState === true && lastClientPos && typeof document !== 'undefined') {
+      const hit =
+        typeof document.elementFromPoint === 'function'
+          ? document.elementFromPoint(lastClientPos.x, lastClientPos.y)
+          : null
+      if (hit instanceof Element) {
+        if (hit.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) !== attached) {
+          return null
+        }
+        return { target: hit, x: lastClientPos.x, y: lastClientPos.y }
+      }
+      return { target: attached, x: lastClientPos.x, y: lastClientPos.y }
+    }
+    if (
+      pointer &&
+      pointer.target.isConnected &&
+      pointer.target.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) === attached
+    ) {
+      return pointer
+    }
+    return null
+  }
+
+  function stepSettleRamp(now: number): void {
+    settleRampFrame = 0
+    if (isLightSuppressed()) {
+      settleGain = 0
+      return
+    }
+    if (settleRampStartAt < 0) settleRampStartAt = now
+    const duration = settleRampDurationMs
+    const t = duration > 0 ? Math.min(1, Math.max(0, (now - settleRampStartAt) / duration)) : 1
+    settleGain = t >= 1 ? 1 : 1 - Math.pow(1 - t, 3)
+
+    const active = resolveActivePointer()
+    if (active) {
+      pointer = active
+      apply()
+    }
+
+    if (t < 1 && typeof requestAnimationFrame === 'function') {
+      settleRampFrame = requestAnimationFrame(stepSettleRamp)
+    } else {
+      settleRampStartAt = -1
+      settleRampDurationMs = 0
+      settleGain = 1
+      wasLightSettling = false
+    }
+  }
+
+  function syncLightSettleState(): void {
+    const phase = getLightSettlePhase()
+    if (isLightSuppressed()) {
+      if (phase === 'flight' || phase === 'hold') {
+        wasLightSettling = true
+      }
+      if (frame && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
+      cancelDecay()
+      if (settleRampFrame && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(settleRampFrame)
+        settleRampFrame = 0
+      }
+      settleRampStartAt = -1
+      settleRampDurationMs = 0
+      settleGain = 0
+      pointer = null
+      clearLit()
+      rectsDirty = true
+      return
+    }
+
+    if (phase === 'fade') {
+      wasLightSettling = true
+      cancelDecay()
+      if (settleRampFrame && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(settleRampFrame)
+        settleRampFrame = 0
+      }
+      rebuildTracked()
+      if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
+        cancelSettleRamp()
+        wasLightSettling = false
+        const active = resolveActivePointer()
+        if (active) {
+          pointer = active
+          apply()
+        }
+        return
+      }
+      settleRampDurationMs = getLightSettleFadeMs()
+      settleRampStartAt = -1
+      settleGain = 0
+      const active = resolveActivePointer()
+      if (active) {
+        pointer = active
+        apply()
+      }
+      settleRampFrame = requestAnimationFrame(stepSettleRamp)
+      return
+    }
+
+    if (wasLightSettling) {
+      wasLightSettling = false
+      cancelSettleRamp()
+      rectsDirty = true
+      const active = resolveActivePointer()
+      if (active) {
+        pointer = active
+        apply()
+      }
+    } else {
+      settleGain = 1
     }
   }
 
@@ -534,13 +670,31 @@ export function usePointerLight(
         attributeFilter,
       })
       if (typeof document !== 'undefined') {
-        rootObserver = new MutationObserver(() => {
-          colorCache.clear()
+        rootObserver = new MutationObserver((records) => {
+          let colorDirty = false
+          let settleDirty = false
+          for (const record of records) {
+            const attr = record.attributeName
+            if (attr === VT_CAPTURING_ATTRIBUTE || attr === LIGHT_SETTLE_ATTRIBUTE) {
+              settleDirty = true
+            } else {
+              colorDirty = true
+            }
+          }
+          if (colorDirty) colorCache.clear()
+          if (settleDirty) syncLightSettleState()
         })
         rootObserver.observe(document.documentElement, {
           subtree: false,
           attributes: true,
-          attributeFilter: ['class', 'style', 'scheme', 'data-theme'],
+          attributeFilter: [
+            'class',
+            'style',
+            'scheme',
+            'data-theme',
+            VT_CAPTURING_ATTRIBUTE,
+            LIGHT_SETTLE_ATTRIBUTE,
+          ],
         })
       }
     }
@@ -572,8 +726,9 @@ export function usePointerLight(
 
   function apply(): void {
     frame = 0
-    if (!pointer || isVtCapturing()) return
+    if (!pointer || isLightSuppressed()) return
     const { target, x, y } = pointer
+    const gain = settleGain
 
     const ancestors = new Map<HTMLElement, number>()
     let rank = 0
@@ -768,15 +923,16 @@ export function usePointerLight(
     const nextHovered = new Set<HTMLElement>()
 
     for (const candidate of candidates) {
-      const { element, lx, ly, rawLx, rawLy, W, H, rx, ry, rCorner, vx, vy, vLen, rawEdge, soft } =
+      const { element, lx, ly, rawLx, rawLy, W, H, rx, ry, rCorner, vx, vy, vLen, rawEdge } =
         candidate
+      const soft = Math.round(candidate.soft * gain * 100) / 100
       const prev = lastWritten.get(element) ?? {}
       const style = element.style
 
       if (prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
       if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
 
-      const edgeEased = rawEdge * edgeScale
+      const edgeEased = rawEdge * edgeScale * gain
 
       // Blend adjacent surfaces' distinct OKLab colors across narrow gaps with zero extra CSS layers.
       let bleedMix = 0
@@ -802,7 +958,7 @@ export function usePointerLight(
         }
         if (wOther > 0.005) {
           const ratio = wOther / (Math.max(0.15, candidate.emit) + wOther)
-          bleedMix = Math.round(Math.min(54, ratio * 96))
+          bleedMix = Math.round(Math.min(54, ratio * 96) * gain)
           if (bleedMix > 0) {
             const lAvg = Math.round((lSum / wOther) * 1000) / 1000
             const aAvg = Math.round((aSum / wOther) * 1000) / 1000
@@ -912,6 +1068,34 @@ export function usePointerLight(
     }
   }
 
+  function isSyntheticSuppressedLeave(event: Event): boolean {
+    if (!isLightSuppressed() || !attached || typeof document === 'undefined') return false
+    const pe = event as Partial<PointerEvent>
+    if (
+      pe.relatedTarget != null &&
+      pe.relatedTarget !== document.documentElement &&
+      pe.relatedTarget !== document.body
+    ) {
+      return false
+    }
+    if (typeof pe.clientX !== 'number' || typeof pe.clientY !== 'number') return false
+    const useLastPos =
+      document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE) &&
+      pe.clientX === 0 &&
+      pe.clientY === 0 &&
+      lastClientPos !== null
+    const cx = useLastPos ? lastClientPos!.x : pe.clientX
+    const cy = useLastPos ? lastClientPos!.y : pe.clientY
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 0
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 0
+    if (vw > 0 && vh > 0 && (cx <= 0 || cy <= 0 || cx >= vw || cy >= vh)) {
+      return false
+    }
+    const box = attached.getBoundingClientRect()
+    if (box.width <= 0 && box.height <= 0) return false
+    return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom
+  }
+
   function onPointer(event: PointerEvent): void {
     if (typeof document === 'undefined') return
     const isHoverPointer = event.pointerType === 'mouse' || event.pointerType === 'pen'
@@ -919,17 +1103,30 @@ export function usePointerLight(
       lastHoverState = isHoverPointer
       document.documentElement.toggleAttribute(hoverAttribute, isHoverPointer)
     }
-    if (!isHoverPointer) {
+    if (isHoverPointer) {
+      lastClientPos = { x: event.clientX, y: event.clientY }
+      if (
+        attached &&
+        event.target instanceof Element &&
+        (!isLightSuppressed() || event.type === 'pointerdown')
+      ) {
+        pointerInsideScope = event.target.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) === attached
+      }
+    } else {
+      lastClientPos = null
+      pointerInsideScope = false
       cancelDecay()
+      cancelSettleRamp()
       clearLit()
     }
   }
 
   function onMove(event: PointerEvent): void {
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
-    if (isVtCapturing()) return
     if (!(event.target instanceof Element)) return
+    lastClientPos = { x: event.clientX, y: event.clientY }
     if (attached && event.target.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) !== attached) {
+      pointerInsideScope = false
       if (frame && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(frame)
         frame = 0
@@ -940,6 +1137,14 @@ export function usePointerLight(
       }
       return
     }
+    pointerInsideScope = true
+    if (lastHoverState !== true) {
+      lastHoverState = true
+      if (typeof document !== 'undefined') {
+        document.documentElement.toggleAttribute(hoverAttribute, true)
+      }
+    }
+    if (isLightSuppressed()) return
     cancelDecay()
     pointer = { target: event.target, x: event.clientX, y: event.clientY }
     if (!frame && typeof requestAnimationFrame === 'function') {
@@ -947,11 +1152,21 @@ export function usePointerLight(
     }
   }
 
-  function onLeave(): void {
+  function onLeave(event: PointerEvent): void {
+    if (isSyntheticSuppressedLeave(event)) {
+      if (frame && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
+      pointer = null
+      return
+    }
+    pointerInsideScope = false
     if (frame && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(frame)
       frame = 0
     }
+    cancelSettleRamp()
     pointer = null
     startDecay()
   }
@@ -967,6 +1182,10 @@ export function usePointerLight(
       if (prev && prev !== element) {
         prev.removeAttribute(LIGHT_SCOPE_ATTRIBUTE)
         cancelDecay()
+        cancelSettleRamp()
+        pointerInsideScope = false
+        lastClientPos = null
+        wasLightSettling = false
         detachObservers()
         clearLit()
       }
@@ -999,6 +1218,10 @@ export function usePointerLight(
       frame = 0
     }
     cancelDecay()
+    cancelSettleRamp()
+    pointerInsideScope = false
+    lastClientPos = null
+    wasLightSettling = false
     detachObservers()
     attached?.removeEventListener('pointermove', onMove)
     attached?.removeEventListener('pointerleave', onLeave)

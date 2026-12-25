@@ -795,8 +795,13 @@ function onCategoryClick(category: string): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, var(--akari-energy-base) 2%),
-    0 6px 20px -10px color-mix(in oklab, var(--akari-energy-base) 6%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent)),
-    0 2px 8px -6px color-mix(in oklab, var(--akari-energy-shift) 4%, transparent);
+    0 6px 20px -10px color-mix(
+      in oklab,
+      color-mix(in oklab, var(--akari-energy-base) 6%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent))
+        calc(100% * var(--akari-light-settle-gain, 1)),
+      transparent
+    ),
+    0 2px 8px -6px color-mix(in oklab, var(--akari-energy-shift) calc(4% * var(--akari-light-settle-gain, 1)), transparent);
   transition: box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
@@ -806,8 +811,13 @@ function onCategoryClick(category: string): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 5%),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 32%, transparent),
-    0 10px 24px -12px color-mix(in oklab, #000000 46%, var(--akari-energy-base) 6%),
-    0 3px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 6%, transparent);
+    0 10px 24px -12px color-mix(
+      in oklab,
+      color-mix(in oklab, #000000 46%, var(--akari-energy-base) 6%)
+        calc(100% * var(--akari-light-settle-gain, 1)),
+      transparent
+    ),
+    0 3px 10px -6px color-mix(in oklab, var(--akari-energy-shift) calc(6% * var(--akari-light-settle-gain, 1)), transparent);
 }
 
 .akari-post-card--type-luminous:is(
@@ -817,8 +827,13 @@ function onCategoryClick(category: string): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 3%),
-    0 16px 34px -10px color-mix(in oklab, var(--akari-energy-base) 12%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 11%, transparent)),
-    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
+    0 16px 34px -10px color-mix(
+      in oklab,
+      color-mix(in oklab, var(--akari-energy-base) 12%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 11%, transparent))
+        calc(100% * var(--akari-light-settle-gain, 1)),
+      transparent
+    ),
+    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) calc(8% * var(--akari-light-settle-gain, 1)), transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -829,8 +844,13 @@ function onCategoryClick(category: string): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, var(--akari-energy-shift) 6%),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
-    0 16px 36px -10px color-mix(in oklab, #000000 56%, var(--akari-energy-base) 16%),
-    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
+    0 16px 36px -10px color-mix(
+      in oklab,
+      color-mix(in oklab, #000000 56%, var(--akari-energy-base) 16%)
+        calc(100% * var(--akari-light-settle-gain, 1)),
+      transparent
+    ),
+    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) calc(12% * var(--akari-light-settle-gain, 1)), transparent);
 }
 
 .akari-post-card--clickable:hover {
@@ -939,6 +959,36 @@ function onCategoryClick(category: string): void {
 [data-akari-vt-capturing] .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after {
   display: none;
   opacity: 0;
+}
+
+:root[data-akari-vt-capturing] .akari-post-card--type-luminous .akari-post-card__surface::after,
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous .akari-post-card__surface::after,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous .akari-post-card__surface::after {
+  transition: none;
+}
+
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous::before,
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous::after,
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous .akari-post-card__media::before,
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous::before,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous::after,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous .akari-post-card__media::before,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after {
+  opacity: 0;
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade']
+  .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay)
+  .akari-post-card__media::after {
+  transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-akari-light-settling='fade']
+  .akari-post-card--type-luminous
+  .akari-post-card__surface::after {
+  transition: box-shadow var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
 }
 
 .akari-post-card--cover-side.akari-post-card--has-cover {
@@ -1459,7 +1509,13 @@ function onCategoryClick(category: string): void {
   .akari-post-card,
   .akari-post-card__surface,
   .akari-post-card__chip,
-  .akari-post-card--type-luminous .akari-post-card__chip::before {
+  .akari-post-card--type-luminous .akari-post-card__chip::before,
+  :root[data-akari-light-settling='fade']
+    .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay)
+    .akari-post-card__media::after,
+  :root[data-akari-light-settling='fade']
+    .akari-post-card--type-luminous
+    .akari-post-card__surface::after {
     transition: none;
   }
 

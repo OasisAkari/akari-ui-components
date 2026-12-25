@@ -895,10 +895,23 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
   opacity: 0;
 }
 
+:root[data-akari-light-settling='flight'] .link-card--surface-luminous .link-card__media::before,
+:root[data-akari-light-settling='flight'] .link-card--surface-luminous .link-card__media::after,
+:root[data-akari-light-settling='hold'] .link-card--surface-luminous .link-card__media::before,
+:root[data-akari-light-settling='hold'] .link-card--surface-luminous .link-card__media::after {
+  opacity: 0;
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade'] .link-card--surface-luminous .link-card__media::after {
+  transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .link-card,
   a.link-card::after,
-  .link-card__footer :deep(m3e-icon) {
+  .link-card__footer :deep(m3e-icon),
+  :root[data-akari-light-settling='fade'] .link-card--surface-luminous .link-card__media::after {
     transition: none;
   }
 

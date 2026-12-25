@@ -36,7 +36,19 @@
   position: relative;
 }
 
+:root[data-akari-vt-capturing],
+:root[data-akari-light-settling='flight'],
+:root[data-akari-light-settling='hold'] {
+  --akari-light-settle-gain: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :root[data-akari-vt-capturing],
+  :root[data-akari-light-settling='flight'],
+  :root[data-akari-light-settling='hold'] {
+    --akari-light-settle-gain: 1;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {

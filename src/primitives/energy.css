@@ -795,8 +795,8 @@
         var(--md-sys-color-shadow, #000) 7%,
         var(--akari-energy-base) 2%
       ),
-    -6px -3px 20px -12px color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
-    6px 8px 22px -12px color-mix(in oklab, var(--akari-energy-shift) 11%, transparent);
+    -6px -3px 20px -12px color-mix(in oklab, var(--akari-energy-base) calc(10% * var(--akari-light-settle-gain, 1)), transparent),
+    6px 8px 22px -12px color-mix(in oklab, var(--akari-energy-shift) calc(11% * var(--akari-light-settle-gain, 1)), transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) [data-akari-energy-surface]::after {
@@ -848,8 +848,8 @@
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 5%),
     inset 0 -1px 1.5px color-mix(in oklab, #000000 26%, transparent),
-    -6px -3px 22px -12px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
-    6px 8px 24px -12px color-mix(in oklab, var(--akari-energy-shift) 15%, transparent);
+    -6px -3px 22px -12px color-mix(in oklab, var(--akari-energy-base) calc(14% * var(--akari-light-settle-gain, 1)), transparent),
+    6px 8px 24px -12px color-mix(in oklab, var(--akari-energy-shift) calc(15% * var(--akari-light-settle-gain, 1)), transparent);
 }
 
 /* Soft cursor hover surface glow across interior and edges (zero blur cost). */
@@ -1150,6 +1150,42 @@
 [data-akari-vt-capturing] [data-akari-energy-surface]::before {
   display: none;
   opacity: 0;
+}
+
+/* Post-morph light settle: suppress rim ribbon and aurora shadows until fade. */
+:root[data-akari-light-settling='flight'] [data-akari-energy-surface]::before,
+:root[data-akari-light-settling='hold'] [data-akari-energy-surface]::before {
+  opacity: 0;
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade']
+  :is(
+    [data-akari-energy-surface]:focus-visible,
+    [data-akari-energy-surface]:has(:focus-visible)
+  ):not([data-akari-lit-active])::before {
+  transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-akari-vt-capturing] [data-akari-energy-surface='aurora']::after,
+:root[data-akari-light-settling='flight'] [data-akari-energy-surface='aurora']::after,
+:root[data-akari-light-settling='hold'] [data-akari-energy-surface='aurora']::after {
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade'] [data-akari-energy-surface='aurora']::after {
+  transition: box-shadow var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-akari-light-settling='fade']
+    :is(
+      [data-akari-energy-surface]:focus-visible,
+      [data-akari-energy-surface]:has(:focus-visible)
+    ):not([data-akari-lit-active])::before,
+  :root[data-akari-light-settling='fade'] [data-akari-energy-surface='aurora']::after {
+    transition: none;
+  }
 }
 
 @media (forced-colors: active) {

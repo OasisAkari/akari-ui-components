@@ -2,8 +2,14 @@
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  DEFAULT_LIGHT_SETTLE_FADE_MS,
+  DEFAULT_LIGHT_SETTLE_HOLD_MS,
+  LIGHT_SETTLE_ATTRIBUTE,
+  LIGHT_SETTLE_FADE_MS_VAR,
   StateMorph,
   StateTransitionGroup,
+  VT_CAPTURING_ATTRIBUTE,
+  clearLightSettle,
   createSharedAnchorRegistry,
   provideSharedAnchors,
   safeAnimate,
@@ -15,9 +21,12 @@ const cleanups: Array<() => void> = []
 
 afterEach(() => {
   while (cleanups.length) cleanups.pop()?.()
+  clearLightSettle()
+  document.documentElement.removeAttribute(VT_CAPTURING_ATTRIBUTE)
   document.body.innerHTML = ''
   document.head.querySelectorAll('style[data-akari-state-vt]').forEach((el) => el.remove())
   Reflect.deleteProperty(document, 'startViewTransition')
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -1166,5 +1175,230 @@ describe('StateMorph & StateTransitionGroup components', () => {
     } finally {
       HTMLElement.prototype.animate = origAnimate
     }
+  })
+})
+
+describe('post-morph light settle envelope', () => {
+  it('holds then fades ambient light after View Transition completion and clears on end', async () => {
+    vi.useFakeTimers()
+    const registry = createSharedAnchorRegistry()
+    const expanded = ref(false)
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        const updateCallbackDone = Promise.resolve().then(() => callback())
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => h('div', expanded.value ? 'detail' : 'grid')
+        },
+      }),
+    )
+    await nextTick()
+
+    const runPromise = transitionApi.run({
+      driver: 'view-transition',
+      sharedId: 'post-settle',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 320 },
+      mutate: () => {
+        expanded.value = true
+      },
+    })
+
+    await Promise.resolve()
+    await nextTick()
+    expect(document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)).toBe(true)
+    expect(document.documentElement.hasAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe(false)
+
+    resolveFinished()
+    await runPromise
+
+    expect(document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)).toBe(false)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('hold')
+    expect(document.documentElement.style.getPropertyValue(LIGHT_SETTLE_FADE_MS_VAR)).toBe(
+      `${DEFAULT_LIGHT_SETTLE_FADE_MS}ms`,
+    )
+
+    vi.advanceTimersByTime(DEFAULT_LIGHT_SETTLE_HOLD_MS - 1)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('hold')
+
+    vi.advanceTimersByTime(1)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('fade')
+
+    vi.advanceTimersByTime(DEFAULT_LIGHT_SETTLE_FADE_MS - 1)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('fade')
+
+    vi.advanceTimersByTime(1)
+    expect(document.documentElement.hasAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe(false)
+    expect(document.documentElement.style.getPropertyValue(LIGHT_SETTLE_FADE_MS_VAR)).toBe('')
+  })
+
+  it('transitions FLIP runs through flight -> hold -> fade -> clear', async () => {
+    vi.useFakeTimers()
+    const box = document.createElement('div')
+    document.body.appendChild(box)
+
+    let resolveAnim!: () => void
+    const animFinished = new Promise<void>((r) => {
+      resolveAnim = r
+    })
+    box.animate = vi.fn(
+      () => ({ finished: animFinished, cancel: vi.fn() }) as unknown as Animation,
+    )
+    mockRect(box, 0, 0, 120, 80)
+
+    const transition = useStateTransition()
+    const result = await transition.run({
+      driver: 'flip',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 360 },
+      lightSettle: { holdMs: 120, fadeMs: 260 },
+      targets: () => [{ element: box, slot: 'surface', kind: 'box' }],
+      mutate: () => {
+        mockRect(box, 80, 40, 240, 160)
+      },
+    })
+
+    expect(result.driverUsed).toBe('flip')
+    expect(document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)).toBe(false)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('flight')
+
+    resolveAnim()
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve()
+    }
+
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('hold')
+    expect(document.documentElement.style.getPropertyValue(LIGHT_SETTLE_FADE_MS_VAR)).toBe('260ms')
+
+    vi.advanceTimersByTime(120)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('fade')
+
+    vi.advanceTimersByTime(260)
+    expect(document.documentElement.hasAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe(false)
+    expect(document.documentElement.style.getPropertyValue(LIGHT_SETTLE_FADE_MS_VAR)).toBe('')
+  })
+
+  it('prevents an interrupted transition from clearing or overwriting a newer transition settle phase', async () => {
+    vi.useFakeTimers()
+    const resolvers: Array<() => void> = []
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        const finished = new Promise<void>((r) => {
+          resolvers.push(r)
+        })
+        const updateCallbackDone = Promise.resolve().then(() => callback())
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const transition = useStateTransition()
+    const first = transition.run({
+      driver: 'view-transition',
+      sharedId: 'race-1',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 300 },
+      lightSettle: { holdMs: 50, fadeMs: 100 },
+      mutate: () => {},
+    })
+    await Promise.resolve()
+    await nextTick()
+
+    const second = transition.run({
+      driver: 'view-transition',
+      sharedId: 'race-1',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 300 },
+      lightSettle: { holdMs: 150, fadeMs: 400 },
+      mutate: () => {},
+    })
+    await Promise.resolve()
+    await nextTick()
+
+    // Old VT resolves first — must NOT trigger hold or overwrite newer VT capturing state.
+    resolvers[0]?.()
+    await first
+    expect(document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)).toBe(true)
+    expect(document.documentElement.hasAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe(false)
+
+    // New VT resolves — enters hold with its own 150ms/400ms envelope.
+    resolvers[1]?.()
+    await second
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('hold')
+    expect(document.documentElement.style.getPropertyValue(LIGHT_SETTLE_FADE_MS_VAR)).toBe('400ms')
+
+    vi.advanceTimersByTime(149)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('hold')
+    vi.advanceTimersByTime(1)
+    expect(document.documentElement.getAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe('fade')
+    vi.advanceTimersByTime(400)
+    expect(document.documentElement.hasAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe(false)
+  })
+
+  it('bypasses light settle when lightSettle is false or prefers-reduced-motion matches', async () => {
+    vi.useFakeTimers()
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => ({
+        ready: Promise.resolve(),
+        updateCallbackDone: Promise.resolve().then(() => callback()),
+        finished: Promise.resolve(),
+        skipTransition: vi.fn(),
+      })),
+    })
+
+    const transition = useStateTransition()
+    const resDisabled = await transition.run({
+      driver: 'view-transition',
+      sharedId: 'no-settle',
+      lightSettle: false,
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 300 },
+      mutate: () => {},
+    })
+    expect(resDisabled.driverUsed).toBe('view-transition')
+    expect(document.documentElement.hasAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe(false)
+    expect(document.documentElement.style.getPropertyValue(LIGHT_SETTLE_FADE_MS_VAR)).toBe('')
+
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    const resReduced = await transition.run({
+      driver: 'view-transition',
+      sharedId: 'reduced-settle',
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 300 },
+      mutate: () => {},
+    })
+    expect(resReduced.driverUsed).toBe('none')
+    expect(document.documentElement.hasAttribute(LIGHT_SETTLE_ATTRIBUTE)).toBe(false)
   })
 })

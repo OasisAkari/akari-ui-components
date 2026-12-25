@@ -659,8 +659,18 @@ watch([src, darkSrc], async () => {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 76%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, var(--akari-energy-base) 2%),
-    -6px -4px 20px -14px color-mix(in oklab, var(--akari-energy-base) 9%, transparent),
-    6px 8px 22px -12px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
+    -6px -4px 20px -14px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(9% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    6px 8px 22px -12px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(10% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
 }
 
 .akari-page-hero[data-embedded='true'][data-type='aurora'] .akari-page-hero__text-plate {
@@ -797,8 +807,18 @@ watch([src, darkSrc], async () => {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 5%),
     inset 0 -1px 1.5px color-mix(in oklab, #000000 24%, transparent),
-    -6px -4px 22px -14px color-mix(in oklab, var(--akari-energy-base) 12%, transparent),
-    6px 9px 24px -12px color-mix(in oklab, var(--akari-energy-shift) 13%, transparent);
+    -6px -4px 22px -14px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(12% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    6px 9px 24px -12px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(13% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -937,45 +957,128 @@ watch([src, darkSrc], async () => {
 
 .akari-page-hero[data-type='aurora'] .akari-page-hero__media {
   box-shadow:
-    0 14px 34px -10px color-mix(in oklab, var(--akari-energy-base) 26%, transparent),
-    0 0 30px -6px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+    0 14px 34px -10px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(26% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    0 0 30px -6px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(22% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
   transition: box-shadow var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 .akari-page-hero[data-type='aurora'] .akari-page-hero__media[data-akari-lit-hover] {
   box-shadow:
-    0 18px 40px -10px color-mix(in oklab, var(--akari-energy-base) 34%, transparent),
-    0 0 38px -6px color-mix(in oklab, var(--akari-energy-shift) 28%, transparent);
+    0 18px 40px -10px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(34% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    0 0 38px -6px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(28% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-type='aurora']
   .akari-page-hero__media {
   box-shadow:
-    0 16px 40px -10px color-mix(in oklab, var(--akari-energy-base) 40%, transparent),
-    0 0 38px -6px color-mix(in oklab, var(--akari-energy-shift) 32%, transparent);
+    0 16px 40px -10px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(40% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    0 0 38px -6px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(32% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-type='aurora']
   .akari-page-hero__media[data-akari-lit-hover] {
   box-shadow:
-    0 20px 46px -10px color-mix(in oklab, var(--akari-energy-base) 50%, transparent),
-    0 0 46px -6px color-mix(in oklab, var(--akari-energy-shift) 40%, transparent);
+    0 20px 46px -10px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(50% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    0 0 46px -6px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(40% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
 }
 
 .akari-page-hero[data-embedded='true'][data-type='aurora'] .akari-page-hero__media {
   box-shadow:
-    0 10px 24px -10px color-mix(in oklab, var(--akari-energy-base) 22%, transparent),
-    0 0 20px -8px color-mix(in oklab, var(--akari-energy-shift) 16%, transparent);
+    0 10px 24px -10px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(22% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    0 0 20px -8px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(16% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-embedded='true'][data-type='aurora']
   .akari-page-hero__media {
   box-shadow:
-    0 10px 24px -10px color-mix(in oklab, var(--akari-energy-base) 30%, transparent),
-    0 0 22px -8px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent);
+    0 10px 24px -10px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base) calc(30% * var(--akari-light-settle-gain, 1)),
+        transparent
+      ),
+    0 0 22px -8px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift) calc(22% * var(--akari-light-settle-gain, 1)),
+        transparent
+      );
+}
+
+:root[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+:root[data-akari-vt-capturing]
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media[data-akari-lit-hover],
+:root[data-akari-vt-capturing]
+  .akari-page-hero[data-embedded='true'][data-type='aurora']
+  .akari-page-hero__media {
+  box-shadow: none;
+  transition: none;
+}
+
+:root[data-akari-light-settling='flight'] .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+:root[data-akari-light-settling='flight'] .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate,
+:root[data-akari-light-settling='hold'] .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+:root[data-akari-light-settling='hold'] .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate {
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade'] .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+:root[data-akari-light-settling='fade'] .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate {
+  transition: box-shadow var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
 }
 
 .akari-page-hero[data-type='aurora'] .akari-page-hero__media[data-akari-lit-hover]::before {
@@ -1110,6 +1213,28 @@ watch([src, darkSrc], async () => {
 [data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__media::after {
   display: none;
   opacity: 0;
+}
+
+:root[data-akari-light-settling='flight']
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media::before,
+:root[data-akari-light-settling='flight']
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media::after,
+:root[data-akari-light-settling='hold']
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media::before,
+:root[data-akari-light-settling='hold']
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media::after {
+  opacity: 0;
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade']
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media::after {
+  transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
 }
 
 .akari-page-hero[data-type='minimal'] {
@@ -1357,6 +1482,28 @@ watch([src, darkSrc], async () => {
   transition: none;
 }
 
+:root[data-akari-vt-capturing] .akari-page-hero__light,
+:root[data-akari-light-settling='flight'] .akari-page-hero__light,
+:root[data-akari-light-settling='hold'] .akari-page-hero__light,
+:root[data-akari-hover][data-akari-vt-capturing]
+  :is(.akari-page-hero__text, .akari-page-hero__media):is(:hover, [data-akari-lit-hover])
+  .akari-page-hero__light,
+:root[data-akari-hover][data-akari-light-settling='flight']
+  :is(.akari-page-hero__text, .akari-page-hero__media):is(:hover, [data-akari-lit-hover])
+  .akari-page-hero__light,
+:root[data-akari-hover][data-akari-light-settling='hold']
+  :is(.akari-page-hero__text, .akari-page-hero__media):is(:hover, [data-akari-lit-hover])
+  .akari-page-hero__light {
+  opacity: 0;
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade']
+  :is(.akari-page-hero__text, .akari-page-hero__media):not([data-akari-lit-hover])
+  .akari-page-hero__light {
+  transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
 .akari-page-hero__date {
   margin: 0 0 24px;
   color: var(--md-sys-color-on-surface, #1d1b20);
@@ -1516,7 +1663,20 @@ watch([src, darkSrc], async () => {
   }
 
   .akari-page-hero__light,
-  .akari-page-hero[data-type='aurora'] .akari-page-hero__media {
+  .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+  .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate,
+  :root[data-akari-light-settling='fade']
+    .akari-page-hero[data-type='aurora']
+    .akari-page-hero__media,
+  :root[data-akari-light-settling='fade']
+    .akari-page-hero[data-type='aurora']
+    .akari-page-hero__text-plate,
+  :root[data-akari-light-settling='fade']
+    .akari-page-hero[data-type='aurora']
+    .akari-page-hero__media::after,
+  :root[data-akari-light-settling='fade']
+    :is(.akari-page-hero__text, .akari-page-hero__media):not([data-akari-lit-hover])
+    .akari-page-hero__light {
     transition: none;
   }
 }

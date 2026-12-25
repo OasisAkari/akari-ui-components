@@ -1158,20 +1158,20 @@ onBeforeUnmount(() => {
 }
 
 .akari-image-preview__aura.is-ready {
-  opacity: 0.42;
+  opacity: calc(0.42 * var(--akari-light-settle-gain, 1));
 }
 
 .akari-image-preview[data-type='luminous']
   .akari-image-preview__trigger:is(:hover, :focus-visible)
   .akari-image-preview__aura.is-ready {
-  opacity: 0.64;
+  opacity: calc(0.64 * var(--akari-light-settle-gain, 1));
   transform: translate3d(0, 9px, 0) scale(1.035);
 }
 
 .akari-image-preview[data-type='luminous']
   .akari-image-preview__trigger:active
   .akari-image-preview__aura.is-ready {
-  opacity: 0.34;
+  opacity: calc(0.34 * var(--akari-light-settle-gain, 1));
   transform: translate3d(0, 3px, 0) scale(0.99);
 }
 
@@ -1181,14 +1181,14 @@ onBeforeUnmount(() => {
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-image-preview__aura.is-ready {
-  opacity: 0.56;
+  opacity: calc(0.56 * var(--akari-light-settle-gain, 1));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-image-preview[data-type='luminous']
   .akari-image-preview__trigger:is(:hover, :focus-visible)
   .akari-image-preview__aura.is-ready {
-  opacity: 0.80;
+  opacity: calc(0.80 * var(--akari-light-settle-gain, 1));
   transform: translate3d(0, 8px, 0) scale(1.045);
 }
 
@@ -1196,7 +1196,7 @@ onBeforeUnmount(() => {
   .akari-image-preview[data-type='luminous']
   .akari-image-preview__trigger:active
   .akari-image-preview__aura.is-ready {
-  opacity: 0.46;
+  opacity: calc(0.46 * var(--akari-light-settle-gain, 1));
   transform: translate3d(0, 3px, 0) scale(0.995);
 }
 
@@ -1816,6 +1816,44 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
+:root[data-akari-light-settling='flight']
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger::before,
+:root[data-akari-light-settling='flight']
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger::after,
+:root[data-akari-light-settling='flight']
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__sheen,
+:root[data-akari-light-settling='flight'] .akari-image-preview__aura,
+:root[data-akari-light-settling='flight'] .akari-image-preview__modal-aura,
+:root[data-akari-light-settling='hold']
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger::before,
+:root[data-akari-light-settling='hold']
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger::after,
+:root[data-akari-light-settling='hold']
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__sheen,
+:root[data-akari-light-settling='hold'] .akari-image-preview__aura,
+:root[data-akari-light-settling='hold'] .akari-image-preview__modal-aura {
+  opacity: 0;
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade'] .akari-image-preview__aura {
+  transition:
+    opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1),
+    transform var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-akari-light-settling='fade']
+  .akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger::after {
+  transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
 .akari-image-preview__overlay[data-leaving] .akari-image-preview__bar,
 .akari-image-preview__overlay[data-leaving] .akari-image-preview__close {
   opacity: 0;
@@ -1847,6 +1885,10 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .akari-image-preview__aura,
   .akari-image-preview__modal-aura,
+  :root[data-akari-light-settling='fade'] .akari-image-preview__aura,
+  :root[data-akari-light-settling='fade']
+    .akari-image-preview[data-type='luminous']
+    .akari-image-preview__trigger::after,
   .akari-image-preview__hint,
   .akari-image-preview__trigger,
   .akari-image-preview__image,

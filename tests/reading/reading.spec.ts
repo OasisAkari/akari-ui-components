@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createApp, createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -699,6 +701,31 @@ describe('PageHero', () => {
     expect(withoutColor).not.toContain('--akari-media-color')
     expect(captured.at(-1)?.color).toBeUndefined()
     expect(captured.at(-1)?.grid).toBeUndefined()
+  })
+
+  it('wires post-morph light-settle gain, vt/flight/hold suppression, and fade transitions in PageHero CSS', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/reading/PageHero.vue'), 'utf-8')
+    expect(source).toContain('calc(26% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(34% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(40% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(50% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(22% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(30% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(9% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(10% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(12% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(13% * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain(
+      "[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__media::before",
+    )
+    expect(source).toContain(":root[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__media")
+    expect(source).toContain(":root[data-akari-light-settling='flight']")
+    expect(source).toContain(":root[data-akari-light-settling='hold']")
+    expect(source).toContain(":root[data-akari-light-settling='fade']")
+    expect(source).toContain('var(--akari-light-settle-fade-ms, 380ms)')
+    expect(source).toContain(':root[data-akari-hover][data-akari-light-settling=')
+    expect(source).not.toContain('in srgb')
+    expect(source).not.toMatch(/:is\([^)]*::/)
   })
 })
 

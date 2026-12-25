@@ -299,6 +299,23 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   }
 }
 
+:root[data-akari-vt-capturing] .akari-article-surface__ambient,
+:root[data-akari-light-settling='flight'] .akari-article-surface__ambient,
+:root[data-akari-light-settling='hold'] .akari-article-surface__ambient {
+  opacity: 0;
+  transition: none;
+}
+
+:root[data-akari-light-settling='fade'] .akari-article-surface__ambient {
+  transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-akari-light-settling='fade'] .akari-article-surface__ambient {
+    transition: none;
+  }
+}
+
 @media (forced-colors: active) {
   .akari-article-surface--type-luminous .akari-article-surface__plate {
     border-color: CanvasText;

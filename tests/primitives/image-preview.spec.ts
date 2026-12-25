@@ -587,4 +587,24 @@ describe('ImagePreview', () => {
       container.remove()
     }
   })
+
+  it('wires post-morph light-settle gain, flight/hold suppression, and fade transitions in CSS', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/primitives/ImagePreview.vue'),
+      'utf-8',
+    )
+    expect(source).toContain('calc(0.42 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.64 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.34 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.56 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.80 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain('calc(0.46 * var(--akari-light-settle-gain, 1))')
+    expect(source).toContain("[data-akari-vt-capturing] .akari-image-preview__aura")
+    expect(source).toContain(":root[data-akari-light-settling='flight']")
+    expect(source).toContain(":root[data-akari-light-settling='hold']")
+    expect(source).toContain(":root[data-akari-light-settling='fade']")
+    expect(source).toContain('var(--akari-light-settle-fade-ms, 380ms)')
+    expect(source).not.toContain('in srgb')
+    expect(source).not.toMatch(/:is\([^)]*::/)
+  })
 })
