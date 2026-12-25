@@ -1993,6 +1993,19 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialogSrc).toContain('akari-search-laser-b')
     expect(dialogSrc).toContain('akari-search-radiate-near')
     expect(dialogSrc).toContain('akari-search-radiate-far')
+    expect(dialogSrc).toContain('mask-composite: intersect;')
+    expect(dialogSrc).toContain('rotate(22deg)')
+    expect(dialogSrc).toContain('rotate(-22deg)')
+    const dotMaskBlocks = [...dialogSrc.matchAll(/\.akari-search-dialog__aura-dot-mask\s*\{[\s\S]*?\n\}/g)].map(
+      (match) => match[0],
+    )
+    expect(dotMaskBlocks.length).toBeGreaterThanOrEqual(2)
+    for (const block of dotMaskBlocks) {
+      expect(block).not.toMatch(/\b(transform|animation|will-change|mask-composite)\b/)
+    }
+    const activeDotMaskBlock = dotMaskBlocks.find((block) => block.includes('--_aura-dot-tile'))
+    expect(activeDotMaskBlock).toBeDefined()
+    expect(activeDotMaskBlock!).toContain('mask-position: 0 0;')
     expect(dialogSrc).not.toContain('filter: blur(')
     expect(dialogSrc).not.toContain('akari-search-flow-spin')
     expect(dialogSrc).toContain('--akari-prism-mint')
