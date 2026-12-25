@@ -67,10 +67,24 @@
   inline-size: fit-content;
   max-inline-size: 100%;
   min-inline-size: 0;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
+  --m3e-segmented-button-outline-thickness: 0px;
+  --m3e-segmented-button-outline-color: transparent;
   --m3e-segmented-button-padding-start: 8px;
   --m3e-segmented-button-padding-end: 8px;
   --m3e-segmented-button-with-icon-padding-start: 8px;
   --m3e-segmented-button-spacing: 4px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-settings m3e-segmented-button {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+}
+
+.akari-settings m3e-button-segment {
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
 }
 
 .akari-settings m3e-filter-chip-set {

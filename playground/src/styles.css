@@ -202,6 +202,8 @@ body {
 /* M3E Wrapper Styles */
 .wb-m3e-field {
   --m3e-form-field-width: auto;
+  --md-sys-density-scale: -2;
+  --m3e-outlined-form-field-container-shape: 10px;
   min-width: 140px;
   max-width: 260px;
   display: inline-flex;
@@ -209,12 +211,14 @@ body {
 }
 
 .wb-m3e-field--compact {
-  --m3e-form-field-container-height: 36px;
+  --md-sys-density-scale: -3;
+  --md-sys-density-size: 6px;
   --m3e-form-field-font-size: 0.78rem;
   --m3e-form-field-label-font-size: 0.72rem;
   --m3e-form-field-icon-size: 16px;
-  --m3e-outlined-form-field-container-shape: 999px;
-  min-width: 136px;
+  --m3e-outlined-form-field-container-shape: 8px;
+  --m3e-select-icon-size: 18px;
+  min-width: 124px;
   max-width: 210px;
 }
 
@@ -647,6 +651,63 @@ m3e-card.wb-card > * + * {
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 32%, transparent),
     0 6px 18px -8px color-mix(in oklab, #000000 44%, var(--akari-energy-base, var(--wb-primary)) 6%);
+}
+
+.wb-shell[data-akari-energy-m3e] m3e-card.wb-card[data-akari-lit-hover],
+.wb-shell[data-akari-energy-m3e] .wb-sidebar__meta-card[data-akari-lit-hover] {
+  --_wb-lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--wb-primary)),
+    var(--akari-light-bleed, var(--akari-energy-shift, var(--wb-primary))) var(--akari-light-bleed-mix, 0%)
+  );
+  --_wb-lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark, var(--wb-primary)),
+    var(--akari-light-bleed, var(--akari-energy-spark, var(--wb-primary))) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_wb-lit-shift) calc(var(--akari-light-soft, 0) * 14%), transparent) 0%,
+      color-mix(in oklab, var(--_wb-lit-spark) calc(var(--akari-light-soft, 0) * 8.5%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base, var(--wb-primary)) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      145deg var(--akari-in-oklab, in oklab),
+      color-mix(in oklab, var(--akari-energy-base, var(--wb-primary)) 3%, var(--wb-surface)),
+      color-mix(in oklab, var(--akari-energy-shift, var(--wb-primary)) 4%, var(--wb-surface-high))
+    );
+  background-position:
+    calc(var(--akari-light-x, -999px) - 210px) calc(var(--akari-light-y, -999px) - 210px),
+    0 0;
+  background-size:
+    420px 420px,
+    100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  background-origin: padding-box, padding-box;
+  background-clip: padding-box, padding-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .wb-shell[data-akari-energy-m3e]
+  m3e-card.wb-card[data-akari-lit-hover],
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .wb-shell[data-akari-energy-m3e]
+  .wb-sidebar__meta-card[data-akari-lit-hover] {
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_wb-lit-shift) calc(var(--akari-light-soft, 0) * 19%), transparent) 0%,
+      color-mix(in oklab, var(--_wb-lit-spark) calc(var(--akari-light-soft, 0) * 12%), transparent) 38%,
+      color-mix(in oklab, var(--akari-energy-base, var(--wb-primary)) calc(var(--akari-light-soft, 0) * 5%), transparent) 70%,
+      transparent 100%
+    ),
+    linear-gradient(
+      145deg var(--akari-in-oklab, in oklab),
+      color-mix(in oklab, var(--akari-energy-base, var(--wb-primary)) 5%, var(--wb-surface)),
+      color-mix(in oklab, var(--akari-energy-shift, var(--wb-primary)) 6%, var(--wb-surface-high))
+    );
 }
 
 @media (prefers-reduced-motion: reduce) {

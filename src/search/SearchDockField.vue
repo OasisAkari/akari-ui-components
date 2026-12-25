@@ -192,6 +192,7 @@ onUnmounted(() => {
     ref="root"
     class="akari-search-trigger akari-search-field"
     :data-akari-lit="dock.variant.value === 'luminous' ? 'custom' : undefined"
+    :data-searching="dock.variant.value === 'luminous' && (loading || (showPanel && hasQuery)) ? '' : undefined"
     :data-panel-above="panelAbove ? '' : undefined"
     :data-panel-end="panelEnd ? '' : undefined"
     role="search"
@@ -667,6 +668,73 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
+.akari-search-field[data-searching] {
+  --_prism-violet: var(--akari-prism-violet, #8b5cf6);
+  --_prism-cyan: var(--akari-prism-cyan, #22d3ee);
+  --_prism-magenta: var(--akari-prism-magenta, #e879f9);
+  --_prism-gold: var(--akari-prism-gold, #fbbf24);
+  border-color: transparent;
+  background-color: transparent;
+  background-image:
+    linear-gradient(
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 9%, var(--md-sys-color-surface-container-low, #f7f2fa)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 8%, var(--md-sys-color-surface-container, #f3edf7)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 9%, var(--md-sys-color-surface-container-low, #f7f2fa)) 100%
+    ),
+    conic-gradient(
+      from var(--akari-search-flow-angle, 0deg),
+      color-mix(in oklab, var(--_prism-violet) 86%, transparent),
+      color-mix(in oklab, var(--_prism-cyan) 88%, transparent),
+      color-mix(in oklab, var(--_prism-magenta) 86%, transparent),
+      color-mix(in oklab, var(--_prism-gold) 78%, transparent),
+      color-mix(in oklab, var(--_prism-violet) 86%, transparent)
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 10%, var(--md-sys-color-shadow, #000) 6%),
+    0 10px 26px -8px color-mix(in oklab, var(--_prism-violet) 36%, transparent),
+    0 4px 18px -5px color-mix(in oklab, var(--_prism-cyan) 30%, transparent);
+  animation: akari-search-field-flow 2.4s linear infinite;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-field[data-searching] {
+  background-image:
+    linear-gradient(
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 16%, var(--md-sys-color-surface-container, #211f26)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 14%, var(--md-sys-color-surface-container-high, #2b2930)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 15%, var(--md-sys-color-surface-container, #211f26)) 100%
+    ),
+    conic-gradient(
+      from var(--akari-search-flow-angle, 0deg),
+      color-mix(in oklab, var(--_prism-violet) 92%, transparent),
+      color-mix(in oklab, var(--_prism-cyan) 92%, transparent),
+      color-mix(in oklab, var(--_prism-magenta) 90%, transparent),
+      color-mix(in oklab, var(--_prism-gold) 82%, transparent),
+      color-mix(in oklab, var(--_prism-violet) 92%, transparent)
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 28%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
+    0 12px 30px -8px color-mix(in oklab, var(--_prism-violet) 42%, #000000 32%),
+    0 4px 18px -5px color-mix(in oklab, var(--_prism-cyan) 34%, transparent);
+}
+
+@keyframes akari-search-field-flow {
+  from {
+    --akari-search-flow-angle: 0deg;
+  }
+  to {
+    --akari-search-flow-angle: 360deg;
+  }
+}
+
 @media (max-width: 767px) {
   .akari-search-field {
     gap: 8px;
@@ -682,7 +750,18 @@ onUnmounted(() => {
     transition: none;
   }
 
-  .akari-search-field__spinner {
+  .akari-search-field__spinner,
+  .akari-search-field[data-searching] {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-search-field[data-searching] {
+    border-color: Highlight;
+    background-image: none;
+    background-color: Field;
+    box-shadow: none;
     animation: none;
   }
 }

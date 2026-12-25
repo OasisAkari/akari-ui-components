@@ -231,6 +231,7 @@ const reducedMotion = computed(() => prefersReducedMotion())
           variant="tonal"
           size="small"
           shape="rounded"
+          data-akari-prismatic
           @click="search?.openSearch()"
         >
           <m3e-icon slot="icon" name="search" />
@@ -278,6 +279,7 @@ const reducedMotion = computed(() => prefersReducedMotion())
           variant="filled"
           size="small"
           shape="rounded"
+          data-akari-prismatic
           @click="openMorphDialog"
         >
           <m3e-icon slot="icon" name="animation" />

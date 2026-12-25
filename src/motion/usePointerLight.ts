@@ -19,8 +19,12 @@ export const LIT_ACTIVE_ATTRIBUTE = 'data-akari-lit-active'
 /** Set on lit surfaces while the pointer hovers or approaches them (soft surface glow). */
 export const LIT_HOVER_ATTRIBUTE = 'data-akari-lit-hover'
 
+/** Auto-tracking selector for interactive `@m3e/web` controls inside an energy scope. */
+export const M3E_ENERGY_LIT_SELECTOR =
+  ":is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off']) :is(m3e-card:not([data-akari-energy-surface]), m3e-segmented-button, m3e-button:not([disabled]):not([disabled-interactive]), m3e-chip, m3e-filter-chip, m3e-assist-chip, m3e-input-chip, m3e-suggestion-chip)"
+
 /** Default selector matching surfaces whose pattern lights up under the pointer. */
-export const DEFAULT_LIT_SELECTOR = '[data-akari-lit]'
+export const DEFAULT_LIT_SELECTOR = `[data-akari-lit], ${M3E_ENERGY_LIT_SELECTOR}`
 
 /** Set on a `usePointerLight` container so nested scopes (e.g. dialogs) isolate pointer lighting. */
 export const LIGHT_SCOPE_ATTRIBUTE = 'data-akari-light-scope'
@@ -476,7 +480,15 @@ export function usePointerLight(
         attributes: true,
         attributeFilter: simpleAttr
           ? [simpleAttr, LIGHT_SCOPE_ATTRIBUTE]
-          : ['class', 'data-akari-lit', LIGHT_SCOPE_ATTRIBUTE],
+          : [
+              'class',
+              'data-akari-lit',
+              'data-akari-energy',
+              'data-akari-energy-m3e',
+              'disabled',
+              'disabled-interactive',
+              LIGHT_SCOPE_ATTRIBUTE,
+            ],
       })
       if (typeof document !== 'undefined') {
         rootObserver = new MutationObserver(() => {

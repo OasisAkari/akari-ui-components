@@ -1780,4 +1780,206 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(layer.getAttribute('data-variant')).toBe('bar')
     expect(layer.hasAttribute('data-akari-energy')).toBe(false)
   })
+
+  it('holds SearchDialog luminous data-searching for >=720ms, fades flow for 520ms, and resets on close', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const pending = { resolve: (() => {}) as (items: []) => void }
+    const settle = () => {
+      const fn = pending.resolve
+      pending.resolve = () => {}
+      fn([])
+    }
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants({ SearchDock: { variant: 'luminous' } })
+          searchApi = provideSearch({
+            debounce: 0,
+            search: () =>
+              new Promise((resolve) => {
+                pending.resolve = resolve
+              }),
+          })
+          provideSearchDock(searchApi)
+          return () => h('div', [h(SearchTrigger, { role: 'home' }), h(SearchDialog)])
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    searchApi.openSearch()
+    await flushMicrotasks()
+    const dialog = container.querySelector<HTMLDialogElement>('.akari-search-dialog')!
+    expect(dialog.getAttribute('data-surface')).toBe('luminous')
+    expect(dialog.hasAttribute('data-searching')).toBe(false)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(false)
+
+    // Start fast query that resolves in 50ms -> data-searching must hold until ~720ms
+    searchApi.setQuery('prism')
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-searching')).toBe(true)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(50)
+    settle()
+    await flushMicrotasks()
+
+    // Still inside minimum hold window at t=50ms and t=680ms
+    expect(dialog.hasAttribute('data-searching')).toBe(true)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(630)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-searching')).toBe(true)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    // Crossing 720ms enters 520ms fade-out tail (data-searching off, data-flow-running still on)
+    await vi.advanceTimersByTimeAsync(60)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-searching')).toBe(false)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    // After 460ms still fading; after 520ms fully stopped (0% idle GPU)
+    await vi.advanceTimersByTimeAsync(460)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(80)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-flow-running')).toBe(false)
+
+    // Closing mid-search immediately clears both attributes and timers
+    searchApi.setQuery('aurora')
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-searching')).toBe(true)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    searchApi.closeSearch()
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-searching')).toBe(false)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(false)
+    settle()
+  })
+
+  it('keeps SearchDialog data-searching active while a slow query is loading and clears on completion + fade tail', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const pending = { resolve: (() => {}) as (items: []) => void }
+    const settle = () => {
+      const fn = pending.resolve
+      pending.resolve = () => {}
+      fn([])
+    }
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          provideUiVariants({ SearchDock: { variant: 'luminous' } })
+          searchApi = provideSearch({
+            debounce: 0,
+            search: () =>
+              new Promise((resolve) => {
+                pending.resolve = resolve
+              }),
+          })
+          provideSearchDock(searchApi)
+          return () => h('div', [h(SearchTrigger, { role: 'home' }), h(SearchDialog)])
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+
+    searchApi.openSearch()
+    await flushMicrotasks()
+    const dialog = container.querySelector<HTMLDialogElement>('.akari-search-dialog')!
+
+    searchApi.setQuery('glow')
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-searching')).toBe(true)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    settle()
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-searching')).toBe(false)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(520)
+    await flushMicrotasks()
+    expect(dialog.hasAttribute('data-flow-running')).toBe(false)
+  })
+
+  it('does not trigger luminous search flow attrs when SearchDialog surface is default', async () => {
+    vi.useFakeTimers()
+    stubMotionEnv()
+    let searchApi!: AkariSearchApi
+
+    const container = mount(() => {
+      const Tree = defineComponent({
+        setup() {
+          searchApi = provideSearch({ debounce: 0, search: async () => [] })
+          return () => h(SearchDialog, { surface: 'default' })
+        },
+      })
+      return h(Tree)
+    })
+    await nextTick()
+    searchApi.openSearch()
+    await flushMicrotasks()
+    const dialog = container.querySelector<HTMLDialogElement>('.akari-search-dialog')!
+
+    searchApi.setQuery('plain')
+    await flushMicrotasks()
+    expect(dialog.getAttribute('data-surface')).toBe('default')
+    expect(dialog.hasAttribute('data-searching')).toBe(false)
+    expect(dialog.hasAttribute('data-flow-running')).toBe(false)
+  })
+
+  it('preserves prismatic rim tokens, flow choreography layers, and accessibility guards across search SFCs', () => {
+    const triggerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchTrigger.vue'),
+      'utf8',
+    )
+    const layerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+    const fieldSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockField.vue'),
+      'utf8',
+    )
+    const dialogSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDialog.vue'),
+      'utf8',
+    )
+
+    expect(triggerSrc).toContain('--akari-prismatic-angle')
+    expect(triggerSrc).toContain('--akari-prismatic-boost')
+    expect(triggerSrc).toContain('padding-box, border-box')
+    expect(triggerSrc).toContain('@media (forced-colors: active)')
+    expect(triggerSrc).not.toMatch(/akari-search-trigger[^\n{]*::(?:before|after)/)
+
+    expect(layerSrc).toContain('--akari-prismatic-angle')
+    expect(layerSrc).toContain('--akari-prismatic-boost')
+    expect(layerSrc).toContain('padding-box, border-box')
+    expect(layerSrc).toContain('@media (forced-colors: active)')
+
+    expect(fieldSrc).toContain(':data-searching=')
+    expect(fieldSrc).toContain('akari-search-field-flow')
+    expect(fieldSrc).toContain('@media (forced-colors: active)')
+
+    expect(dialogSrc).toContain('akari-search-flow-spin')
+    expect(dialogSrc).toContain('mask-composite: exclude')
+    expect(dialogSrc).toContain('height: 148px')
+    expect(dialogSrc).toContain('z-index: 1;')
+    expect(dialogSrc).toContain('@media (forced-colors: active)')
+    expect(dialogSrc).toContain('@media (prefers-reduced-motion: reduce)')
+  })
 })

@@ -66,6 +66,30 @@
   initial-value: #e6ecff;
 }
 
+@property --akari-prism-violet {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #7c3aed;
+}
+
+@property --akari-prism-cyan {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #06b6d4;
+}
+
+@property --akari-prism-magenta {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d946ef;
+}
+
+@property --akari-prism-gold {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #eab308;
+}
+
 /*
  * Proximity-eased excitation values written by `usePointerLight`.
  * Registered non-inheriting so pointer updates restyle only participating layers.
@@ -142,6 +166,34 @@
   initial-value: 0%;
 }
 
+/*
+ * Vivid prismatic CTA & flowing search-border animation tokens.
+ * Search flow tokens inherit so nested field/glow layers share one phase.
+ */
+@property --akari-prismatic-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 132deg;
+}
+
+@property --akari-prismatic-boost {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --akari-search-flow-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --akari-search-flow-energy {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 [data-akari-energy] {
   --akari-energy-base: var(
     --akari-energy-source,
@@ -161,6 +213,26 @@
     in oklab,
     var(--akari-energy-base) 56%,
     #00b8d4
+  );
+  --akari-prism-violet: color-mix(
+    in oklab,
+    var(--akari-energy-base) 74%,
+    #7c3aed
+  );
+  --akari-prism-cyan: color-mix(
+    in oklab,
+    var(--akari-energy-base) 34%,
+    #06b6d4
+  );
+  --akari-prism-magenta: color-mix(
+    in oklab,
+    var(--akari-energy-base) 36%,
+    #d946ef
+  );
+  --akari-prism-gold: color-mix(
+    in oklab,
+    var(--akari-energy-base) 26%,
+    #eab308
   );
   --akari-energy-bevel-white: 54%;
   --akari-energy-bevel-shoulder-white: 36%;
@@ -230,6 +302,30 @@
       )
       80%,
       var(--akari-energy-base)
+    );
+    --akari-prism-violet: oklch(
+      from var(--akari-energy-base)
+        clamp(0.60, calc(l + 0.08), 0.86)
+        clamp(0.15, calc(c * 1.38), 0.26)
+        h
+    );
+    --akari-prism-cyan: oklch(
+      from var(--akari-energy-base)
+        clamp(0.60, calc(l + 0.14), 0.86)
+        clamp(0.15, calc(c * 1.38), 0.26)
+        calc(h + 68)
+    );
+    --akari-prism-magenta: oklch(
+      from var(--akari-energy-base)
+        clamp(0.60, calc(l + 0.10), 0.86)
+        clamp(0.15, calc(c * 1.38), 0.26)
+        calc(h - 46)
+    );
+    --akari-prism-gold: oklch(
+      from var(--akari-energy-base)
+        clamp(0.60, calc(l + 0.16), 0.86)
+        clamp(0.15, calc(c * 1.38), 0.26)
+        calc(h + 32)
     );
   }
 }

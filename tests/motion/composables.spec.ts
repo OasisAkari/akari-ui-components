@@ -13,7 +13,10 @@ import {
   usePointerLight,
   useTabIndicator,
 } from '../../src/motion'
-import { parseCssColorToOklab } from '../../src/motion/usePointerLight'
+import {
+  M3E_ENERGY_LIT_SELECTOR,
+  parseCssColorToOklab,
+} from '../../src/motion/usePointerLight'
 
 const cleanups: Array<() => void> = []
 
@@ -89,7 +92,7 @@ describe('usePointerLight', () => {
     expect(POINTER_HOVER_ATTRIBUTE).toBe('data-akari-hover')
     expect(LIT_ACTIVE_ATTRIBUTE).toBe('data-akari-lit-active')
     expect(LIT_HOVER_ATTRIBUTE).toBe('data-akari-lit-hover')
-    expect(DEFAULT_LIT_SELECTOR).toBe('[data-akari-lit]')
+    expect(DEFAULT_LIT_SELECTOR).toBe(`[data-akari-lit], ${M3E_ENERGY_LIT_SELECTOR}`)
     expect(DEFAULT_SOFT_RADIUS_PX).toBe(210)
 
     const App = defineComponent({
@@ -1051,5 +1054,112 @@ describe('usePointerLight nested scopes', () => {
     host.remove()
     expect(outerEl.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(false)
     expect(innerEl.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(false)
+  })
+})
+
+describe('usePointerLight M3E energy auto-tracking', () => {
+  it('auto-tracks M3E controls inside energy scopes, ignores disabled/off scopes, and clears stale state', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+
+    const root = ref<HTMLElement | null>(null)
+    const energyScope = ref<HTMLElement | null>(null)
+    const btn = ref<HTMLElement | null>(null)
+    const disabledBtn = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const seg = ref<HTMLElement | null>(null)
+    const chip = ref<HTMLElement | null>(null)
+    const plainBtn = ref<HTMLElement | null>(null)
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(root, { leaveDecayMs: 0 })
+          return () =>
+            h('div', { ref: root }, [
+              h('div', { ref: energyScope, 'data-akari-energy-m3e': '' }, [
+                h('m3e-button', { ref: btn, variant: 'tonal' }),
+                h('m3e-button', { ref: disabledBtn, variant: 'tonal', disabled: '' }),
+                h('m3e-card', { ref: card }),
+                h('m3e-segmented-button', { ref: seg }),
+                h('m3e-chip', { ref: chip }),
+              ]),
+              h('m3e-button', { ref: plainBtn, variant: 'tonal' }),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+
+    btn.value!.getBoundingClientRect = () => rect(0, 0, 120, 40)
+    disabledBtn.value!.getBoundingClientRect = () => rect(140, 0, 120, 40)
+    card.value!.getBoundingClientRect = () => rect(0, 60, 220, 120)
+    seg.value!.getBoundingClientRect = () => rect(0, 200, 200, 40)
+    chip.value!.getBoundingClientRect = () => rect(0, 260, 90, 32)
+    plainBtn.value!.getBoundingClientRect = () => rect(0, 320, 120, 40)
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // Tracked button inside energy scope lights up; disabled button and outside button do not
+    btn.value!.dispatchEvent(makeMove(60, 20))
+    while (rafCallbacks.length) rafCallbacks.shift()!(16)
+    expect(btn.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(btn.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(disabledBtn.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(plainBtn.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+
+    // Card, segmented-button, and chip are auto-tracked too
+    card.value!.dispatchEvent(makeMove(40, 68))
+    while (rafCallbacks.length) rafCallbacks.shift()!(32)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(seg.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+
+    chip.value!.dispatchEvent(makeMove(30, 270))
+    while (rafCallbacks.length) rafCallbacks.shift()!(48)
+    expect(chip.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+
+    // Disabling a tracked button clears its stale glow via MutationObserver
+    btn.value!.dispatchEvent(makeMove(60, 20))
+    while (rafCallbacks.length) rafCallbacks.shift()!(64)
+    expect(btn.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    btn.value!.setAttribute('disabled', '')
+    await Promise.resolve()
+    await nextTick()
+    expect(btn.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(btn.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(btn.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
+
+    // Setting data-akari-energy-m3e='off' clears tracked controls immediately
+    card.value!.dispatchEvent(makeMove(40, 68))
+    while (rafCallbacks.length) rafCallbacks.shift()!(80)
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    energyScope.value!.setAttribute('data-akari-energy-m3e', 'off')
+    await Promise.resolve()
+    await nextTick()
+    expect(card.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(card.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(false)
+    expect(seg.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(chip.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+    expect(card.value!.style.getPropertyValue('--akari-light-soft')).toBe('0')
   })
 })

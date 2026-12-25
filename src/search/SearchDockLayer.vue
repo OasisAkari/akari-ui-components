@@ -418,99 +418,141 @@ onUnmounted(() => dock?.setDockElement(null))
   outline-color: var(--md-sys-color-on-secondary-container);
 }
 
-/* Luminous: borderless 3D-embossed surface with outward chromatic energy diffusion. */
+/* Luminous: prismatic border-box specular rim with outward chromatic radiance. */
 .akari-search-dock[data-variant='luminous'] {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
+  --_prism-violet: var(--akari-prism-violet, #8b5cf6);
+  --_prism-cyan: var(--akari-prism-cyan, #22d3ee);
+  --_prism-magenta: var(--akari-prism-magenta, #e879f9);
+  --_prism-gold: var(--akari-prism-gold, #fbbf24);
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger) {
+  --akari-prismatic-angle: 132deg;
+  --akari-prismatic-boost: 0;
   gap: var(--md-sys-measurement-space150, 12px);
   padding-inline: var(--md-sys-measurement-space200, 16px);
   border-color: transparent;
   background-color: transparent;
-  background-image: linear-gradient(
-    135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
-    color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
-  );
+  background-image:
+    linear-gradient(
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 9%, var(--md-sys-color-surface-container-low, #f7f2fa)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 8%, var(--md-sys-color-surface-container, #f3edf7)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 9%, var(--md-sys-color-surface-container-low, #f7f2fa)) 100%
+    ),
+    linear-gradient(
+      var(--akari-prismatic-angle, 132deg) var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) calc(38% + var(--akari-prismatic-boost, 0) * 38%), transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) calc(36% + var(--akari-prismatic-boost, 0) * 40%), transparent) 34%,
+      color-mix(in oklab, var(--_prism-magenta) calc(38% + var(--akari-prismatic-boost, 0) * 38%), transparent) 68%,
+      color-mix(in oklab, var(--_prism-gold) calc(28% + var(--akari-prismatic-boost, 0) * 38%), transparent) 100%
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
   color: var(--md-sys-color-on-surface);
   font-size: 1rem;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, var(--akari-energy-base) 4%),
-    0 8px 22px -10px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
-    0 3px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 84%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-violet) 8%, var(--md-sys-color-shadow, #000) 6%),
+    0 9px 24px -10px color-mix(in oklab, var(--_prism-violet) 26%, transparent),
+    0 3px 14px -5px color-mix(in oklab, var(--_prism-cyan) 20%, transparent);
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger[data-akari-lit-hover]) {
   --_lit-shift: color-mix(
     in oklab,
-    var(--akari-energy-shift),
+    var(--_prism-cyan),
     var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
   );
   --_lit-spark: color-mix(
     in oklab,
-    var(--akari-energy-spark),
+    var(--_prism-magenta),
     var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 17%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 10.5%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 26%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 17%), transparent) 38%,
+      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 8%), transparent) 70%,
       transparent 100%
     ),
     linear-gradient(
-      135deg var(--akari-in-oklab),
-      color-mix(in oklab, var(--akari-energy-base) 7%, var(--md-sys-color-surface-container-low, #f7f2fa)),
-      color-mix(in oklab, var(--akari-energy-shift) 8%, var(--md-sys-color-surface-container, #f3edf7))
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 9%, var(--md-sys-color-surface-container-low, #f7f2fa)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 8%, var(--md-sys-color-surface-container, #f3edf7)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 9%, var(--md-sys-color-surface-container-low, #f7f2fa)) 100%
+    ),
+    linear-gradient(
+      var(--akari-prismatic-angle, 132deg) var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) calc(38% + var(--akari-prismatic-boost, 0) * 38%), transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) calc(36% + var(--akari-prismatic-boost, 0) * 40%), transparent) 34%,
+      color-mix(in oklab, var(--_prism-magenta) calc(38% + var(--akari-prismatic-boost, 0) * 38%), transparent) 68%,
+      color-mix(in oklab, var(--_prism-gold) calc(28% + var(--akari-prismatic-boost, 0) * 38%), transparent) 100%
     );
   background-position:
     calc(var(--akari-light-x, -999px) - 180px) calc(var(--akari-light-y, -999px) - 180px),
+    0 0,
     0 0;
   background-size:
     360px 360px,
+    100% 100%,
     100% 100%;
-  background-repeat: no-repeat, no-repeat;
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:is(:hover, :focus-visible)) {
+  --akari-prismatic-angle: 168deg;
+  --akari-prismatic-boost: 1;
   border-color: transparent;
   background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 5%),
-    0 12px 28px -10px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent),
-    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 16%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 90%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 10%, var(--md-sys-color-shadow, #000) 6%),
+    0 12px 30px -8px color-mix(in oklab, var(--_prism-violet) 36%, transparent),
+    0 5px 18px -5px color-mix(in oklab, var(--_prism-cyan) 28%, transparent);
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger:active) {
+  --akari-prismatic-angle: 152deg;
+  --akari-prismatic-boost: 0.72;
   border-color: transparent;
   background-color: transparent;
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, var(--akari-energy-base) 5%),
-    0 4px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent),
-    0 2px 8px -4px color-mix(in oklab, var(--akari-energy-spark) 12%, transparent);
+    inset 0 -1px 1px color-mix(in oklab, var(--_prism-violet) 12%, var(--md-sys-color-shadow, #000) 10%),
+    0 4px 14px -6px color-mix(in oklab, var(--_prism-violet) 28%, transparent),
+    0 2px 10px -4px color-mix(in oklab, var(--_prism-magenta) 22%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-dock[data-variant='luminous']
   :deep(.akari-search-trigger) {
   background-color: transparent;
-  background-image: linear-gradient(
-    135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container, #211f26)),
-    color-mix(in oklab, var(--akari-energy-shift) 12%, var(--md-sys-color-surface-container-high, #2b2930))
-  );
+  background-image:
+    linear-gradient(
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 16%, var(--md-sys-color-surface-container, #211f26)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 14%, var(--md-sys-color-surface-container-high, #2b2930)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 15%, var(--md-sys-color-surface-container, #211f26)) 100%
+    ),
+    linear-gradient(
+      var(--akari-prismatic-angle, 132deg) var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) calc(46% + var(--akari-prismatic-boost, 0) * 40%), transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) calc(42% + var(--akari-prismatic-boost, 0) * 42%), transparent) 34%,
+      color-mix(in oklab, var(--_prism-magenta) calc(44% + var(--akari-prismatic-boost, 0) * 40%), transparent) 68%,
+      color-mix(in oklab, var(--_prism-gold) calc(32% + var(--akari-prismatic-boost, 0) * 38%), transparent) 100%
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 46%, transparent),
-    0 8px 24px -10px color-mix(in oklab, #000000 38%, var(--akari-energy-base) 12%),
-    0 3px 12px -6px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 48%, transparent),
+    0 9px 26px -10px color-mix(in oklab, var(--_prism-violet) 32%, #000000 32%),
+    0 3px 14px -5px color-mix(in oklab, var(--_prism-cyan) 24%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -519,35 +561,45 @@ onUnmounted(() => dock?.setDockElement(null))
   background-image:
     radial-gradient(
       circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 22%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 13.5%), transparent) 38%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 5.5%), transparent) 70%,
+      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 32%), transparent) 0%,
+      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 21%), transparent) 38%,
+      color-mix(in oklab, var(--_prism-violet) calc(var(--akari-light-soft, 0) * 10%), transparent) 70%,
       transparent 100%
     ),
     linear-gradient(
-      135deg var(--akari-in-oklab),
-      color-mix(in oklab, var(--akari-energy-base) 12%, var(--md-sys-color-surface-container, #211f26)),
-      color-mix(in oklab, var(--akari-energy-shift) 12%, var(--md-sys-color-surface-container-high, #2b2930))
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 16%, var(--md-sys-color-surface-container, #211f26)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 14%, var(--md-sys-color-surface-container-high, #2b2930)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 15%, var(--md-sys-color-surface-container, #211f26)) 100%
+    ),
+    linear-gradient(
+      var(--akari-prismatic-angle, 132deg) var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) calc(46% + var(--akari-prismatic-boost, 0) * 40%), transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) calc(42% + var(--akari-prismatic-boost, 0) * 42%), transparent) 34%,
+      color-mix(in oklab, var(--_prism-magenta) calc(44% + var(--akari-prismatic-boost, 0) * 40%), transparent) 68%,
+      color-mix(in oklab, var(--_prism-gold) calc(32% + var(--akari-prismatic-boost, 0) * 38%), transparent) 100%
     );
   background-position:
     calc(var(--akari-light-x, -999px) - 180px) calc(var(--akari-light-y, -999px) - 180px),
+    0 0,
     0 0;
   background-size:
     360px 360px,
+    100% 100%,
     100% 100%;
-  background-repeat: no-repeat, no-repeat;
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-field:focus-within) {
   border-color: transparent;
   background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 88%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 5%),
-    0 12px 28px -10px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent),
-    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 16%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 90%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 10%, var(--md-sys-color-shadow, #000) 6%),
+    0 12px 30px -8px color-mix(in oklab, var(--_prism-violet) 34%, transparent),
+    0 5px 18px -5px color-mix(in oklab, var(--_prism-cyan) 26%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -556,25 +608,34 @@ onUnmounted(() => dock?.setDockElement(null))
   border-color: transparent;
   background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 28%, transparent),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
-    0 12px 30px -10px color-mix(in oklab, #000000 42%, var(--akari-energy-shift) 24%),
-    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 18%, transparent);
+    0 12px 32px -8px color-mix(in oklab, var(--_prism-violet) 38%, #000000 32%),
+    0 5px 18px -5px color-mix(in oklab, var(--_prism-cyan) 28%, transparent);
 }
 
 .akari-search-dock[data-variant='luminous'] :deep(.akari-search-field__panel) {
   border-color: transparent;
   background-color: transparent;
-  background-image: linear-gradient(
-    145deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 5%, var(--md-sys-color-surface-container, #f3edf7)),
-    color-mix(in oklab, var(--akari-energy-shift) 6%, var(--md-sys-color-surface-container-low, #f7f2fa))
-  );
+  background-image:
+    linear-gradient(
+      145deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 6%, var(--md-sys-color-surface-container, #f3edf7)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 6%, var(--md-sys-color-surface-container-low, #f7f2fa)) 100%
+    ),
+    linear-gradient(
+      138deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 34%, transparent),
+      color-mix(in oklab, var(--_prism-cyan) 32%, transparent),
+      color-mix(in oklab, var(--_prism-magenta) 30%, transparent)
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 78%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 80%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
     0 12px 28px -10px color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent),
-    0 4px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
+    0 4px 16px -6px color-mix(in oklab, var(--_prism-violet) 18%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -582,22 +643,43 @@ onUnmounted(() => dock?.setDockElement(null))
   :deep(.akari-search-field__panel) {
   border-color: transparent;
   background-color: transparent;
-  background-image: linear-gradient(
-    145deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 9%, var(--md-sys-color-surface-container, #211f26)),
-    color-mix(in oklab, var(--akari-energy-shift) 10%, var(--md-sys-color-surface-container-high, #2b2930))
-  );
+  background-image:
+    linear-gradient(
+      145deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 11%, var(--md-sys-color-surface-container, #211f26)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 10%, var(--md-sys-color-surface-container-high, #2b2930)) 100%
+    ),
+    linear-gradient(
+      138deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 42%, transparent),
+      color-mix(in oklab, var(--_prism-cyan) 38%, transparent),
+      color-mix(in oklab, var(--_prism-magenta) 36%, transparent)
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 46%, transparent),
     0 14px 32px -10px color-mix(in oklab, #000000 50%, transparent),
-    0 4px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+    0 4px 18px -6px color-mix(in oklab, var(--_prism-violet) 22%, transparent);
 }
 
-.akari-search-dock[data-variant='luminous'] :deep(.akari-search-field__kbd) {
-  border-color: transparent;
-  background: color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
-  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 50%, transparent);
+.akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger m3e-icon) {
+  color: color-mix(in oklab, var(--_prism-violet) 72%, var(--md-sys-color-on-surface));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dock[data-variant='luminous']
+  :deep(.akari-search-trigger m3e-icon) {
+  color: color-mix(in oklab, var(--_prism-cyan) 62%, var(--md-sys-color-on-surface));
+}
+
+.akari-search-dock[data-variant='luminous'] :deep(.akari-search-field__kbd),
+.akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger__kbd) {
+  border-color: color-mix(in oklab, var(--_prism-violet) 22%, transparent);
+  background: color-mix(in oklab, var(--_prism-violet) 10%, var(--md-sys-color-surface-container-lowest, #fff) 40%);
+  color: color-mix(in oklab, var(--_prism-violet) 42%, var(--md-sys-color-on-surface-variant));
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 60%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -606,8 +688,10 @@ onUnmounted(() => dock?.setDockElement(null))
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-dock[data-variant='luminous']
   :deep(.akari-search-trigger__kbd) {
-  background: color-mix(in oklab, var(--akari-energy-base) 16%, transparent);
-  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent);
+  border-color: color-mix(in oklab, var(--_prism-cyan) 24%, transparent);
+  background: color-mix(in oklab, var(--_prism-violet) 18%, transparent);
+  color: color-mix(in oklab, var(--_prism-cyan) 36%, var(--md-sys-color-on-surface));
+  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 20%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -616,10 +700,10 @@ onUnmounted(() => dock?.setDockElement(null))
   border-color: transparent;
   background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 30%, transparent),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
-    0 12px 30px -10px color-mix(in oklab, #000000 42%, var(--akari-energy-shift) 24%),
-    0 5px 16px -6px color-mix(in oklab, var(--akari-energy-spark) 18%, transparent);
+    0 12px 32px -8px color-mix(in oklab, var(--_prism-violet) 42%, #000000 32%),
+    0 5px 18px -5px color-mix(in oklab, var(--_prism-cyan) 30%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -628,16 +712,10 @@ onUnmounted(() => dock?.setDockElement(null))
   border-color: transparent;
   background-color: transparent;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
     inset 0 -1px 1.5px color-mix(in oklab, #000000 54%, transparent),
-    0 4px 14px -6px color-mix(in oklab, #000000 40%, var(--akari-energy-shift) 18%),
-    0 2px 10px -4px color-mix(in oklab, var(--akari-energy-spark) 12%, transparent);
-}
-
-.akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger__kbd) {
-  border-color: transparent;
-  background: color-mix(in oklab, var(--akari-energy-base) 10%, transparent);
-  box-shadow: inset 0 1px 0.5px color-mix(in oklab, #ffffff 50%, transparent);
+    0 4px 14px -6px color-mix(in oklab, var(--_prism-violet) 32%, #000000 36%),
+    0 2px 10px -4px color-mix(in oklab, var(--_prism-magenta) 24%, transparent);
 }
 
 .akari-search-dock[data-variant='luminous'][data-leaving]:not([data-shadow='off']):not([data-elevation='0'])
@@ -647,32 +725,54 @@ onUnmounted(() => dock?.setDockElement(null))
   font-size: 0.875rem;
   border-color: transparent;
   background-color: transparent;
-  background-image: linear-gradient(
-    135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 6%, var(--md-sys-color-surface-container-low, #f7f2fa)),
-    color-mix(in oklab, var(--akari-energy-shift) 7%, var(--md-sys-color-surface-container, #f3edf7))
-  );
+  background-image:
+    linear-gradient(
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 8%, var(--md-sys-color-surface-container-low, #f7f2fa)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 7%, var(--md-sys-color-surface-container, #f3edf7)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 8%, var(--md-sys-color-surface-container-low, #f7f2fa)) 100%
+    ),
+    linear-gradient(
+      var(--akari-prismatic-angle, 132deg) var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 34%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 32%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-magenta) 34%, transparent) 68%,
+      color-mix(in oklab, var(--_prism-gold) 26%, transparent) 100%
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 78%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
-    0 4px 12px -6px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
-    0 2px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-violet) 8%, var(--md-sys-color-shadow, #000) 6%),
+    0 5px 16px -6px color-mix(in oklab, var(--_prism-violet) 20%, transparent),
+    0 2px 12px -5px color-mix(in oklab, var(--_prism-cyan) 16%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-search-dock[data-variant='luminous'][data-leaving]:not([data-shadow='off']):not([data-elevation='0'])
   :deep(.akari-search-trigger) {
   background-color: transparent;
-  background-image: linear-gradient(
-    135deg var(--akari-in-oklab),
-    color-mix(in oklab, var(--akari-energy-base) 10%, var(--md-sys-color-surface-container, #211f26)),
-    color-mix(in oklab, var(--akari-energy-shift) 10%, var(--md-sys-color-surface-container-high, #2b2930))
-  );
+  background-image:
+    linear-gradient(
+      132deg var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 14%, var(--md-sys-color-surface-container, #211f26)) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 12%, var(--md-sys-color-surface-container-high, #2b2930)) 52%,
+      color-mix(in oklab, var(--_prism-magenta) 13%, var(--md-sys-color-surface-container, #211f26)) 100%
+    ),
+    linear-gradient(
+      var(--akari-prismatic-angle, 132deg) var(--akari-in-oklab),
+      color-mix(in oklab, var(--_prism-violet) 42%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-cyan) 40%, transparent) 34%,
+      color-mix(in oklab, var(--_prism-magenta) 42%, transparent) 68%,
+      color-mix(in oklab, var(--_prism-gold) 30%, transparent) 100%
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
   box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
-    0 4px 14px -6px color-mix(in oklab, #000000 32%, transparent),
-    0 2px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 46%, transparent),
+    0 5px 18px -6px color-mix(in oklab, var(--_prism-violet) 26%, transparent),
+    0 2px 12px -5px color-mix(in oklab, var(--_prism-cyan) 20%, transparent);
 }
 
 @media (max-width: 767px) {
@@ -799,6 +899,17 @@ onUnmounted(() => dock?.setDockElement(null))
   .akari-search-dock[data-leaving],
   .akari-search-dock[data-fading] {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-search-dock[data-variant='luminous'] :deep(.akari-search-trigger),
+  .akari-search-dock[data-variant='luminous'] :deep(.akari-search-field__panel) {
+    border-color: ButtonBorder;
+    background-image: none;
+    background-color: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
   }
 }
 </style>

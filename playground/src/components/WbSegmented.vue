@@ -29,7 +29,7 @@ function onChange(e: Event): void {
 </script>
 
 <template>
-  <m3e-segmented-button :aria-label="ariaLabel" @change="onChange">
+  <m3e-segmented-button class="wb-segmented" :aria-label="ariaLabel" @change="onChange">
     <m3e-button-segment
       v-for="opt in options"
       :key="opt.value"
@@ -41,3 +41,22 @@ function onChange(e: Event): void {
     </m3e-button-segment>
   </m3e-segmented-button>
 </template>
+
+<style scoped>
+.wb-segmented {
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
+  --m3e-segmented-button-outline-thickness: 0px;
+  --m3e-segmented-button-outline-color: transparent;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .wb-segmented {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+}
+
+.wb-segmented m3e-button-segment {
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+}
+</style>
