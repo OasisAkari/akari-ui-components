@@ -377,6 +377,55 @@ describe('dynamic theme-derived energy & pattern CSS contracts', () => {
     expect(energyM3eCss).toContain('--_akari-prism-ink: var(--md-sys-color-on-primary, #1d1b20);')
   })
 
+  it('synchronizes m3e-button and m3e-icon-button host border-radius and transition with M3E pressed shape morph', () => {
+    const buttonSection = energyM3eCss.slice(
+      energyM3eCss.indexOf('/* ---------------------------------------------------------------------------\n * m3e-button'),
+      energyM3eCss.indexOf('/* ---------------------------------------------------------------------------\n * m3e-segmented-button'),
+    )
+    const iconButtonSection = energyM3eCss.slice(
+      energyM3eCss.indexOf('/* ---------------------------------------------------------------------------\n * m3e-icon-button'),
+      energyM3eCss.indexOf('/* ---------------------------------------------------------------------------\n * m3e-segmented-button'),
+    )
+    const buttonOnlySection = buttonSection.slice(0, buttonSection.length - iconButtonSection.length)
+
+    for (const token of [
+      '--_akari-btn-radius',
+      '--_akari-btn-shape-pressed',
+      '--_akari-icon-btn-radius',
+      '--_akari-icon-btn-shape-pressed',
+    ]) {
+      expect(energyM3eCss).toContain(`${token}:`)
+    }
+
+    for (const size of ['extra-small', 'small', 'medium', 'large', 'extra-large']) {
+      expect(buttonOnlySection).toContain(`--m3e-button-${size}-shape-pressed-morph`)
+      expect(iconButtonSection).toContain(`--m3e-icon-button-${size}-shape-pressed-morph`)
+    }
+
+    expect(buttonOnlySection).toMatch(/--_akari-btn-shape-round:\s*min\([\s\S]*?calc\([\s\S]*?\/ 2\)/)
+    expect(iconButtonSection).toMatch(/--_akari-icon-btn-shape-round:\s*min\([\s\S]*?calc\([\s\S]*?\/ 2\)/)
+
+    expect(buttonOnlySection).toContain(
+      'm3e-button:not([disabled]):not([disabled-interactive]):not([loading]):not(:is(:state(--connected), :--connected)):is(:state(--pressed), :--pressed)',
+    )
+    expect(iconButtonSection).toContain(
+      'm3e-icon-button:not([disabled]):not([disabled-interactive]):not([loading]):not(:is(:state(--connected), :--connected)):is(:state(--pressed), :--pressed)',
+    )
+
+    // border-radius transition present on m3e-button, prismatic m3e-button, and m3e-icon-button
+    const radiusTransitionMatches = buttonSection.match(
+      /border-radius var\(--md-sys-motion-spring-fast-effects/g,
+    )
+    expect(radiusTransitionMatches?.length).toBe(3)
+
+    expect(buttonOnlySection).toContain('border-radius: calc(var(--_akari-btn-radius) + 2px);')
+    expect(energyM3eCss).toContain('border-radius: var(--_akari-btn-radius);')
+
+    // No hardcoded full-pill border-radius declarations left on button/icon-button variant rules
+    expect(buttonOnlySection).not.toContain('border-radius: var(--md-sys-shape-corner-full, 9999px);')
+    expect(iconButtonSection).not.toContain('border-radius: var(--md-sys-shape-corner-full, 9999px);')
+  })
+
   it('defines distinct dark-mode pattern glow and spot strength', () => {
     expect(patternsCss).toContain('--akari-pattern-glow: 4%;')
     expect(patternsCss).toContain('--akari-pattern-spot: 0.1;')

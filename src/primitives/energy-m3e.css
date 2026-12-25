@@ -19,9 +19,148 @@
  * ------------------------------------------------------------------------ */
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-button {
+  --_akari-btn-shape-round: min(
+    var(--m3e-button-small-shape-round, var(--m3e-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-small-container-height, var(--m3e-button-container-height, 40px)) / 2)
+  );
+  --_akari-btn-shape-square: var(
+    --m3e-button-small-shape-square,
+    var(--m3e-button-shape-square, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-btn-selected-shape-round: var(
+    --m3e-button-small-selected-shape-round,
+    var(--m3e-button-selected-shape-round, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-btn-selected-shape-square: min(
+    var(--m3e-button-small-selected-shape-square, var(--m3e-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-small-container-height, var(--m3e-button-container-height, 40px)) / 2)
+  );
+  --_akari-btn-shape-pressed: var(
+    --m3e-button-small-shape-pressed-morph,
+    var(--m3e-button-shape-pressed-morph, var(--md-sys-shape-corner-small, 8px))
+  );
+  --_akari-btn-radius: var(--_akari-btn-shape-round);
+  border-radius: var(--_akari-btn-radius);
   transition:
+    border-radius var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
     box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[size='extra-small'] {
+  --_akari-btn-shape-round: min(
+    var(--m3e-button-extra-small-shape-round, var(--m3e-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-extra-small-container-height, var(--m3e-button-container-height, 32px)) / 2)
+  );
+  --_akari-btn-shape-square: var(
+    --m3e-button-extra-small-shape-square,
+    var(--m3e-button-shape-square, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-btn-selected-shape-round: var(
+    --m3e-button-extra-small-selected-shape-round,
+    var(--m3e-button-selected-shape-round, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-btn-selected-shape-square: min(
+    var(--m3e-button-extra-small-selected-shape-square, var(--m3e-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-extra-small-container-height, var(--m3e-button-container-height, 32px)) / 2)
+  );
+  --_akari-btn-shape-pressed: var(
+    --m3e-button-extra-small-shape-pressed-morph,
+    var(--m3e-button-shape-pressed-morph, var(--md-sys-shape-corner-small, 8px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[size='medium'] {
+  --_akari-btn-shape-round: min(
+    var(--m3e-button-medium-shape-round, var(--m3e-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-medium-container-height, var(--m3e-button-container-height, 56px)) / 2)
+  );
+  --_akari-btn-shape-square: var(
+    --m3e-button-medium-shape-square,
+    var(--m3e-button-shape-square, var(--md-sys-shape-corner-large, 16px))
+  );
+  --_akari-btn-selected-shape-round: var(
+    --m3e-button-medium-selected-shape-round,
+    var(--m3e-button-selected-shape-round, var(--md-sys-shape-corner-large, 16px))
+  );
+  --_akari-btn-selected-shape-square: min(
+    var(--m3e-button-medium-selected-shape-square, var(--m3e-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-medium-container-height, var(--m3e-button-container-height, 56px)) / 2)
+  );
+  --_akari-btn-shape-pressed: var(
+    --m3e-button-medium-shape-pressed-morph,
+    var(--m3e-button-shape-pressed-morph, var(--md-sys-shape-corner-medium, 12px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[size='large'] {
+  --_akari-btn-shape-round: min(
+    var(--m3e-button-large-shape-round, var(--m3e-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-large-container-height, var(--m3e-button-container-height, 96px)) / 2)
+  );
+  --_akari-btn-shape-square: var(
+    --m3e-button-large-shape-square,
+    var(--m3e-button-shape-square, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-btn-selected-shape-round: var(
+    --m3e-button-large-selected-shape-round,
+    var(--m3e-button-selected-shape-round, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-btn-selected-shape-square: min(
+    var(--m3e-button-large-selected-shape-square, var(--m3e-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-large-container-height, var(--m3e-button-container-height, 96px)) / 2)
+  );
+  --_akari-btn-shape-pressed: var(
+    --m3e-button-large-shape-pressed-morph,
+    var(--m3e-button-shape-pressed-morph, var(--md-sys-shape-corner-large, 16px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[size='extra-large'] {
+  --_akari-btn-shape-round: min(
+    var(--m3e-button-extra-large-shape-round, var(--m3e-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-extra-large-container-height, var(--m3e-button-container-height, 136px)) / 2)
+  );
+  --_akari-btn-shape-square: var(
+    --m3e-button-extra-large-shape-square,
+    var(--m3e-button-shape-square, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-btn-selected-shape-round: var(
+    --m3e-button-extra-large-selected-shape-round,
+    var(--m3e-button-selected-shape-round, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-btn-selected-shape-square: min(
+    var(--m3e-button-extra-large-selected-shape-square, var(--m3e-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-button-extra-large-container-height, var(--m3e-button-container-height, 136px)) / 2)
+  );
+  --_akari-btn-shape-pressed: var(
+    --m3e-button-extra-large-shape-pressed-morph,
+    var(--m3e-button-shape-pressed-morph, var(--md-sys-shape-corner-large, 16px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[shape='square'] {
+  --_akari-btn-radius: var(--_akari-btn-shape-square);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[toggle][selected]:not(:is(:state(--connected), :--connected)) {
+  --_akari-btn-radius: var(--_akari-btn-selected-shape-round);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button[shape='square'][toggle][selected]:not(:is(:state(--connected), :--connected)) {
+  --_akari-btn-radius: var(--_akari-btn-selected-shape-square);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-button:not([disabled]):not([disabled-interactive]):not([loading]):not(:is(:state(--connected), :--connected)):is(:state(--pressed), :--pressed) {
+  --_akari-btn-radius: var(--_akari-btn-shape-pressed);
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
@@ -31,16 +170,10 @@
     var(--akari-energy-base) 86%,
     var(--akari-energy-shift)
   );
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 34%, transparent),
     0 3px 12px -4px color-mix(in oklab, var(--akari-energy-base) 32%, transparent),
     0 2px 10px -3px color-mix(in oklab, var(--akari-energy-shift) 24%, var(--md-sys-color-shadow, #000) 12%);
-}
-
-:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[variant='filled'][shape='square'] {
-  border-radius: var(--md-sys-shape-corner-medium, 12px);
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
@@ -52,7 +185,7 @@
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[variant='filled']:active {
+  m3e-button[variant='filled']:is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, transparent),
     0 2px 6px -2px color-mix(in oklab, var(--akari-energy-base) 26%, transparent),
@@ -79,7 +212,7 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[variant='filled']:active {
+  m3e-button[variant='filled']:is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
     0 2px 6px -2px color-mix(in oklab, var(--akari-energy-base) 28%, transparent),
@@ -165,7 +298,7 @@
   color: var(--_akari-prism-ink);
   border: 2px solid transparent;
   margin: -2px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border-radius: calc(var(--_akari-btn-radius) + 2px);
   background-image:
     var(--_akari-prism-gloss),
     var(--_akari-prism-body),
@@ -186,15 +319,11 @@
     inset 0 -1px 1.5px color-mix(in oklab, var(--akari-prism-cyan) 14%, var(--md-sys-color-shadow, #000) 14%),
     0 3px 10px -4px color-mix(in oklab, var(--akari-energy-base) 22%, var(--md-sys-color-shadow, #000) 10%);
   transition:
+    border-radius var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
     --akari-prismatic-angle 380ms cubic-bezier(0.22, 1, 0.36, 1),
     --akari-prismatic-boost 220ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
-}
-
-:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[data-akari-prismatic][shape='square']:not([disabled]):not([disabled-interactive]) {
-  border-radius: calc(var(--md-sys-shape-corner-medium, 12px) + 2px);
 }
 
 /* Filled / default variant resting body & softened refraction so #fff text stays crisp */
@@ -430,7 +559,7 @@
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]):active {
+  m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]):is(:active, :state(--pressed), :--pressed) {
   --akari-prismatic-angle: 118deg;
   --akari-prismatic-boost: 0.78;
   box-shadow:
@@ -459,7 +588,7 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]):active {
+  m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]):is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.75px color-mix(in oklab, #ffffff 22%, transparent),
     inset 0 -1px 1.5px color-mix(in oklab, var(--akari-prism-violet) 24%, #000000 30%),
@@ -488,7 +617,6 @@
   --m3e-tonal-button-focus-icon-color: var(--_akari-tonal-ink);
   --m3e-tonal-button-pressed-icon-color: var(--_akari-tonal-ink);
   --m3e-tonal-button-hover-state-layer-color: var(--akari-energy-shift);
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-image: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
@@ -509,7 +637,6 @@
   --m3e-elevated-button-container-color: transparent;
   --m3e-elevated-button-icon-color: var(--akari-energy-base);
   --m3e-elevated-button-hover-state-layer-color: var(--akari-energy-shift);
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-image: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
@@ -523,11 +650,6 @@
       var(--md-sys-color-surface-container, #f3edf7)
     ) 100%
   );
-}
-
-:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button:is([variant='tonal'], [variant='elevated'])[shape='square']:not([data-akari-prismatic]) {
-  border-radius: var(--md-sys-shape-corner-medium, 12px);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -575,7 +697,6 @@
   --m3e-outlined-button-pressed-outline-color: transparent;
   --m3e-button-outline-thickness: 0px;
   --m3e-outlined-button-hover-state-layer-color: var(--akari-energy-shift);
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-image: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
@@ -596,11 +717,6 @@
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[variant='outlined'][shape='square']:not([data-akari-prismatic]) {
-  border-radius: var(--md-sys-shape-corner-medium, 12px);
-}
-
-:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]):is(:hover, :focus-visible) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 86%, transparent),
@@ -609,7 +725,7 @@
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]):active {
+  m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]):is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 60%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 9%, transparent),
@@ -649,7 +765,7 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]):active {
+  m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]):is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 14%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
@@ -732,10 +848,149 @@
  * ------------------------------------------------------------------------ */
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-icon-button {
+  --_akari-icon-btn-shape-round: min(
+    var(--m3e-icon-button-small-shape-round, var(--m3e-icon-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-small-container-height, var(--m3e-icon-button-container-height, 40px)) / 2)
+  );
+  --_akari-icon-btn-shape-square: var(
+    --m3e-icon-button-small-shape-square,
+    var(--m3e-icon-button-shape-square, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-icon-btn-selected-shape-round: var(
+    --m3e-icon-button-small-selected-shape-round,
+    var(--m3e-icon-button-selected-shape-round, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-icon-btn-selected-shape-square: min(
+    var(--m3e-icon-button-small-selected-shape-square, var(--m3e-icon-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-small-container-height, var(--m3e-icon-button-container-height, 40px)) / 2)
+  );
+  --_akari-icon-btn-shape-pressed: var(
+    --m3e-icon-button-small-shape-pressed-morph,
+    var(--m3e-icon-button-shape-pressed-morph, var(--md-sys-shape-corner-small, 8px))
+  );
+  --_akari-icon-btn-radius: var(--_akari-icon-btn-shape-round);
   --m3e-standard-icon-button-hover-state-layer-color: var(--akari-energy-shift);
+  border-radius: var(--_akari-icon-btn-radius);
   transition:
+    border-radius var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
     box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[size='extra-small'] {
+  --_akari-icon-btn-shape-round: min(
+    var(--m3e-icon-button-extra-small-shape-round, var(--m3e-icon-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-extra-small-container-height, var(--m3e-icon-button-container-height, 32px)) / 2)
+  );
+  --_akari-icon-btn-shape-square: var(
+    --m3e-icon-button-extra-small-shape-square,
+    var(--m3e-icon-button-shape-square, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-icon-btn-selected-shape-round: var(
+    --m3e-icon-button-extra-small-selected-shape-round,
+    var(--m3e-icon-button-selected-shape-round, var(--md-sys-shape-corner-medium, 12px))
+  );
+  --_akari-icon-btn-selected-shape-square: min(
+    var(--m3e-icon-button-extra-small-selected-shape-square, var(--m3e-icon-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-extra-small-container-height, var(--m3e-icon-button-container-height, 32px)) / 2)
+  );
+  --_akari-icon-btn-shape-pressed: var(
+    --m3e-icon-button-extra-small-shape-pressed-morph,
+    var(--m3e-icon-button-shape-pressed-morph, var(--md-sys-shape-corner-small, 8px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[size='medium'] {
+  --_akari-icon-btn-shape-round: min(
+    var(--m3e-icon-button-medium-shape-round, var(--m3e-icon-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-medium-container-height, var(--m3e-icon-button-container-height, 56px)) / 2)
+  );
+  --_akari-icon-btn-shape-square: var(
+    --m3e-icon-button-medium-shape-square,
+    var(--m3e-icon-button-shape-square, var(--md-sys-shape-corner-large, 16px))
+  );
+  --_akari-icon-btn-selected-shape-round: var(
+    --m3e-icon-button-medium-selected-shape-round,
+    var(--m3e-icon-button-selected-shape-round, var(--md-sys-shape-corner-large, 16px))
+  );
+  --_akari-icon-btn-selected-shape-square: min(
+    var(--m3e-icon-button-medium-selected-shape-square, var(--m3e-icon-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-medium-container-height, var(--m3e-icon-button-container-height, 56px)) / 2)
+  );
+  --_akari-icon-btn-shape-pressed: var(
+    --m3e-icon-button-medium-shape-pressed-morph,
+    var(--m3e-icon-button-shape-pressed-morph, var(--md-sys-shape-corner-medium, 12px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[size='large'] {
+  --_akari-icon-btn-shape-round: min(
+    var(--m3e-icon-button-large-shape-round, var(--m3e-icon-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-large-container-height, var(--m3e-icon-button-container-height, 96px)) / 2)
+  );
+  --_akari-icon-btn-shape-square: var(
+    --m3e-icon-button-large-shape-square,
+    var(--m3e-icon-button-shape-square, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-icon-btn-selected-shape-round: var(
+    --m3e-icon-button-large-selected-shape-round,
+    var(--m3e-icon-button-selected-shape-round, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-icon-btn-selected-shape-square: min(
+    var(--m3e-icon-button-large-selected-shape-square, var(--m3e-icon-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-large-container-height, var(--m3e-icon-button-container-height, 96px)) / 2)
+  );
+  --_akari-icon-btn-shape-pressed: var(
+    --m3e-icon-button-large-shape-pressed-morph,
+    var(--m3e-icon-button-shape-pressed-morph, var(--md-sys-shape-corner-large, 16px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[size='extra-large'] {
+  --_akari-icon-btn-shape-round: min(
+    var(--m3e-icon-button-extra-large-shape-round, var(--m3e-icon-button-shape-round, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-extra-large-container-height, var(--m3e-icon-button-container-height, 136px)) / 2)
+  );
+  --_akari-icon-btn-shape-square: var(
+    --m3e-icon-button-extra-large-shape-square,
+    var(--m3e-icon-button-shape-square, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-icon-btn-selected-shape-round: var(
+    --m3e-icon-button-extra-large-selected-shape-round,
+    var(--m3e-icon-button-selected-shape-round, var(--md-sys-shape-corner-extra-large, 28px))
+  );
+  --_akari-icon-btn-selected-shape-square: min(
+    var(--m3e-icon-button-extra-large-selected-shape-square, var(--m3e-icon-button-selected-shape-square, var(--md-sys-shape-corner-full, 9999px))),
+    calc(var(--m3e-icon-button-extra-large-container-height, var(--m3e-icon-button-container-height, 136px)) / 2)
+  );
+  --_akari-icon-btn-shape-pressed: var(
+    --m3e-icon-button-extra-large-shape-pressed-morph,
+    var(--m3e-icon-button-shape-pressed-morph, var(--md-sys-shape-corner-large, 16px))
+  );
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[shape='square'] {
+  --_akari-icon-btn-radius: var(--_akari-icon-btn-shape-square);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[toggle][selected]:not(:is(:state(--connected), :--connected)) {
+  --_akari-icon-btn-radius: var(--_akari-icon-btn-selected-shape-round);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button[shape='square'][toggle][selected]:not(:is(:state(--connected), :--connected)) {
+  --_akari-icon-btn-radius: var(--_akari-icon-btn-selected-shape-square);
+}
+
+:is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-icon-button:not([disabled]):not([disabled-interactive]):not([loading]):not(:is(:state(--connected), :--connected)):is(:state(--pressed), :--pressed) {
+  --_akari-icon-btn-radius: var(--_akari-icon-btn-shape-pressed);
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
@@ -755,7 +1010,6 @@
     var(--md-sys-color-surface-container-high, #ece6f0)
   );
   --m3e-tonal-icon-button-icon-color: var(--akari-energy-base);
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 70%, transparent),
     inset 0 -1px 1.2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
@@ -771,7 +1025,7 @@
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-icon-button[variant='tonal']:active {
+  m3e-icon-button[variant='tonal']:is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 55%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
@@ -783,7 +1037,6 @@
   --m3e-outlined-icon-button-outline-color: transparent;
   --m3e-outlined-button-outline-color: transparent;
   --m3e-button-outline-thickness: 0px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-image: linear-gradient(
     135deg var(--akari-in-oklab),
     color-mix(
@@ -812,7 +1065,7 @@
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  m3e-icon-button[variant='outlined']:active {
+  m3e-icon-button[variant='outlined']:is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 58%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 9%, transparent),
@@ -844,7 +1097,7 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
-  :is(m3e-icon-button[variant='tonal'], m3e-icon-button[variant='outlined']):active {
+  :is(m3e-icon-button[variant='tonal'], m3e-icon-button[variant='outlined']):is(:active, :state(--pressed), :--pressed) {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 14%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
@@ -1814,6 +2067,7 @@
     color: ButtonText;
     border-width: 1px;
     border-color: ButtonText;
+    border-radius: var(--_akari-btn-radius);
     margin: 0;
   }
 }
