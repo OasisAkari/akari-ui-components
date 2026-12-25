@@ -177,8 +177,8 @@ const introShortcut = computed(() =>
   splitMessageTemplate(t('introShortcut'), 'keys'),
 )
 
-const SEARCH_FLOW_MIN_HOLD_MS = 1300
-const SEARCH_FLOW_FADE_MS = 720
+const SEARCH_FLOW_MIN_HOLD_MS = 650
+const SEARCH_FLOW_FADE_MS = 1000
 const searchingStage = ref(false)
 const flowAnimating = ref(false)
 let minHoldTimer: ReturnType<typeof setTimeout> | null = null
@@ -1737,7 +1737,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   pointer-events: none;
   contain: layout style;
   opacity: 0;
-  transition: opacity 520ms cubic-bezier(0.33, 1, 0.68, 1);
+  transition: opacity 820ms cubic-bezier(0.28, 0.08, 0.36, 1);
 }
 
 .akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
@@ -1793,10 +1793,10 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   .akari-search-dialog__aura-stage,
 .akari-search-dialog[data-surface='luminous'][data-flow-running]:not([data-searching]):not([data-layout='fullscreen'])
   .akari-search-dialog__aura-dot-stage {
-  transform: scale(1.24, 1.14);
+  transform: scale(1.36, 1.26);
   opacity: 1;
   will-change: transform;
-  transition: transform 560ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 860ms cubic-bezier(0.28, 0.08, 0.36, 1);
 }
 
 .akari-search-dialog[data-surface='luminous'][data-searching]:not([data-layout='fullscreen'])
