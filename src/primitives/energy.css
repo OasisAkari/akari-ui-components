@@ -90,6 +90,12 @@
   initial-value: #eab308;
 }
 
+@property --akari-prism-mint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #10b981;
+}
+
 /*
  * Proximity-eased excitation values written by `usePointerLight`.
  * Registered non-inheriting so pointer updates restyle only participating layers.
@@ -214,26 +220,11 @@
     var(--akari-energy-base) 56%,
     #00b8d4
   );
-  --akari-prism-violet: color-mix(
-    in oklab,
-    var(--akari-energy-base) 74%,
-    #7c3aed
-  );
-  --akari-prism-cyan: color-mix(
-    in oklab,
-    var(--akari-energy-base) 34%,
-    #06b6d4
-  );
-  --akari-prism-magenta: color-mix(
-    in oklab,
-    var(--akari-energy-base) 36%,
-    #d946ef
-  );
-  --akari-prism-gold: color-mix(
-    in oklab,
-    var(--akari-energy-base) 26%,
-    #eab308
-  );
+  --akari-prism-cyan: color-mix(in oklab, #00d2ff 84%, var(--akari-energy-base));
+  --akari-prism-violet: color-mix(in oklab, #7c4dff 80%, var(--akari-energy-base));
+  --akari-prism-magenta: color-mix(in oklab, #ff3d9a 84%, var(--akari-energy-base));
+  --akari-prism-gold: color-mix(in oklab, #ffb300 86%, var(--akari-energy-base));
+  --akari-prism-mint: color-mix(in oklab, #12df99 85%, var(--akari-energy-base));
   --akari-energy-bevel-white: 54%;
   --akari-energy-bevel-shoulder-white: 36%;
   --akari-energy-bevel-hi: color-mix(
@@ -303,29 +294,30 @@
       80%,
       var(--akari-energy-base)
     );
-    --akari-prism-violet: oklch(
-      from var(--akari-energy-base)
-        clamp(0.60, calc(l + 0.08), 0.86)
-        clamp(0.15, calc(c * 1.38), 0.26)
-        h
+    --akari-prism-cyan: color-mix(
+      in oklab,
+      oklch(0.81 0.165 212) 84%,
+      var(--akari-energy-base)
     );
-    --akari-prism-cyan: oklch(
-      from var(--akari-energy-base)
-        clamp(0.60, calc(l + 0.14), 0.86)
-        clamp(0.15, calc(c * 1.38), 0.26)
-        calc(h + 68)
+    --akari-prism-violet: color-mix(
+      in oklab,
+      oklch(0.63 0.235 288) 80%,
+      var(--akari-energy-base)
     );
-    --akari-prism-magenta: oklch(
-      from var(--akari-energy-base)
-        clamp(0.60, calc(l + 0.10), 0.86)
-        clamp(0.15, calc(c * 1.38), 0.26)
-        calc(h - 46)
+    --akari-prism-magenta: color-mix(
+      in oklab,
+      oklch(0.68 0.24 352) 84%,
+      var(--akari-energy-base)
     );
-    --akari-prism-gold: oklch(
-      from var(--akari-energy-base)
-        clamp(0.60, calc(l + 0.16), 0.86)
-        clamp(0.15, calc(c * 1.38), 0.26)
-        calc(h + 32)
+    --akari-prism-gold: color-mix(
+      in oklab,
+      oklch(0.83 0.175 78) 86%,
+      var(--akari-energy-base)
+    );
+    --akari-prism-mint: color-mix(
+      in oklab,
+      oklch(0.82 0.175 162) 85%,
+      var(--akari-energy-base)
     );
   }
 }
