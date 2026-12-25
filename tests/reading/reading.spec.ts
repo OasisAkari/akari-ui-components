@@ -156,6 +156,21 @@ describe('reading/hero utilities', () => {
     expect(resolveHero({}, 'en')).toBeNull()
     expect(resolveHero({ hero: { alt: 'Missing src' } }, 'en')).toBeNull()
 
+    const backdropOnly = resolveHero(
+      {
+        hero: {
+          backdrop: 'fluid',
+          backdropProps: { variant: 'silk', texture: 'dots' },
+          tagline: 'Backdrop hero',
+        },
+      },
+      'en',
+    )!
+    expect(backdropOnly.src).toBe('')
+    expect(backdropOnly.backdrop).toBe('fluid')
+    expect(backdropOnly.backdropProps).toEqual({ variant: 'silk', texture: 'dots' })
+    expect(backdropOnly.tagline).toBe('Backdrop hero')
+
     const simple = resolveHero({ hero: '/cover.png', description: 'Fallback desc' }, 'en')!
     expect(simple.src).toBe('/cover.png')
     expect(simple.tagline).toBe('Fallback desc')
@@ -445,6 +460,118 @@ describe('PageHero', () => {
     ])
     app.unmount()
     host.remove()
+  })
+
+  it('resolves backdrop via prop, hero metadata, and preset, disables with false, and merges backdropProps', async () => {
+    const captured: Array<Record<string, unknown>> = []
+    const MockFluidBackdrop = defineComponent({
+      inheritAttrs: false,
+      props: {
+        surface: { type: String, default: undefined },
+        variant: { type: String, default: undefined },
+        texture: { type: String, default: undefined },
+        scheme: { type: String, default: undefined },
+      },
+      setup(props, { attrs }) {
+        captured.push({ ...props, attrsClass: attrs.class, hasHeroAttr: 'hero' in attrs })
+        return () => h('div', { class: ['mock-fluid-backdrop', attrs.class], 'data-surface': props.surface })
+      },
+    })
+
+    const imageLessHero = resolveHero(
+      { hero: { backdrop: 'fluid', backdropProps: { variant: 'aurora', texture: 'none' } } },
+      'en',
+    )!
+
+    // 1. hero.backdrop + merged backdropProps (prop overrides hero.backdropProps)
+    const fromHero = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ fluid: MockFluidBackdrop })
+            return () =>
+              h(PageHero, {
+                hero: imageLessHero,
+                title: 'Fluid Hero',
+                scheme: 'dark',
+                backdropProps: { variant: 'silk' },
+              })
+          },
+        }),
+      ),
+    )
+    expect(fromHero).toContain('data-has-backdrop="true"')
+    expect(fromHero).toContain('data-akari-backdrop-host')
+    expect(fromHero).toContain('mock-fluid-backdrop')
+    expect(fromHero).toContain('data-surface="backdrop"')
+    expect(captured.at(-1)).toMatchObject({
+      surface: 'backdrop',
+      variant: 'silk',
+      texture: 'none',
+      scheme: 'dark',
+      hasHeroAttr: true,
+    })
+
+    // 2. Preset backdrop via provideUiVariants
+    const fromPreset = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ fluid: MockFluidBackdrop })
+            provideUiVariants({ PageHero: { backdrop: 'fluid' } })
+            return () =>
+              h(
+                defineComponent({
+                  render: () => h(PageHero, { hero, title: 'Preset Backdrop' }),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(fromPreset).toContain('data-has-backdrop="true"')
+    expect(fromPreset).toContain('mock-fluid-backdrop')
+
+    // 3. Explicit :backdrop="false" overrides both preset and hero.backdrop
+    const disabled = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ fluid: MockFluidBackdrop })
+            provideUiVariants({ PageHero: { backdrop: 'fluid' } })
+            return () =>
+              h(
+                defineComponent({
+                  render: () => h(PageHero, { hero: imageLessHero, title: 'Disabled', backdrop: false }),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(disabled).not.toContain('data-has-backdrop="true"')
+    expect(disabled).not.toContain('mock-fluid-backdrop')
+
+    // 4. Explicit prop backdrop overrides hero.backdrop
+    const fromProp = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideHeroBackdrops({ alt: MockFluidBackdrop })
+            return () =>
+              h(PageHero, {
+                hero,
+                title: 'Prop Backdrop',
+                type: 'minimal',
+                backdrop: 'alt',
+              })
+          },
+        }),
+      ),
+    )
+    expect(fromProp).toContain('data-type="minimal"')
+    expect(fromProp).toContain('data-has-backdrop="true"')
+    expect(fromProp).toContain('mock-fluid-backdrop')
   })
 })
 

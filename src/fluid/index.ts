@@ -1,4 +1,9 @@
-export { default as FluidWall, type FluidWallProps, type FluidWallType } from './FluidWall.vue'
+export {
+  default as FluidWall,
+  type FluidWallProps,
+  type FluidWallSurface,
+  type FluidWallType,
+} from './FluidWall.vue'
 export {
   default as FluidWallPlayground,
   type FluidWallPlaygroundProps,

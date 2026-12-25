@@ -58,7 +58,12 @@ export interface AkariComponentVariants {
   WavyDivider?: { type?: 'wavy' | 'hairline' | 'luminous'; [key: string]: unknown }
   TocRail?: { type?: 'indicator' | 'minimal' | 'luminous'; [key: string]: unknown }
   PagePager?: { type?: 'cards' | 'minimal' | 'luminous'; [key: string]: unknown }
-  PageHero?: { type?: 'split' | 'banner' | 'minimal' | 'aurora'; [key: string]: unknown }
+  PageHero?: {
+    type?: 'split' | 'banner' | 'minimal' | 'aurora'
+    backdrop?: string | false
+    backdropProps?: Record<string, unknown>
+    [key: string]: unknown
+  }
   PostCard?: {
     type?: 'elevated' | 'filled' | 'outlined' | 'luminous'
     coverPosition?: 'top' | 'side' | 'end' | 'overlay'
@@ -75,6 +80,8 @@ export interface AkariComponentVariants {
   ArticleHeader?: {
     type?: 'cover' | 'split' | 'banner' | 'editorial' | 'minimal' | 'aurora'
     pattern?: 'dots' | 'grid' | 'plus' | 'diagonal' | 'waves' | null
+    backdrop?: string | false
+    backdropProps?: Record<string, unknown>
     [key: string]: unknown
   }
   ArticleSurface?: {

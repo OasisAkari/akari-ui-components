@@ -5,7 +5,9 @@ import { createApp, createSSRApp, defineComponent, h, nextTick } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import type { Component } from 'vue'
 import {
+  provideHeroBackdrops,
   provideUiContext,
   provideUiVariants,
   type AkariUiContext,
@@ -63,6 +65,7 @@ function mountWith<P extends Record<string, unknown>>(
     context?: AkariUiContext
     variants?: AkariVariantMap
     registry?: ReturnType<typeof createSharedAnchorRegistry>
+    backdrops?: Record<string, Component>
   },
 ) {
   const container = document.createElement('div')
@@ -73,6 +76,7 @@ function mountWith<P extends Record<string, unknown>>(
         if (options?.context) provideUiContext(options.context)
         if (options?.variants) provideUiVariants(options.variants)
         if (options?.registry) provideSharedAnchors(options.registry)
+        if (options?.backdrops) provideHeroBackdrops(options.backdrops)
         return () => h(component, props)
       },
     }),
@@ -585,6 +589,96 @@ describe('ArticleHeader', () => {
     expect(css).toContain('box-shadow')
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     expect(css).toContain('@media (forced-colors: active)')
+  })
+
+  it('renders registered hero backdrops on cover/editorial text plates and forwards to PageHero on split/aurora, respecting presets and backdrop=false', () => {
+    const TestBackdrop = defineComponent({
+      name: 'TestBackdrop',
+      props: {
+        surface: { type: String, default: '' },
+        variant: { type: String, default: '' },
+        texture: { type: String, default: '' },
+      },
+      setup(p) {
+        return () =>
+          h('div', {
+            class: 'test-fluid-backdrop',
+            'data-surface': p.surface,
+            'data-variant': p.variant,
+            'data-texture': p.texture,
+          })
+      },
+    })
+
+    const backdrops = { fluid: TestBackdrop }
+
+    // 1. cover & editorial render body text-plate backdrop with surface: 'backdrop' + backdropProps
+    for (const type of ['cover', 'editorial'] as const) {
+      const el = mountWith(
+        ArticleHeader,
+        {
+          title: `Backdrop ${type}`,
+          type,
+          backdrop: 'fluid',
+          backdropProps: { variant: 'aurora', texture: 'stars' },
+        },
+        { backdrops },
+      )
+      const body = el.querySelector('.akari-article-header__body')
+      expect(body?.getAttribute('data-has-backdrop')).toBe('true')
+      expect(body?.hasAttribute('data-akari-backdrop-host')).toBe(true)
+      const plate = body?.querySelector('.akari-article-header__text-plate')
+      expect(plate).not.toBeNull()
+      const rendered = plate?.querySelector('.test-fluid-backdrop')
+      expect(rendered).not.toBeNull()
+      expect(rendered?.getAttribute('data-surface')).toBe('backdrop')
+      expect(rendered?.getAttribute('data-variant')).toBe('aurora')
+      expect(rendered?.getAttribute('data-texture')).toBe('stars')
+    }
+
+    // 2. split & aurora forward backdrop + backdropProps to PageHero
+    for (const type of ['split', 'aurora'] as const) {
+      const el = mountWith(
+        ArticleHeader,
+        {
+          title: `Hero Backdrop ${type}`,
+          type,
+          cover: '/cover.png',
+          backdrop: 'fluid',
+          backdropProps: { variant: 'mesh', texture: 'dots' },
+        },
+        { backdrops },
+      )
+      expect(el.querySelector('.akari-article-header__text-plate')).toBeNull()
+      const hero = el.querySelector('.akari-page-hero')
+      expect(hero).not.toBeNull()
+      const rendered = hero?.querySelector('.test-fluid-backdrop')
+      expect(rendered).not.toBeNull()
+      expect(rendered?.getAttribute('data-surface')).toBe('backdrop')
+      expect(rendered?.getAttribute('data-variant')).toBe('mesh')
+      expect(rendered?.getAttribute('data-texture')).toBe('dots')
+    }
+
+    // 3. Preset override via provideUiVariants({ ArticleHeader: { backdrop: 'fluid' } })
+    const presetEl = mountWith(
+      ArticleHeader,
+      { title: 'Preset Backdrop', type: 'cover' },
+      { backdrops, variants: { ArticleHeader: { backdrop: 'fluid' } } },
+    )
+    expect(presetEl.querySelector('.akari-article-header__body')?.getAttribute('data-has-backdrop')).toBe('true')
+    expect(presetEl.querySelector('.test-fluid-backdrop')?.getAttribute('data-surface')).toBe('backdrop')
+
+    // 4. Explicit backdrop={false} disables even when default backdrop or preset is registered
+    const disabledEl = mountWith(
+      ArticleHeader,
+      { title: 'Disabled Backdrop', type: 'cover', backdrop: false },
+      {
+        backdrops: { fluid: TestBackdrop, default: TestBackdrop },
+        variants: { ArticleHeader: { backdrop: 'fluid' } },
+      },
+    )
+    expect(disabledEl.querySelector('.akari-article-header__text-plate')).toBeNull()
+    expect(disabledEl.querySelector('.test-fluid-backdrop')).toBeNull()
   })
 })
 

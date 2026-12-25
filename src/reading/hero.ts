@@ -34,6 +34,8 @@ export interface ResolvedHero {
   pattern: AkariHeroPattern | 'auto'
   /** Registered hero backdrop name, or `false` to disable. */
   backdrop?: string | false
+  /** Extra props forwarded to the registered hero backdrop component. */
+  backdropProps?: Record<string, unknown>
 }
 
 /** The patterns a page picks from when its metadata names none. */
@@ -142,14 +144,17 @@ export function resolveHero(
   const src =
     (isRecord(image) ? (text(image.src) ?? text(image.light)) : text(image)) ??
     darkSrc
-  if (!src) return null
+  const backdrop = config.backdrop === false ? false : text(config.backdrop)
+  if (!src && typeof backdrop !== 'string') return null
 
   const color = config.color
   const pattern = config.pattern
-  const backdrop = config.backdrop === false ? false : text(config.backdrop)
+  const backdropProps = isRecord(config.backdropProps)
+    ? { ...config.backdropProps }
+    : undefined
 
   return {
-    src,
+    src: src ?? '',
     darkSrc: darkSrc && darkSrc !== src ? darkSrc : undefined,
     alt: (isRecord(image) ? text(image.alt) : undefined) ?? text(config.alt) ?? '',
     date: formatHeroDate(config.date, lang),
@@ -168,6 +173,7 @@ export function resolveHero(
         ? (pattern as AkariHeroPattern)
         : 'auto',
     ...(backdrop !== undefined ? { backdrop } : {}),
+    ...(backdropProps ? { backdropProps } : {}),
   }
 }
 

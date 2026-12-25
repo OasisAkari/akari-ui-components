@@ -10,6 +10,8 @@ export interface PageHeroProps {
   scheme?: 'light' | 'dark'
   pattern?: AkariHeroPatternName | null
   type?: PageHeroType
+  backdrop?: string | false
+  backdropProps?: Record<string, unknown>
   embedded?: boolean
   sharedId?: string
   sharedTransition?: boolean
@@ -30,6 +32,8 @@ const PAGE_HERO_TYPES: readonly PageHeroType[] = ['split', 'banner', 'minimal', 
 const props = withDefaults(defineProps<PageHeroProps>(), {
   scheme: undefined,
   pattern: undefined,
+  backdrop: undefined,
+  backdropProps: undefined,
   embedded: false,
   sharedId: '',
   sharedTransition: false,
@@ -47,8 +51,11 @@ const resolvedVariant = useUiVariant(
     get type() {
       return props.type
     },
+    get backdrop() {
+      return props.backdrop !== undefined ? props.backdrop : props.hero.backdrop
+    },
   },
-  { type: 'split' },
+  { type: 'split', backdrop: '' as string | false },
   { type: PAGE_HERO_TYPES },
 )
 
@@ -155,12 +162,20 @@ const effectivePattern = computed<AkariHeroPatternName | null>(() => {
 })
 
 const backdropComponent = computed(() => {
-  if (props.hero.backdrop === false) return null
-  if (props.hero.backdrop) {
-    return heroBackdrops.get(props.hero.backdrop) ?? null
+  if (resolvedVariant.value.backdrop === false) return null
+  if (resolvedVariant.value.backdrop) {
+    return heroBackdrops.get(resolvedVariant.value.backdrop) ?? null
   }
   return heroBackdrops.get('default') ?? null
 })
+
+const hasBackdrop = computed(() => Boolean(slots.backdrop || backdropComponent.value))
+
+const mergedBackdropProps = computed(() => ({
+  surface: 'backdrop',
+  ...(props.hero.backdropProps ?? {}),
+  ...(props.backdropProps ?? {}),
+}))
 
 function markLightLoaded(): void {
   lightLoaded.value = true
@@ -196,11 +211,13 @@ watch([src, darkSrc], async () => {
     :data-type="resolvedVariant.type"
     :data-scheme="scheme"
     :data-embedded="props.embedded ? 'true' : undefined"
+    :data-has-backdrop="hasBackdrop ? 'true' : undefined"
     :data-akari-energy="resolvedVariant.type === 'aurora' ? '' : undefined"
     :data-akari-pattern="effectivePattern ?? undefined"
   >
     <div
       class="akari-page-hero__text"
+      data-akari-backdrop-host
       :data-akari-lit="(effectivePattern || resolvedVariant.type === 'aurora') ? 'custom' : undefined"
     >
       <div :ref="setHeroPlateRef" class="akari-page-hero__text-plate" aria-hidden="true">
@@ -209,11 +226,13 @@ watch([src, darkSrc], async () => {
           :hero="hero"
           :pattern="effectivePattern"
           :scheme="scheme"
+          :backdrop-props="mergedBackdropProps"
         >
           <component
             :is="backdropComponent"
             v-if="backdropComponent"
             class="akari-page-hero__backdrop"
+            v-bind="mergedBackdropProps"
             :hero="hero"
             :pattern="effectivePattern"
             :scheme="scheme"
@@ -955,6 +974,11 @@ watch([src, darkSrc], async () => {
   border-radius: 0;
 }
 
+.akari-page-hero[data-type='minimal'][data-has-backdrop='true'] .akari-page-hero__text {
+  padding: clamp(20px, 3cqi, 32px);
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+}
+
 .akari-page-hero[data-type='minimal'] .akari-page-hero__text-plate {
   background-color: transparent;
 }
@@ -1008,7 +1032,16 @@ watch([src, darkSrc], async () => {
   );
 }
 
-.akari-page-hero__backdrop,
+.akari-page-hero__backdrop {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 .akari-page-hero__pattern,
 .akari-page-hero__light,
 .akari-page-hero__glow,
@@ -1179,6 +1212,14 @@ watch([src, darkSrc], async () => {
   font-size: var(--md-sys-typescale-body-large-font-size, 1rem);
   line-height: var(--md-sys-typescale-body-large-line-height, 1.5rem);
   letter-spacing: var(--md-sys-typescale-body-large-tracking, 0.03125rem);
+}
+
+.akari-page-hero[data-has-backdrop='true'] .akari-page-hero__tagline {
+  color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #1d1b20) 86%,
+    var(--md-sys-color-on-surface-variant, #49454f)
+  );
 }
 
 .akari-page-hero__actions {

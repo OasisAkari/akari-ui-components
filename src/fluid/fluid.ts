@@ -286,54 +286,58 @@ export function fluidPalette(
 function basePalette(tokens: FluidTokens, scheme: FluidScheme, accent: number): FluidPalette {
   if (scheme === "dark") {
     const base = mixFluid(tokens.surfaceContainer, tokens.surface, 0.8);
-    const coolCrest = deriveFluidTone(tokens.primary, 0.35, 1.15, 0.12, -26);
-    const warmCrest = deriveFluidTone(tokens.tertiary, 0.405, 1.38, 0.155, 8);
+    const coolCrest = deriveFluidTone(tokens.primary, 0.37, 1.45, 0.15, -24);
+    const warmCrest = deriveFluidTone(tokens.tertiary, 0.415, 1.75, 0.185, 8);
     return {
       stops: [
         base,
-        deriveFluidTone(mixFluidOklab(tokens.primary, tokens.primaryContainer, 0.3), 0.29, 1.1, 0.11, -12),
-        deriveFluidTone(tokens.primary, 0.39, 1.35, 0.145, 0),
+        deriveFluidTone(mixFluidOklab(tokens.primary, tokens.primaryContainer, 0.3), 0.33, 1.45, 0.145, -12),
+        deriveFluidTone(tokens.primary, 0.405, 1.65, 0.175, 0),
         mixFluidOklab(coolCrest, warmCrest, accent),
-        deriveFluidTone(mixFluidOklab(tokens.secondaryContainer, tokens.primary, 0.35), 0.31, 1.12, 0.11, 28),
+        deriveFluidTone(mixFluidOklab(tokens.secondaryContainer, tokens.primary, 0.45), 0.355, 1.5, 0.155, 26),
       ],
-      core: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.65 * accent), 0.72, 1.85, 0.22, 6),
-      halo: deriveFluidTone(tokens.primary, 0.68, 1.45, 0.175, -26),
-      spark: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.45 * accent), 0.8, 1.35, 0.15, 18),
-      lightCore: 0.105,
-      lightHalo: 0.035,
-      bloomThreshold: 0.55,
+      core: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.65 * accent), 0.73, 1.95, 0.23, 6),
+      halo: deriveFluidTone(tokens.primary, 0.68, 1.5, 0.18, -26),
+      spark: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.45 * accent), 0.8, 1.45, 0.16, 18),
+      lightCore: 0.145,
+      lightHalo: 0.055,
+      bloomThreshold: 0.5,
       bloomRange: 0.12,
-      bloomStrength: 0.19,
-      vignette: 0.51,
+      bloomStrength: 0.22,
+      vignette: 0.38,
       grain: 0.0042,
       sparkle: 0.45,
-      glow: 0.12,
-      petalLight: 0.085,
+      glow: 0.16,
+      petalLight: 0.115,
       petalInk: 0,
     };
   }
 
   const coolWash = mixFluidOklab(
     tokens.surfaceContainer,
-    deriveFluidTone(tokens.primary, 0.83, 1.05, 0.09, -32),
-    0.48,
+    deriveFluidTone(tokens.primary, 0.78, 1.3, 0.145, -28),
+    0.74,
   );
   const warmWash = mixFluidOklab(
     tokens.surfaceContainer,
-    deriveFluidTone(tokens.tertiary, 0.77, 1.35, 0.135, 6),
-    0.68,
+    deriveFluidTone(tokens.tertiary, 0.75, 1.45, 0.155, 8),
+    0.82,
   );
   return {
     stops: [
-      mixFluidOklab(tokens.surfaceContainer, deriveFluidTone(tokens.primary, 0.74, 1.28, 0.135, 0), 0.72),
-      mixFluidOklab(tokens.surfaceContainer, deriveFluidTone(tokens.primary, 0.81, 1.15, 0.11, -18), 0.56),
-      mixFluidOklab(tokens.surfaceContainer, tokens.secondaryContainer, 0.45),
+      mixFluidOklab(tokens.surfaceContainer, deriveFluidTone(tokens.primary, 0.72, 1.38, 0.15, -6), 0.84),
+      mixFluidOklab(tokens.surfaceContainer, deriveFluidTone(tokens.primary, 0.78, 1.28, 0.13, -18), 0.76),
+      mixFluidOklab(
+        tokens.surfaceContainer,
+        deriveFluidTone(mixFluidOklab(tokens.primaryContainer, tokens.primary, 0.3), 0.85, 1.25, 0.115, 4),
+        0.82,
+      ),
       mixFluidOklab(coolWash, warmWash, accent),
-      mixFluidOklab(tokens.secondaryContainer, deriveFluidTone(tokens.primary, 0.84, 1.12, 0.105, 32), 0.42),
+      mixFluidOklab(tokens.secondaryContainer, deriveFluidTone(tokens.primary, 0.8, 1.28, 0.13, 26), 0.7),
     ],
-    core: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.65 * accent), 0.64, 1.65, 0.21, 8),
-    halo: deriveFluidTone(tokens.primary, 0.63, 1.25, 0.15, -26),
-    spark: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.45 * accent), 0.66, 1.55, 0.19, 18),
+    core: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.65 * accent), 0.61, 1.75, 0.22, 8),
+    halo: deriveFluidTone(tokens.primary, 0.6, 1.35, 0.16, -26),
+    spark: deriveFluidTone(mixFluidOklab(tokens.primary, tokens.tertiary, 0.45 * accent), 0.63, 1.65, 0.2, 18),
     lightCore: 0,
     lightHalo: 0,
     bloomThreshold: 0.9,
@@ -342,9 +346,9 @@ function basePalette(tokens: FluidTokens, scheme: FluidScheme, accent: number): 
     vignette: 0.05,
     grain: 0.003,
     sparkle: 0,
-    glow: 0.1,
+    glow: 0.14,
     petalLight: 0,
-    petalInk: 0.12,
+    petalInk: 0.16,
   };
 }
 

@@ -710,4 +710,42 @@ describe("OKLab/OKLCH fluid color derivation and hygiene", () => {
       /watch\(\s*\(\)\s*=>\s*\[props\.variant,\s*props\.scale,\s*props\.curl,\s*props\.tone[\s\S]*?fluidPalette\(/,
     );
   });
+
+  it("supports backdrop surface mode, renders veil without slot content, and strips non-HTML hero/pattern attrs", async () => {
+    const app = createSSRApp({
+      setup() {
+        return () =>
+          h(FluidWall, {
+            surface: "backdrop",
+            scheme: "dark",
+            hero: { src: "", alt: "backdrop" },
+            pattern: "dots",
+            "aria-hidden": "true",
+            class: "custom-backdrop",
+          } as never);
+      },
+    });
+    const html = await renderToString(app);
+    expect(html).toContain('data-surface="backdrop"');
+    expect(html).toContain("akari-fluid-wall__veil");
+    expect(html).toContain("custom-backdrop");
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('hero=');
+    expect(html).not.toContain("[object Object]");
+    expect(html).not.toContain('pattern=');
+  });
+
+  it("boosts stops[2] vibrancy on fallback tokens while keeping monochrome neutral", () => {
+    const light = fluidPalette(FLUID_FALLBACK_TOKENS.light, "light");
+    const dark = fluidPalette(FLUID_FALLBACK_TOKENS.dark, "dark");
+    expect(saturation(light.stops[2])).toBeGreaterThan(0.14);
+    expect(saturation(dark.stops[2])).toBeGreaterThan(0.55);
+
+    for (const scheme of ["light", "dark"] as const) {
+      const mono = fluidPalette(MONOCHROME_TOKENS[scheme], scheme);
+      for (const rgb of [...mono.stops, mono.core, mono.halo, mono.spark]) {
+        expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThan(0.002);
+      }
+    }
+  });
 });

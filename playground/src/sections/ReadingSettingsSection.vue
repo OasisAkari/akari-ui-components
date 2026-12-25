@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import {
+  FLUID_TEXTURES,
+  FLUID_VARIANTS,
+  type FluidTexture,
+  type FluidVariant,
+} from '../../../src/fluid'
+import {
   LoadingBar,
   PATTERN_NAMES,
   SocialIcon,
@@ -88,6 +94,15 @@ const HERO_DARK_SVG = svgDataUrl(`
 const heroType = ref('inherit')
 const heroPattern = ref<string>('dots')
 const heroFit = ref<'cover' | 'contain'>('cover')
+const heroBackdrop = ref<'none' | 'fluid'>('none')
+const heroFluidVariant = ref<FluidVariant>('silk')
+const heroFluidTexture = ref<FluidTexture>('none')
+const heroBackdropOptions = [
+  { value: 'none', label: 'none' },
+  { value: 'fluid', label: 'fluid' },
+]
+const heroFluidVariantOptions = FLUID_VARIANTS.map((v) => ({ value: v, label: v }))
+const heroFluidTextureOptions = FLUID_TEXTURES.map((t) => ({ value: t, label: t }))
 const heroTypeOptions = [
   { value: 'inherit', label: 'inherit (preset)' },
   { value: 'split', label: 'split' },
@@ -254,6 +269,29 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
           compact
           @update:model-value="heroFit = $event as 'cover' | 'contain'"
         />
+        <WbSelect
+          :model-value="heroBackdrop"
+          label="backdrop"
+          :options="heroBackdropOptions"
+          compact
+          @update:model-value="heroBackdrop = $event as 'none' | 'fluid'"
+        />
+        <WbSelect
+          v-if="heroBackdrop === 'fluid'"
+          :model-value="heroFluidVariant"
+          label="fluid variant"
+          :options="heroFluidVariantOptions"
+          compact
+          @update:model-value="heroFluidVariant = $event as FluidVariant"
+        />
+        <WbSelect
+          v-if="heroBackdrop === 'fluid'"
+          :model-value="heroFluidTexture"
+          label="fluid texture"
+          :options="heroFluidTextureOptions"
+          compact
+          @update:model-value="heroFluidTexture = $event as FluidTexture"
+        />
       </div>
 
       <div
@@ -266,6 +304,12 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
           :scheme="scheme"
           :pattern="resolvedPattern"
           :type="resolvedHeroType"
+          :backdrop="heroBackdrop === 'none' ? false : heroBackdrop"
+          :backdrop-props="
+            heroBackdrop === 'fluid'
+              ? { variant: heroFluidVariant, texture: heroFluidTexture }
+              : undefined
+          "
         />
       </div>
     </m3e-card>

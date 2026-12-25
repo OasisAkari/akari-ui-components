@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { FLUID_VARIANTS, type FluidVariant } from '../../../src/fluid'
 import {
   ArticleHeader,
   ArticleSurface,
@@ -395,6 +396,13 @@ async function switchGridType(nextType: PostCardGridType): Promise<void> {
 
 const detailHeroType = ref<ArticleHeaderType>('split')
 const detailHeroPattern = ref<AkariHeroPattern>('dots')
+const detailHeroBackdrop = ref<'none' | 'fluid'>('none')
+const detailHeroFluidVariant = ref<FluidVariant>('silk')
+const HERO_BACKDROP_OPTIONS = [
+  { value: 'none', label: 'none' },
+  { value: 'fluid', label: 'fluid' },
+] as const
+const HERO_FLUID_VARIANT_OPTIONS = FLUID_VARIANTS.map((v) => ({ value: v, label: v }))
 
 async function switchDetailHeroType(nextType: ArticleHeaderType): Promise<void> {
   if (nextType === detailHeroType.value) return
@@ -764,6 +772,22 @@ watch(
             :options="HERO_PATTERN_OPTIONS"
           />
         </div>
+        <div class="bm-hero-bar__pattern">
+          <WbSelect
+            :model-value="detailHeroBackdrop"
+            label="Backdrop"
+            :options="HERO_BACKDROP_OPTIONS"
+            @update:model-value="detailHeroBackdrop = $event as 'none' | 'fluid'"
+          />
+        </div>
+        <div v-if="detailHeroBackdrop === 'fluid'" class="bm-hero-bar__pattern">
+          <WbSelect
+            :model-value="detailHeroFluidVariant"
+            label="Fluid variant"
+            :options="HERO_FLUID_VARIANT_OPTIONS"
+            @update:model-value="detailHeroFluidVariant = $event as FluidVariant"
+          />
+        </div>
       </div>
 
       <div v-if="selectedPost" ref="articleHeaderRef" class="bm-detail-view">
@@ -792,6 +816,12 @@ watch(
               :author="selectedPost.author"
               :type="detailHeroType"
               :pattern="detailHeroPattern === 'none' ? null : detailHeroPattern"
+              :backdrop="detailHeroBackdrop === 'none' ? false : detailHeroBackdrop"
+              :backdrop-props="
+                detailHeroBackdrop === 'fluid'
+                  ? { variant: detailHeroFluidVariant }
+                  : undefined
+              "
               :shared-id="selectedPost.id"
               shared-transition
               @select-category="onSelectCategory"

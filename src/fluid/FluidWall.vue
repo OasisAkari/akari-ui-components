@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { FluidBlendMode } from "./fluid";
+import type { FluidBlendMode, FluidScheme } from "./fluid";
 import type { VineBotanicalPart, VinePart } from "./vineMeta";
 
 export type FluidWallType = "interactive" | "ambient" | "static";
+export type FluidWallSurface = "card" | "backdrop";
 
 export interface FluidWallProps {
   /** Height of the wall, as any CSS length. */
@@ -137,13 +138,17 @@ export interface FluidWallProps {
   popoutStorageKey?: string;
   /** Expose window.__akariFluidSeeds and log seeds to console.info. Defaults to false. */
   debug?: boolean;
+  /** Render as standalone card or full-bleed background plate inside a hero container. */
+  surface?: FluidWallSurface;
+  /** Optional explicit colour scheme override before falling back to DOM attributes. */
+  scheme?: FluidScheme;
 }
 </script>
 
 <script setup lang="ts">
 import { useUiContext, useUiVariant, whenHostReady } from "../core";
 import { hasUsableGpu } from "../gpu";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, useSlots, watch, type StyleValue } from "vue";
 
 import {
   buildFluidRibbons,
@@ -166,7 +171,6 @@ import {
   ribbonScallopPath,
   type FluidPalette,
   type FluidRgb,
-  type FluidScheme,
   type FluidRibbon,
   type FluidTexture,
   type FluidTokens,
@@ -195,6 +199,8 @@ import type { Vine3dController } from "./vine3d";
 
 /** Every overlay except the empty one, which is drawn by nothing at all. */
 type OverlayKind = Exclude<FluidTexture, "none">;
+
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
   defineProps<FluidWallProps>(),
@@ -250,6 +256,8 @@ const props = withDefaults(
     seedStorageKey: undefined,
     popoutStorageKey: VINE_POPOUT_STORAGE_KEY,
     debug: false,
+    surface: "card",
+    scheme: undefined,
   },
 );
 
@@ -265,6 +273,42 @@ const hostReadyEvent = computed(() => uiContext.value.hostReady.event ?? "akari-
 const wallType = computed(() => resolvedVariant.value.type);
 const interactive = computed(() => wallType.value === "interactive");
 const animated = computed(() => wallType.value !== "static");
+
+const rawAttrs = useAttrs();
+const passthroughAttrs = computed(() => {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rawAttrs)) {
+    if (
+      key === "id" ||
+      key === "role" ||
+      key === "tabindex" ||
+      key.startsWith("aria-") ||
+      key.startsWith("data-") ||
+      /^on[A-Z]/.test(key)
+    ) {
+      out[key] = value;
+    }
+  }
+  return out;
+});
+const mergedClass = computed(() => [
+  rawAttrs.class,
+  {
+    "is-painted": painted.value,
+    "is-popout": vinePopEdges.value > 0,
+    "is-vine-pop-split": vinePopSplit.value,
+  },
+]);
+const mergedStyle = computed<StyleValue>(() => [
+  {
+    "--_wall-height": props.height,
+    "--_vine-blend": vineBlendMode.value,
+    "--_vine-pop-blend": vinePopoutBlendMode.value,
+    "--_wall-light-x": `${wallLightX.value}%`,
+    ...vineBloomStyle.value,
+  },
+  rawAttrs.style as StyleValue,
+]);
 
 const slots = useSlots();
 const hasContent = computed(() => Boolean(slots.default || slots.top || slots.bottom));
@@ -776,12 +820,19 @@ const vinePopEdges = ref(0);
 const vineBleed = ref({ left: 0, top: 0, right: 0, bottom: 0 });
 const vinePopout = computed(() => {
   if (props.popout !== "auto") return props.popout !== false;
+  if (props.surface === "backdrop") return false;
   // Configuring the pop-out palette is an explicit request for the split view,
   // even if the stored playground toggle is still off.
   if (props.vinePopoutBlend !== undefined || paletteHasColors(props.vinePopoutColors)) return true;
   return vinePopoutSwitch.value;
 });
-const vineInward = computed(() => (props.inward === "auto" ? vinePopout.value : props.inward !== false));
+const vineInward = computed(() =>
+  props.inward === "auto"
+    ? props.surface === "backdrop"
+      ? false
+      : vinePopout.value
+    : props.inward !== false,
+);
 /** The safe zone the vines were planned around, in plan px about the centre (y up). */
 let vinePlannedKeep: VineRect[] = [];
 const vineCanvasStyle = computed(() => {
@@ -2004,6 +2055,7 @@ function colourAlpha(input: string): number {
 }
 
 function currentScheme(): FluidScheme {
+  if (props.scheme === "dark" || props.scheme === "light") return props.scheme;
   const host = wall.value?.closest("[scheme], [data-theme]");
   const explicit =
     host?.getAttribute("scheme") ??
@@ -2402,18 +2454,36 @@ function tick(now: number): void {
 
 
 let pointerListenersAttached = false;
+let pointerTargetEl: HTMLElement | null = null;
+function detachPointerListeners(): void {
+  if (pointerListenersAttached && pointerTargetEl) {
+    pointerTargetEl.removeEventListener("pointermove", onPointerMove);
+    pointerTargetEl.removeEventListener("pointerdown", onPointerDown);
+    pointerTargetEl.removeEventListener("pointerleave", onPointerLeave);
+  }
+  pointerListenersAttached = false;
+  pointerTargetEl = null;
+}
 function syncPointerListeners(host: HTMLElement | null): void {
-  if (!host) return;
+  if (!host) {
+    detachPointerListeners();
+    return;
+  }
+  const nextTarget =
+    props.surface === "backdrop"
+      ? (host.closest<HTMLElement>("[data-akari-backdrop-host]") ?? host.parentElement ?? host)
+      : host;
+  if (pointerListenersAttached && pointerTargetEl !== nextTarget) {
+    detachPointerListeners();
+  }
   if (interactive.value && !pointerListenersAttached) {
-    host.addEventListener("pointermove", onPointerMove, { passive: true });
-    host.addEventListener("pointerdown", onPointerDown, { passive: true });
-    host.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    nextTarget.addEventListener("pointermove", onPointerMove, { passive: true });
+    nextTarget.addEventListener("pointerdown", onPointerDown, { passive: true });
+    nextTarget.addEventListener("pointerleave", onPointerLeave, { passive: true });
     pointerListenersAttached = true;
+    pointerTargetEl = nextTarget;
   } else if (!interactive.value && pointerListenersAttached) {
-    host.removeEventListener("pointermove", onPointerMove);
-    host.removeEventListener("pointerdown", onPointerDown);
-    host.removeEventListener("pointerleave", onPointerLeave);
-    pointerListenersAttached = false;
+    detachPointerListeners();
     onPointerLeave();
   }
 }
@@ -2780,6 +2850,21 @@ watch(wallType, () => {
   }
 });
 
+watch(
+  () => props.surface,
+  () => {
+    syncPointerListeners(wall.value);
+  },
+);
+
+watch(
+  () => props.scheme,
+  () => {
+    scheme.value = currentScheme();
+    scheduleRefresh();
+  },
+);
+
 watch([vinePopout, vineInward, () => props.wallVinesInSafeZone], () => {
   if (overlay.value === "vine") void nextTick(() => rebuildVineScene(currentVinePlan()));
 });
@@ -2945,12 +3030,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", checkVinePopEdges);
   window.removeEventListener("scroll", onPageScroll);
   document.removeEventListener("visibilitychange", onVisibilityChange);
-  if (pointerListenersAttached && wall.value) {
-    wall.value.removeEventListener("pointermove", onPointerMove);
-    wall.value.removeEventListener("pointerdown", onPointerDown);
-    wall.value.removeEventListener("pointerleave", onPointerLeave);
-    pointerListenersAttached = false;
-  }
+  detachPointerListeners();
   canvas.value?.removeEventListener("webglcontextlost", onContextLost);
   canvas.value?.removeEventListener("webglcontextrestored", onContextRestored);
   probe?.remove();
@@ -2970,11 +3050,13 @@ onBeforeUnmount(() => {
   -->
   <div
     ref="wall"
+    v-bind="passthroughAttrs"
     class="akari-fluid-wall"
-    :class="{ 'is-painted': painted, 'is-popout': vinePopEdges > 0, 'is-vine-pop-split': vinePopSplit }"
-    :style="{ '--_wall-height': props.height, '--_vine-blend': vineBlendMode, '--_vine-pop-blend': vinePopoutBlendMode, '--_wall-light-x': `${wallLightX}%`, ...vineBloomStyle }"
+    :class="mergedClass"
+    :style="mergedStyle"
     :data-placement="props.placement"
     :data-type="wallType"
+    :data-surface="props.surface"
   >
     <div class="akari-fluid-wall__canvas" aria-hidden="true">
       <canvas ref="canvas"></canvas>
@@ -3196,7 +3278,7 @@ onBeforeUnmount(() => {
         />
       </g>
     </svg>
-    <div v-if="hasContent" class="akari-fluid-wall__veil" aria-hidden="true"></div>
+    <div v-if="hasContent || props.surface === 'backdrop'" class="akari-fluid-wall__veil" aria-hidden="true"></div>
     <div v-if="hasContent" class="akari-fluid-wall__body">
       <div v-if="slots.top" class="akari-fluid-wall__block" data-slot="top">
         <slot name="top" />
@@ -3229,40 +3311,49 @@ onBeforeUnmount(() => {
   contain: paint;
   background-color: color-mix(
     in oklab,
-    var(--md-sys-color-surface-container-lowest, #ffffff) 82%,
-    var(--md-sys-color-primary, #6750a4) 18%
+    var(--md-sys-color-surface-container-low, #f7f2fa) 74%,
+    var(--md-sys-color-primary-container, #eaddff) 26%
   );
   background-image:
     radial-gradient(
       118% 132% at var(--_wall-light-x, 84%) 48%,
-      color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 34%, transparent) 0%,
-      transparent 62%
+      color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 46%, transparent) 0%,
+      transparent 64%
     ),
     radial-gradient(
       88% 108% at 18% 82%,
-      color-mix(in oklab, var(--md-sys-color-tertiary, #7d5260) 20%, transparent) 0%,
-      transparent 60%
+      color-mix(in oklab, var(--md-sys-color-tertiary, #7d5260) 30%, transparent) 0%,
+      transparent 62%
     );
   box-shadow: inset 0 0 0 1px
     color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 26%, transparent);
 }
 
+.akari-fluid-wall[data-surface="backdrop"] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  box-shadow: none;
+}
+
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall {
   background-color: color-mix(
     in oklab,
-    var(--md-sys-color-surface-container-lowest, #0f0d13) 88%,
-    var(--md-sys-color-primary-container, #4f378b) 12%
+    var(--md-sys-color-surface-container-lowest, #0f0d13) 76%,
+    var(--md-sys-color-primary-container, #4f378b) 24%
   );
   background-image:
     radial-gradient(
       118% 132% at var(--_wall-light-x, 84%) 48%,
-      color-mix(in oklab, var(--md-sys-color-primary, #d0bcff) 22%, transparent) 0%,
-      transparent 64%
+      color-mix(in oklab, var(--md-sys-color-primary, #d0bcff) 34%, transparent) 0%,
+      transparent 66%
     ),
     radial-gradient(
       88% 108% at 18% 82%,
-      color-mix(in oklab, var(--md-sys-color-tertiary, #ffd8e4) 14%, transparent) 0%,
-      transparent 62%
+      color-mix(in oklab, var(--md-sys-color-tertiary, #ffd8e4) 22%, transparent) 0%,
+      transparent 64%
     );
 }
 
@@ -3753,54 +3844,108 @@ onBeforeUnmount(() => {
   inset: 0;
   background-image: linear-gradient(
     100deg,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 72%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 32%, transparent) 48%,
-    transparent 86%
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 44%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 16%, transparent) 48%,
+    transparent 82%
   );
 }
 
 .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
-    130% 170% at 50% 62%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 74%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 34%, transparent) 52%,
-    transparent 86%
+    110% 135% at 50% 56%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 46%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 18%, transparent) 50%,
+    transparent 82%
   );
 }
 
 .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 72%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 32%, transparent) 48%,
-    transparent 86%
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 44%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 16%, transparent) 48%,
+    transparent 82%
+  );
+}
+
+.akari-fluid-wall[data-surface="backdrop"] .akari-fluid-wall__veil {
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 34%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 12%, transparent) 48%,
+    transparent 80%
+  );
+}
+
+.akari-fluid-wall[data-surface="backdrop"][data-placement="center"] .akari-fluid-wall__veil {
+  background-image: radial-gradient(
+    110% 135% at 50% 56%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 36%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 12%, transparent) 50%,
+    transparent 80%
+  );
+}
+
+.akari-fluid-wall[data-surface="backdrop"][data-placement="end"] .akari-fluid-wall__veil {
+  background-image: linear-gradient(
+    260deg,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 34%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface, #fef7ff) 12%, transparent) 48%,
+    transparent 80%
   );
 }
 
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall__veil {
   background-image: linear-gradient(
     100deg,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 22%, transparent) 50%,
-    transparent 88%
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 40%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 14%, transparent) 50%,
+    transparent 84%
   );
 }
 
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="center"] .akari-fluid-wall__veil {
   background-image: radial-gradient(
-    130% 170% at 50% 62%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 76%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 32%, transparent) 54%,
-    transparent 88%
+    110% 135% at 50% 56%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 44%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 16%, transparent) 50%,
+    transparent 84%
   );
 }
 
 :is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-placement="end"] .akari-fluid-wall__veil {
   background-image: linear-gradient(
     260deg,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 64%, transparent) 0%,
-    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 22%, transparent) 50%,
-    transparent 88%
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 40%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 14%, transparent) 50%,
+    transparent 84%
+  );
+}
+
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-surface="backdrop"] .akari-fluid-wall__veil {
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 30%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 10%, transparent) 50%,
+    transparent 82%
+  );
+}
+
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-surface="backdrop"][data-placement="center"] .akari-fluid-wall__veil {
+  background-image: radial-gradient(
+    110% 135% at 50% 56%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 34%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 10%, transparent) 50%,
+    transparent 82%
+  );
+}
+
+:is([scheme="dark"], [data-theme="dark"], .dark) .akari-fluid-wall[data-surface="backdrop"][data-placement="end"] .akari-fluid-wall__veil {
+  background-image: linear-gradient(
+    260deg,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 30%, transparent) 0%,
+    color-mix(in oklab, var(--md-sys-color-surface-container-lowest, #0f0d13) 10%, transparent) 50%,
+    transparent 82%
   );
 }
 

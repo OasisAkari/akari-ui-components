@@ -23,6 +23,8 @@ export interface ArticleHeaderProps {
   author?: string
   sharedId?: string
   sharedTransition?: boolean
+  backdrop?: string | false
+  backdropProps?: Record<string, unknown>
   type?: ArticleHeaderType
 }
 </script>
@@ -34,8 +36,15 @@ import '@m3e/icons/outlined/schedule'
 import '@m3e/icons/outlined/visibility'
 import '@m3e/icons/outlined/tag'
 
-import { computed, inject, ref } from 'vue'
-import { isExternalUrl, isSafeUrl, useComponentI18n, useUiContext, useUiVariant } from '../core'
+import { computed, inject, ref, useSlots } from 'vue'
+import {
+  isExternalUrl,
+  isSafeUrl,
+  useComponentI18n,
+  useHeroBackdrops,
+  useUiContext,
+  useUiVariant,
+} from '../core'
 import { useSharedAnchor } from '../motion'
 import { useLazyMedia } from '../primitives'
 import { PageHero, type PageHeroType } from '../reading'
@@ -61,11 +70,16 @@ const props = withDefaults(defineProps<ArticleHeaderProps>(), {
   author: '',
   sharedId: '',
   sharedTransition: false,
+  backdrop: undefined,
+  backdropProps: undefined,
 })
 
 const emit = defineEmits<{
   selectCategory: [category: string]
 }>()
+
+const slots = useSlots()
+const heroBackdrops = useHeroBackdrops()
 
 const ARTICLE_HEADER_TYPES: readonly ArticleHeaderType[] = [
   'cover',
@@ -92,8 +106,15 @@ const variant = useUiVariant(
     get pattern() {
       return props.pattern
     },
+    get backdrop() {
+      return props.backdrop
+    },
   },
-  { type: 'cover', pattern: 'dots' as AkariHeroPatternName | null },
+  {
+    type: 'cover',
+    pattern: 'dots' as AkariHeroPatternName | null,
+    backdrop: '' as string | false,
+  },
   { type: ARTICLE_HEADER_TYPES, pattern: ARTICLE_HEADER_PATTERNS },
 )
 const resolvedType = computed<ArticleHeaderType>(() => variant.value.type)
@@ -101,6 +122,21 @@ const resolvedPattern = computed<AkariHeroPatternName | null>(() => {
   if (props.pattern === null) return null
   return variant.value.pattern
 })
+const resolvedBackdrop = computed<string | false>(() => variant.value.backdrop)
+const forwardedPageHeroBackdrop = computed<string | false | undefined>(() =>
+  resolvedBackdrop.value === '' ? undefined : resolvedBackdrop.value,
+)
+const bodyBackdropComponent = computed(() => {
+  if (resolvedBackdrop.value === false) return null
+  if (resolvedBackdrop.value) {
+    return heroBackdrops.get(resolvedBackdrop.value) ?? null
+  }
+  return heroBackdrops.get('default') ?? null
+})
+const mergedBackdropProps = computed<Record<string, unknown>>(() => ({
+  surface: 'backdrop',
+  ...(props.backdropProps ?? {}),
+}))
 const uiContext = useUiContext()
 const { t } = useComponentI18n('blogArticleHeader', BLOG_ARTICLE_HEADER_LOCALES)
 
@@ -119,6 +155,9 @@ const usesPageHero = computed(
     resolvedType.value === 'banner' ||
     resolvedType.value === 'aurora' ||
     (resolvedType.value === 'minimal' && hasCover.value),
+)
+const hasBodyBackdrop = computed(() =>
+  Boolean(!usesPageHero.value && (slots.backdrop || bodyBackdropComponent.value)),
 )
 const pageHeroConfig = computed<ResolvedHero>(() => ({
   src: resolvedCover.value || resolvedCoverDark.value,
@@ -256,12 +295,17 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
       :title="props.title"
       :type="resolvedType as PageHeroType"
       :pattern="resolvedPattern"
+      :backdrop="forwardedPageHeroBackdrop"
+      :backdrop-props="props.backdropProps"
       :embedded="true"
       :shared-id="anchorId"
       :shared-transition="anchorsEnabled"
       :resolve-image-url="identityUrl"
       class="akari-article-header__hero"
     >
+      <template v-if="$slots.backdrop" #backdrop="slotProps">
+        <slot name="backdrop" v-bind="slotProps" />
+      </template>
       <template v-if="props.categories.length" #eyebrow>
         <div
           :ref="(el) => setAnchor(categoriesAnchor, el)"
@@ -348,7 +392,23 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
         </div>
       </div>
 
-      <div class="akari-article-header__body">
+      <div
+        class="akari-article-header__body"
+        :data-akari-backdrop-host="hasBodyBackdrop ? '' : undefined"
+        :data-has-backdrop="hasBodyBackdrop ? 'true' : undefined"
+      >
+        <div v-if="hasBodyBackdrop" class="akari-article-header__text-plate" aria-hidden="true">
+          <slot name="backdrop" :backdrop-props="mergedBackdropProps">
+            <component
+              :is="bodyBackdropComponent"
+              v-if="bodyBackdropComponent"
+              class="akari-article-header__backdrop"
+              v-bind="mergedBackdropProps"
+              aria-hidden="true"
+            />
+          </slot>
+        </div>
+
         <div
           v-if="props.categories.length"
           :ref="(el) => setAnchor(categoriesAnchor, el)"
@@ -443,18 +503,18 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header--type-cover .akari-article-header__surface {
-  background: color-mix(in srgb, var(--_accent) 7%, var(--md-sys-color-surface-container-low, #f7f2fa));
+  background: color-mix(in oklab, var(--_accent) 7%, var(--md-sys-color-surface-container-low, #f7f2fa));
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-article-header--type-cover
   .akari-article-header__surface {
-  background: color-mix(in srgb, var(--_accent) 10%, var(--md-sys-color-surface-container-low, #1d1b20));
+  background: color-mix(in oklab, var(--_accent) 10%, var(--md-sys-color-surface-container-low, #1d1b20));
 }
 
 .akari-article-header--page-hero:not(.akari-article-header--embedded) .akari-article-header__surface {
-  background: color-mix(in srgb, var(--_accent) 4%, var(--md-sys-color-surface-container-low, #f7f2fa));
+  background: color-mix(in oklab, var(--_accent) 4%, var(--md-sys-color-surface-container-low, #f7f2fa));
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
 }
 
@@ -462,12 +522,12 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   position: relative;
   z-index: 1;
   --akari-ui-hero-text-color: color-mix(
-    in srgb,
+    in oklab,
     var(--_accent) 9%,
     var(--md-sys-color-surface-container, #f3edf7)
   );
   --akari-ui-hero-media-color: color-mix(
-    in srgb,
+    in oklab,
     var(--_accent) 16%,
     var(--md-sys-color-surface-container-high, #ece6f0)
   );
@@ -475,12 +535,12 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-header__hero {
   --akari-ui-hero-text-color: color-mix(
-    in srgb,
+    in oklab,
     var(--_accent) 12%,
     var(--md-sys-color-surface-container, #211f26)
   );
   --akari-ui-hero-media-color: color-mix(
-    in srgb,
+    in oklab,
     var(--_accent) 18%,
     var(--md-sys-color-surface-container-high, #2b2930)
   );
@@ -612,6 +672,48 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.akari-article-header__body[data-has-backdrop='true'] {
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--_media-radius);
+}
+
+.akari-article-header--type-cover .akari-article-header__body[data-has-backdrop='true'] {
+  margin: var(--_media-inset);
+  padding: 20px 24px;
+}
+
+.akari-article-header--type-editorial .akari-article-header__body[data-has-backdrop='true'],
+.akari-article-header--type-minimal .akari-article-header__body[data-has-backdrop='true'] {
+  padding: 24px 28px;
+}
+
+.akari-article-header--embedded.akari-article-header--type-editorial
+  .akari-article-header__body[data-has-backdrop='true'],
+.akari-article-header--embedded.akari-article-header--type-minimal
+  .akari-article-header__body[data-has-backdrop='true'] {
+  margin: var(--_media-inset) 24px 8px;
+  padding: 24px 28px;
+}
+
+.akari-article-header__text-plate {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.akari-article-header__backdrop {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .akari-article-header__categories {
@@ -820,6 +922,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header__title {
+  position: relative;
+  z-index: 1;
   margin: 0;
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -838,6 +942,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header__subtitle {
+  position: relative;
+  z-index: 1;
   margin: 0;
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 1.0625rem;
@@ -845,6 +951,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header__meta {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -867,6 +975,8 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 }
 
 .akari-article-header__updated {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -874,7 +984,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   margin: 4px 0 0;
   padding: 6px 12px;
   border-radius: var(--md-sys-shape-corner-small, 8px);
-  background: color-mix(in srgb, var(--_accent) 10%, var(--md-sys-color-surface-container, #f3edf7));
+  background: color-mix(in oklab, var(--_accent) 10%, var(--md-sys-color-surface-container, #f3edf7));
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 12px;
   line-height: 18px;
