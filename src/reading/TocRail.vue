@@ -439,21 +439,20 @@ defineExpose({
       var(--akari-ui-toc-offset, 128px) - var(--akari-ui-gap, 16px)
   );
   overflow: clip;
+  overflow-clip-margin: 20px;
   transition:
     width var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1)),
     opacity var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
     visibility var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.27, 1.06, 0.18, 1));
 }
 
-.akari-toc__overline,
-.akari-toc__scroller {
+.akari-toc__overline {
+  position: relative;
+  z-index: 1;
   box-sizing: border-box;
   width: var(--akari-toc-width, 208px);
-}
-
-.akari-toc__overline {
   flex: none;
-  margin: 0;
+  margin: 0 0 -8px;
   padding-inline: 16px;
   padding-block-end: 0;
   overflow: hidden;
@@ -468,10 +467,14 @@ defineExpose({
 
 /* Shows at most fifteen entries; longer lists scroll here. */
 .akari-toc__scroller {
+  box-sizing: border-box;
+  width: calc(var(--akari-toc-width, 208px) + 32px);
+  margin-inline: -16px;
   flex: 0 1 auto;
   min-height: 0;
   max-height: var(--_cap, none);
   overflow: clip;
+  overflow-clip-margin: 20px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--md-sys-color-outline-variant, #cac4d0) transparent;
@@ -480,6 +483,7 @@ defineExpose({
 .akari-toc__scroller[data-scrollable] {
   overflow-x: hidden;
   overflow-y: auto;
+  overflow-clip-margin: 0px;
   scrollbar-gutter: stable;
 }
 
@@ -490,7 +494,7 @@ defineExpose({
 .akari-toc__track {
   position: relative;
   isolation: isolate;
-  padding-block: 8px;
+  padding: 16px;
   overflow: clip;
 }
 
@@ -571,7 +575,7 @@ defineExpose({
 
 .akari-toc__indicator {
   position: absolute;
-  inset-inline: 0;
+  inset-inline: 16px;
   z-index: 0;
   box-sizing: border-box;
   border: 1px solid var(--md-sys-color-outline, #79747e);
@@ -621,6 +625,7 @@ defineExpose({
   .akari-toc {
     width: 0;
     opacity: 0;
+    overflow-clip-margin: 0px;
     visibility: hidden;
   }
 }

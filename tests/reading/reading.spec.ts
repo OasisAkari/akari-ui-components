@@ -1065,6 +1065,16 @@ describe('TocRail', () => {
       /@media \(forced-colors: active\)[\s\S]*\.akari-toc__item\[aria-current\][\s\S]*text-shadow: none;/,
     )
   })
+
+  it('expands TocRail clip margin and track gutter so luminous indicator glow never clips', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/reading/TocRail.vue'), 'utf-8')
+    expect(source).toMatch(/\.akari-toc\s*\{[\s\S]*?overflow-clip-margin:\s*20px;/)
+    expect(source).toMatch(
+      /@media \(max-width: 959\.98px\)\s*\{\s*\.akari-toc\s*\{[\s\S]*?overflow-clip-margin:\s*0px;/,
+    )
+    expect(source).toMatch(/\.akari-toc__track\s*\{[\s\S]*?padding:\s*16px;/)
+    expect(source).toMatch(/\.akari-toc__indicator\s*\{[\s\S]*?inset-inline:\s*16px;/)
+  })
 })
 
 describe('ReadingFabs', () => {
