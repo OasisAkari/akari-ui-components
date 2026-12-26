@@ -106,12 +106,22 @@ describe('WavyDivider', () => {
       wavySrc.indexOf(":is([scheme='dark'], [data-theme='dark'], .dark) .akari-wavy-divider--luminous"),
     )
 
-    for (const [block, strokeWidth] of [
-      [wavyBlock, '1.5'],
-      [luminousBlock, '1.75'],
+    const hairlineBlock = wavySrc.slice(
+      wavySrc.indexOf('.akari-wavy-divider--hairline {'),
+      wavySrc.indexOf('.akari-wavy-divider--luminous {'),
+    )
+    expect(hairlineBlock).toContain('border-radius: 9999px;')
+
+    for (const [block, strokeWidth, capRadius] of [
+      [wavyBlock, '1.5', '0.75'],
+      [luminousBlock, '1.75', '0.875'],
     ] as const) {
       expect(block).toContain("viewBox='0%200%2032%208'")
+      expect(block).toContain("preserveAspectRatio='none'")
       expect(block).toContain(`stroke-width='${strokeWidth}'`)
+      expect(block).toContain(`cx='2'%20cy='1.3'%20r='${capRadius}'`)
+      expect(block).toContain('round no-repeat, no-repeat, no-repeat')
+      expect(block).toContain('content-box, border-box, border-box')
       expect(block).toContain('M-16%206.7')
       expect(block).toContain('48%206.7')
       expect(block).not.toContain('M0 4c')
