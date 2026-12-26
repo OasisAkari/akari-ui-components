@@ -1054,6 +1054,17 @@ describe('TocRail', () => {
     ).toBe(true)
     longApp.unmount()
   })
+
+  it('keeps active TocRail item typography layout-invariant without font-weight reflow', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/reading/TocRail.vue'), 'utf-8')
+    const activeBlock = source.match(/^\.akari-toc__item\[aria-current\]\s*\{[^}]*\}/m)?.[0] ?? ''
+    expect(activeBlock).not.toBe('')
+    expect(activeBlock).not.toContain('font-weight')
+    expect(activeBlock).toContain('text-shadow: 0 0 0.45px currentColor;')
+    expect(source).toMatch(
+      /@media \(forced-colors: active\)[\s\S]*\.akari-toc__item\[aria-current\][\s\S]*text-shadow: none;/,
+    )
+  })
 })
 
 describe('ReadingFabs', () => {

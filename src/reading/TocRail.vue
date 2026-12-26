@@ -519,7 +519,8 @@ defineExpose({
   outline: none;
   transition:
     color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
-    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    text-shadow var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
 .akari-toc[data-type='minimal'] .akari-toc__list {
@@ -565,7 +566,7 @@ defineExpose({
 
 .akari-toc__item[aria-current] {
   color: var(--md-sys-color-on-surface, #1d1b20);
-  font-weight: var(--md-sys-typescale-emphasized-body-large-font-weight, 500);
+  text-shadow: 0 0 0.45px currentColor;
 }
 
 .akari-toc__indicator {
@@ -634,6 +635,10 @@ defineExpose({
 }
 
 @media (forced-colors: active) {
+  .akari-toc__item[aria-current] {
+    text-shadow: none;
+  }
+
   .akari-toc__indicator {
     border-color: CanvasText;
   }
