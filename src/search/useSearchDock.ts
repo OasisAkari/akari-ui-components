@@ -115,6 +115,9 @@ export function provideSearchDock(
 
   let roomObserver: IntersectionObserver | null = null
   let roomSizeObserver: ResizeObserver | null = null
+  let observedRoomElement: HTMLElement | null = null
+  let lastAnchorInset = ''
+  let roomResizeFrame = 0
   let homeVariantObserver: MutationObserver | null = null
   let observedHomeElement: HTMLElement | null = null
 
@@ -476,21 +479,45 @@ export function provideSearchDock(
     return `-${Math.round(covered)}px 0px 0px 0px`
   }
 
-  function watchAnchorRoom(element: HTMLElement): void {
-    if (roomObserver) roomObserver.disconnect()
+  function syncAnchorRoomObserver(element: HTMLElement): void {
     if (typeof IntersectionObserver !== 'function') return
-
+    const inset = anchorRoomInset()
+    if (
+      roomObserver &&
+      inset === lastAnchorInset &&
+      observedRoomElement === element
+    ) {
+      return
+    }
+    roomObserver?.disconnect()
+    lastAnchorInset = inset
+    observedRoomElement = element
     roomObserver = new IntersectionObserver(onAnchorRoomChange, {
-      rootMargin: anchorRoomInset(),
+      rootMargin: inset,
       threshold: 0,
     })
     roomObserver.observe(element)
+  }
+
+  function watchAnchorRoom(element: HTMLElement): void {
+    syncAnchorRoomObserver(element)
 
     if (typeof ResizeObserver !== 'function') return
     if (!roomSizeObserver) {
       roomSizeObserver = new ResizeObserver(() => {
-        if (isAnchored() && currentElement) watchAnchorRoom(currentElement)
-        schedule(true)
+        if (roomResizeFrame) return
+        const run = (): void => {
+          roomResizeFrame = 0
+          if (isAnchored() && currentElement) {
+            syncAnchorRoomObserver(currentElement)
+          }
+          schedule(true)
+        }
+        if (typeof requestAnimationFrame === 'function') {
+          roomResizeFrame = requestAnimationFrame(run)
+        } else {
+          run()
+        }
       })
     }
     roomSizeObserver.disconnect()
@@ -504,6 +531,13 @@ export function provideSearchDock(
   function unwatchAnchorRoom(): void {
     roomObserver?.disconnect()
     roomObserver = null
+    roomSizeObserver?.disconnect()
+    observedRoomElement = null
+    lastAnchorInset = ''
+    if (roomResizeFrame) {
+      cancelAnimationFrame(roomResizeFrame)
+      roomResizeFrame = 0
+    }
   }
 
   function onAnchorRoomChange(entries: IntersectionObserverEntry[]): void {

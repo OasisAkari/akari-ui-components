@@ -66,6 +66,7 @@ const resolvedVariant = useUiVariant(
 
 const titleId = `akari-toc-title-${useId()}`
 const scroller = ref<HTMLElement | null>(null)
+const trackEl = ref<HTMLElement | null>(null)
 const listEl = ref<HTMLUListElement | null>(null)
 // Plain array indexed like `headings`: a ref array filled from v-for does
 // not guarantee source order.
@@ -75,10 +76,14 @@ const activeIndex = ref(0)
 const indicator = ref({ top: 0, height: 0 })
 const indicatorAnimated = ref(false)
 const cap = ref<number | null>(null)
+const scrollable = ref(false)
 
 let headingElements: HTMLElement[] = []
 let headingElementIndices: number[] = []
 let frame = 0
+let measureFrame = 0
+let animateFrame = 0
+let refreshToken = 0
 let followScroll = true
 let cancelSettle: (() => void) | undefined
 let resizeObserver: ResizeObserver | undefined
@@ -168,20 +173,53 @@ function setItemElement(element: unknown, index: number): void {
 }
 
 function measure(): void {
+  measureFrame = 0
   const items = listEl.value
     ? Array.from(listEl.value.querySelectorAll<HTMLAnchorElement>('.akari-toc__item'))
     : itemElements
   const overflowItem = items[MAX_VISIBLE_ITEMS]
-  cap.value = items.length > MAX_VISIBLE_ITEMS && overflowItem ? overflowItem.offsetTop : null
+  const nextCap =
+    items.length > MAX_VISIBLE_ITEMS && overflowItem
+      ? overflowItem.offsetTop
+      : null
+  if (cap.value !== nextCap) {
+    cap.value = nextCap
+  }
+
+  const container = scroller.value
+  const track = trackEl.value
+  const nextScrollable =
+    nextCap !== null ||
+    Boolean(
+      container &&
+        track &&
+        container.clientHeight > 0 &&
+        track.offsetHeight > container.clientHeight + 1,
+    )
+  if (scrollable.value !== nextScrollable) {
+    scrollable.value = nextScrollable
+  }
 
   const item = items[activeIndex.value]
-  indicator.value = item
-    ? { top: item.offsetTop, height: item.offsetHeight }
-    : { top: 0, height: 0 }
+  const nextTop = item ? item.offsetTop : 0
+  const nextHeight = item ? item.offsetHeight : 0
+  if (
+    Math.abs(indicator.value.top - nextTop) >= 0.5 ||
+    Math.abs(indicator.value.height - nextHeight) >= 0.5
+  ) {
+    indicator.value = { top: nextTop, height: nextHeight }
+  }
+}
+
+function scheduleMeasure(): void {
+  if (!measureFrame && typeof requestAnimationFrame !== 'undefined') {
+    measureFrame = requestAnimationFrame(measure)
+  }
 }
 
 /** Keeps the current entry in the middle of a scrolling list. */
 function centerActive(smooth: boolean): void {
+  if (!scrollable.value) return
   const container = scroller.value
   const items = listEl.value
     ? Array.from(listEl.value.querySelectorAll<HTMLAnchorElement>('.akari-toc__item'))
@@ -237,18 +275,27 @@ function onItemClick(event: MouseEvent, index: number): void {
 }
 
 async function refresh(): Promise<void> {
+  const token = ++refreshToken
+  if (animateFrame) {
+    cancelAnimationFrame(animateFrame)
+    animateFrame = 0
+  }
   indicatorAnimated.value = false
   readHeadings()
   itemElements = []
   activeIndex.value = headingElements.length ? findActive() : 0
   await nextTick()
+  if (token !== refreshToken) return
   measure()
   centerActive(false)
   observeItems()
   // Let the first placement land without sliding there.
   if (typeof requestAnimationFrame !== 'undefined') {
-    requestAnimationFrame(() => {
-      indicatorAnimated.value = true
+    animateFrame = requestAnimationFrame(() => {
+      animateFrame = 0
+      if (token === refreshToken) {
+        indicatorAnimated.value = true
+      }
     })
   }
 }
@@ -256,9 +303,10 @@ async function refresh(): Promise<void> {
 function observeItems(): void {
   if (typeof ResizeObserver === 'undefined') return
   resizeObserver?.disconnect()
-  if (scroller.value || listEl.value) {
-    resizeObserver = new ResizeObserver(() => measure())
+  if (scroller.value || trackEl.value || listEl.value) {
+    resizeObserver = new ResizeObserver(() => scheduleMeasure())
     if (scroller.value) resizeObserver.observe(scroller.value)
+    if (trackEl.value) resizeObserver.observe(trackEl.value)
     if (listEl.value) resizeObserver.observe(listEl.value)
   }
 
@@ -307,14 +355,19 @@ watch(
 onMounted(() => {
   window.addEventListener('scroll', scheduleUpdate, { passive: true })
   window.addEventListener('resize', scheduleUpdate)
+  document.fonts?.addEventListener('loadingdone', scheduleMeasure)
   if (props.enabled) void refresh()
 })
 
 onUnmounted(() => {
+  refreshToken += 1
   window.removeEventListener('scroll', scheduleUpdate)
   window.removeEventListener('resize', scheduleUpdate)
+  document.fonts?.removeEventListener('loadingdone', scheduleMeasure)
   cancelSettle?.()
   if (frame) cancelAnimationFrame(frame)
+  if (measureFrame) cancelAnimationFrame(measureFrame)
+  if (animateFrame) cancelAnimationFrame(animateFrame)
   resizeObserver?.disconnect()
   contentObserver?.disconnect()
 })
@@ -339,31 +392,34 @@ defineExpose({
     <div
       ref="scroller"
       class="akari-toc__scroller"
+      :data-scrollable="scrollable ? '' : undefined"
       :style="cap === null ? undefined : { '--_cap': `${cap}px` }"
     >
-      <ul ref="listEl" class="akari-toc__list">
-        <li v-for="(heading, index) in headings" :key="heading.id">
-          <a
-            :ref="(element) => setItemElement(element, index)"
-            class="akari-toc__item"
-            :href="`#${heading.id}`"
-            target="_self"
-            :aria-current="index === activeIndex ? 'location' : undefined"
-            :style="{ '--_level': heading.level - minLevel }"
-            @click="onItemClick($event, index)"
-          >{{ heading.text }}</a>
-        </li>
-      </ul>
-      <div
-        v-if="(resolvedVariant.type === 'indicator' || resolvedVariant.type === 'luminous') && headings.length"
-        class="akari-toc__indicator"
-        :class="{ 'is-animated': indicatorAnimated }"
-        :style="{
-          top: `${indicator.top}px`,
-          height: `${indicator.height}px`,
-        }"
-        aria-hidden="true"
-      ></div>
+      <div ref="trackEl" class="akari-toc__track">
+        <ul ref="listEl" class="akari-toc__list">
+          <li v-for="(heading, index) in headings" :key="heading.id">
+            <a
+              :ref="(element) => setItemElement(element, index)"
+              class="akari-toc__item"
+              :href="`#${heading.id}`"
+              target="_self"
+              :aria-current="index === activeIndex ? 'location' : undefined"
+              :style="{ '--_level': heading.level - minLevel }"
+              @click="onItemClick($event, index)"
+            >{{ heading.text }}</a>
+          </li>
+        </ul>
+        <div
+          v-if="(resolvedVariant.type === 'indicator' || resolvedVariant.type === 'luminous') && headings.length"
+          class="akari-toc__indicator"
+          :class="{ 'is-animated': indicatorAnimated }"
+          :style="{
+            top: `${indicator.top}px`,
+            height: `${indicator.height}px`,
+          }"
+          aria-hidden="true"
+        ></div>
+      </div>
     </div>
   </nav>
 </template>
@@ -399,7 +455,7 @@ defineExpose({
   flex: none;
   margin: 0;
   padding-inline: 16px;
-  padding-block-end: 8px;
+  padding-block-end: 0;
   overflow: hidden;
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: var(--md-sys-typescale-label-small-font-size, 0.6875rem);
@@ -412,22 +468,35 @@ defineExpose({
 
 /* Shows at most fifteen entries; longer lists scroll here. */
 .akari-toc__scroller {
-  position: relative;
   flex: 0 1 auto;
   min-height: 0;
   max-height: var(--_cap, none);
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: clip;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--md-sys-color-outline-variant, #cac4d0) transparent;
+}
+
+.akari-toc__scroller[data-scrollable] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .akari-toc__scroller:hover {
   scrollbar-color: var(--md-sys-color-outline, #79747e) transparent;
 }
 
+.akari-toc__track {
+  position: relative;
+  isolation: isolate;
+  padding-block: 8px;
+  overflow: clip;
+}
+
 .akari-toc__list {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -502,6 +571,7 @@ defineExpose({
 .akari-toc__indicator {
   position: absolute;
   inset-inline: 0;
+  z-index: 0;
   box-sizing: border-box;
   border: 1px solid var(--md-sys-color-outline, #79747e);
   border-radius: var(--md-sys-shape-corner-large-increased, 20px);

@@ -951,6 +951,109 @@ describe('TocRail', () => {
 
     app.unmount()
   })
+
+  it('isolates indicator inside .akari-toc__track, gates data-scrollable, and coalesces ResizeObserver via rAF', async () => {
+    const observers: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = []
+    class FakeResizeObserver {
+      callback: ResizeObserverCallback
+      targets: Element[] = []
+      constructor(cb: ResizeObserverCallback) {
+        this.callback = cb
+        observers.push(this)
+      }
+      observe(el: Element) {
+        this.targets.push(el)
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    cleanups.push(() => vi.unstubAllGlobals())
+
+    const rafQueue: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    cleanups.push(() => host.remove())
+
+    const shortHeadings = [
+      { id: 'h1', text: 'One', level: 2 },
+      { id: 'h2', text: 'Two', level: 2 },
+    ]
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(TocRail, {
+            overline: 'Outline',
+            headings: shortHeadings,
+          }),
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    await nextTick()
+
+    const scroller = host.querySelector<HTMLElement>('.akari-toc__scroller')!
+    const track = scroller.querySelector<HTMLElement>(':scope > .akari-toc__track')!
+    const list = track.querySelector<HTMLElement>(':scope > .akari-toc__list')!
+    const indicator = track.querySelector<HTMLElement>(':scope > .akari-toc__indicator')!
+    expect(track).not.toBeNull()
+    expect(list).not.toBeNull()
+    expect(indicator).not.toBeNull()
+    expect(scroller.hasAttribute('data-scrollable')).toBe(false)
+
+    // Verify ResizeObserver is coalesced in rAF rather than writing indicator synchronously.
+    const links = track.querySelectorAll<HTMLAnchorElement>('.akari-toc__item')
+    Object.defineProperty(links[0]!, 'offsetTop', { value: 24, configurable: true })
+    Object.defineProperty(links[0]!, 'offsetHeight', { value: 40, configurable: true })
+    Object.defineProperty(scroller, 'clientHeight', { value: 120, configurable: true })
+    Object.defineProperty(track, 'offsetHeight', { value: 240, configurable: true })
+
+    const tocObserver = observers.find((obs) => obs.targets.includes(track))!
+    expect(tocObserver).toBeDefined()
+    const queuedBefore = rafQueue.length
+    tocObserver.callback([], tocObserver as unknown as ResizeObserver)
+    tocObserver.callback([], tocObserver as unknown as ResizeObserver)
+    expect(rafQueue.length).toBe(queuedBefore + 1)
+    expect(indicator.style.top).not.toBe('24px')
+
+    // Flushing rAF updates indicator and marks scroller as scrollable.
+    const nextCb = rafQueue.pop()!
+    nextCb(16)
+    await nextTick()
+    expect(indicator.style.top).toBe('24px')
+    expect(indicator.style.height).toBe('40px')
+    expect(scroller.hasAttribute('data-scrollable')).toBe(true)
+
+    app.unmount()
+
+    // Lists longer than MAX_VISIBLE_ITEMS (15) set data-scrollable immediately.
+    const longHost = document.createElement('div')
+    document.body.appendChild(longHost)
+    cleanups.push(() => longHost.remove())
+    const manyHeadings = Array.from({ length: 16 }, (_, i) => ({
+      id: `m-${i}`,
+      text: `Item ${i}`,
+      level: 2,
+    }))
+    const longApp = createApp(
+      defineComponent({
+        render: () => h(TocRail, { overline: 'Outline', headings: manyHeadings }),
+      }),
+    )
+    longApp.mount(longHost)
+    await nextTick()
+    await nextTick()
+    expect(
+      longHost.querySelector<HTMLElement>('.akari-toc__scroller')!.hasAttribute('data-scrollable'),
+    ).toBe(true)
+    longApp.unmount()
+  })
 })
 
 describe('ReadingFabs', () => {

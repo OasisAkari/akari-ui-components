@@ -461,6 +461,120 @@ describe('SearchDock home slot & detachAnchor regressions', () => {
     expect(layerField!.style.top).toBe('100px')
   })
 
+  it('coalesces obstacle ResizeObserver callbacks without re-observing roomSizeObserver', async () => {
+    vi.useFakeTimers()
+    setupViewport()
+    stubAnchorSupport()
+    document.documentElement.dataset.akariGpuTier = 'bad'
+
+    const ioInstances: Array<{
+      rootMargin?: string
+      observe: ReturnType<typeof vi.fn>
+      disconnect: ReturnType<typeof vi.fn>
+    }> = []
+    class FakeIO {
+      rootMargin?: string
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+      constructor(_cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        this.rootMargin = options?.rootMargin
+        ioInstances.push(this)
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', FakeIO)
+
+    const roInstances: Array<{
+      callback: ResizeObserverCallback
+      targets: Element[]
+      observe: ReturnType<typeof vi.fn>
+      disconnect: ReturnType<typeof vi.fn>
+    }> = []
+    class FakeRO {
+      callback: ResizeObserverCallback
+      targets: Element[] = []
+      observe = vi.fn((el: Element) => {
+        this.targets.push(el)
+      })
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+      constructor(cb: ResizeObserverCallback) {
+        this.callback = cb
+        roInstances.push(this)
+      }
+    }
+    vi.stubGlobal('ResizeObserver', FakeRO)
+
+    let obstacleBottom = 64
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains('akari-search-dock-anchor')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      if (this.classList.contains('akari-search-dock')) {
+        return makeRect(200, 140, 280, 40)
+      }
+      if (this.classList.contains('test-sticky-bar')) {
+        return makeRect(0, 0, 1280, obstacleBottom)
+      }
+      return makeRect(0, 0, 0, 0)
+    })
+
+    const obstacle = document.createElement('header')
+    obstacle.className = 'test-sticky-bar'
+    obstacle.style.position = 'sticky'
+    obstacle.style.top = '0px'
+    document.body.appendChild(obstacle)
+    cleanups.push(() => obstacle.remove())
+
+    mount(() =>
+      h(
+        defineComponent({
+          setup() {
+            const search = provideSearch({ search: async () => [] })
+            provideSearchDock(search, {
+              routePath: () => '/docs/test',
+              obstacleSelectors: ['.test-sticky-bar'],
+            })
+            return () =>
+              h('div', [
+                h(SearchDockLayer),
+                h(SearchDock, { variant: 'bar', placeholder: 'Search' }),
+              ])
+          },
+        }),
+      ),
+    )
+
+    await flushFrames(120)
+
+    const roomObserver = roInstances.find((ro) => ro.targets.includes(obstacle))
+    expect(roomObserver).toBeDefined()
+    const observeCallsBefore = roomObserver!.observe.mock.calls.length
+    const disconnectCallsBefore = roomObserver!.disconnect.mock.calls.length
+    const ioCountBefore = ioInstances.length
+
+    // Fire obstacle resize twice while inset is unchanged (64px).
+    roomObserver!.callback([], roomObserver as unknown as ResizeObserver)
+    roomObserver!.callback([], roomObserver as unknown as ResizeObserver)
+    await flushFrames(60)
+
+    expect(roomObserver!.observe.mock.calls.length).toBe(observeCallsBefore)
+    expect(roomObserver!.disconnect.mock.calls.length).toBe(disconnectCallsBefore)
+    expect(ioInstances.length).toBe(ioCountBefore)
+
+    // Change obstacle height -> rebuilds IntersectionObserver only, never roomSizeObserver.
+    obstacleBottom = 96
+    roomObserver!.callback([], roomObserver as unknown as ResizeObserver)
+    await flushFrames(60)
+
+    expect(ioInstances.length).toBe(ioCountBefore + 1)
+    expect(ioInstances.at(-1)?.rootMargin).toBe('-96px 0px 0px 0px')
+    expect(roomObserver!.observe.mock.calls.length).toBe(observeCallsBefore)
+    expect(roomObserver!.disconnect.mock.calls.length).toBe(disconnectCallsBefore)
+  })
+
   it.each<{
     label: string
     dir: 'ltr' | 'rtl'
