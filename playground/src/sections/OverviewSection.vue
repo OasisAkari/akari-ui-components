@@ -28,7 +28,7 @@ const sampleNotices: readonly SiteNoticeItem[] = [
   {
     id: 'energy-preview',
     kind: 'release',
-    badge: 'AI Energy',
+    badge: 'Future Era',
     title: 'Borderless Outward Glow',
     text: 'Move your cursor across any surface to illuminate its 3D embossed bevel and outward plume.',
   },

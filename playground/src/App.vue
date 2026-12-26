@@ -29,7 +29,7 @@ import ReadingSettingsSection from './sections/ReadingSettingsSection.vue'
 import BlogMotionSection from './sections/BlogMotionSection.vue'
 
 type SectionId = 'overview' | 'primitives' | 'reference' | 'fluid' | 'review' | 'search' | 'reading-settings' | 'blog-motion'
-type PresetId = 'default' | 'clean-docs' | 'expressive' | 'editorial-blog' | 'ai-energy'
+type PresetId = 'default' | 'clean-docs' | 'expressive' | 'editorial-blog' | 'future-era'
 type GpuOverride = 'auto' | 'GOOD' | 'BAD'
 type DirectionMode = 'auto' | 'ltr' | 'rtl'
 type SearchDialogTypeOption = 'auto' | 'modal' | 'fullscreen' | 'top-sheet'
@@ -138,7 +138,7 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     DownloadCard: { type: 'tonal' },
     LinkCardGrid: { type: 'cover', columns: 3 },
   },
-  'ai-energy': {
+  'future-era': {
     DocHint: { type: 'luminous' },
     ImagePreview: { type: 'luminous' },
     CalloutBox: { type: 'luminous' },
@@ -398,7 +398,7 @@ const M3E_VARIANT_OPTIONS = [
 
 const CONTRAST_OPTIONS = ['standard', 'medium', 'high'] as const
 const MOTION_OPTIONS = ['expressive', 'standard'] as const
-const PRESET_OPTIONS = ['default', 'clean-docs', 'expressive', 'editorial-blog', 'ai-energy'] as const
+const PRESET_OPTIONS = ['default', 'clean-docs', 'expressive', 'editorial-blog', 'future-era'] as const
 
 const LOCALE_OPTIONS = [
   { value: 'zh-CN', label: 'zh-CN' },
@@ -694,8 +694,8 @@ onBeforeUnmount(() => {
     <div
       ref="shellRef"
       class="wb-shell"
-      :data-akari-energy="presetId === 'ai-energy' ? '' : undefined"
-      :data-akari-energy-m3e="presetId === 'ai-energy' ? '' : undefined"
+      :data-akari-energy="presetId === 'future-era' ? '' : undefined"
+      :data-akari-energy-m3e="presetId === 'future-era' ? '' : undefined"
     >
       <header class="wb-topbar">
         <div class="wb-topbar__bar">

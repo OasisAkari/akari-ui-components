@@ -312,7 +312,7 @@ describe('ThemeSettingsPanel', () => {
     expect(root.hasAttribute('data-akari-energy')).toBe(false)
     expect(root.hasAttribute('data-akari-energy-m3e')).toBe(false)
 
-    // Preset tier (ai-energy)
+    // Preset tier (future-era)
     preset.value = { ThemeSettingsPanel: { surface: 'luminous' } }
     await nextTick()
     expect(root.getAttribute('data-surface')).toBe('luminous')

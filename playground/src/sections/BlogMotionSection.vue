@@ -551,7 +551,7 @@ const LINK_COL_OPTIONS = ['1', '2', '3'] as const
 
 function applyPresetDefaults(id?: string): void {
   if (!id) return
-  if (id === 'ai-energy') {
+  if (id === 'future-era') {
     postGridType.value = 'bento'
     postCardType.value = 'luminous'
     postCoverPos.value = 'auto'
