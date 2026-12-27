@@ -17,7 +17,6 @@ import '@m3e/icons/outlined/search'
 import { useComponentI18n, useUiVariant } from '../core'
 import { SEARCH_DOCK_VARIANTS } from './dock'
 import { SEARCH_LOCALES } from './i18n'
-import { usePerimeterSweep } from './usePerimeterSweep'
 import { useSearch } from './useSearch'
 
 const props = withDefaults(defineProps<SearchTriggerProps>(), {
@@ -39,7 +38,6 @@ const presetVariant = computed(() =>
 const isLuminous = computed(() => props.lit || presetVariant.value === 'luminous')
 const { isOpen, openSearch, setActiveTrigger, setTrigger } = search
 const trigger = ref<HTMLButtonElement | null>(null)
-usePerimeterSweep(trigger, isLuminous)
 
 const shortcutLabel = ref('⌘K')
 
@@ -460,14 +458,11 @@ onUnmounted(() => setTrigger(null, props.role))
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   --akari-light-soft: inherit;
-  --akari-sweep-x: inherit;
-  --akari-sweep-y: inherit;
-  --akari-sweep-angle: inherit;
   position: absolute;
   left: 50%;
   top: 50%;
   width: 312px;
-  height: 36px;
+  height: 112cqh;
   transform: translate3d(-50%, -50%, 0);
   pointer-events: none;
   background-image:
@@ -519,12 +514,18 @@ onUnmounted(() => setTrigger(null, props.role))
 
 .akari-search-trigger[data-akari-lit-hover] .akari-search-trigger__laser-glow {
   left: 1.5px;
-  top: 1.5px;
+  top: 0;
   transform: translate3d(
-    calc(var(--akari-sweep-x, var(--akari-light-x, 0px)) - 50%),
-    calc(var(--akari-sweep-y, var(--akari-light-y, 0px)) - 50%),
+    calc(var(--akari-light-x, 0px) - 50%),
+    calc(
+      clamp(
+        1.5px,
+        50cqh + (var(--akari-light-y, 20px) + 1.5px - 50cqh) * 2,
+        100cqh - 1.5px
+      ) - 50%
+    ),
     0
-  ) rotate(var(--akari-sweep-angle, 0deg));
+  );
   will-change: transform;
 }
 
@@ -635,14 +636,11 @@ onUnmounted(() => setTrigger(null, props.role))
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   --akari-light-soft: inherit;
-  --akari-sweep-x: inherit;
-  --akari-sweep-y: inherit;
-  --akari-sweep-angle: inherit;
   position: absolute;
   left: 50%;
   top: 50%;
   width: 288px;
-  height: 56px;
+  height: calc(100cqh - 12px);
   transform: translate3d(-50%, -50%, 0);
   pointer-events: none;
   background-image:
@@ -698,12 +696,18 @@ onUnmounted(() => setTrigger(null, props.role))
 
 .akari-search-trigger[data-akari-lit-hover] .akari-search-trigger__field-glow {
   left: 19.5px;
-  top: 19.5px;
+  top: 0;
   transform: translate3d(
-    calc(var(--akari-sweep-x, var(--akari-light-x, 0px)) - 50%),
-    calc(var(--akari-sweep-y, var(--akari-light-y, 0px)) - 50%),
+    calc(var(--akari-light-x, 0px) - 50%),
+    calc(
+      clamp(
+        19.5px,
+        50cqh + (var(--akari-light-y, 20px) + 19.5px - 50cqh) * 2,
+        100cqh - 19.5px
+      ) - 50%
+    ),
     0
-  ) rotate(var(--akari-sweep-angle, 0deg));
+  );
   will-change: transform;
 }
 

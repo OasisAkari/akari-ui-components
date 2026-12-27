@@ -27,12 +27,6 @@ import {
   type AkariSearchResult,
   type SearchExecuteFn,
 } from '../../src/search'
-import {
-  projectToStadiumPerimeter,
-  sampleStadiumPerimeter,
-  shortestPerimeterDelta,
-  usePerimeterSweep,
-} from '../../src/search/usePerimeterSweep'
 
 beforeAll(() => {
   if (typeof HTMLElement !== 'undefined' && !('attachInternals' in HTMLElement.prototype)) {
@@ -2541,16 +2535,16 @@ describe('ghost topbar SearchTrigger regressions', () => {
     }
     expect(triggerSrc).not.toMatch(/akari-search-trigger[^\n{]*::(?:before|after)/)
     expect(triggerSrc).toContain('translate3d(0, -1.5px, 0)')
-    expect(triggerSrc).toContain('translate3d(\n    calc(var(--akari-sweep-x, var(--akari-light-x, 0px)) - 50%),')
-    expect(triggerSrc).toContain('rotate(var(--akari-sweep-angle, 0deg))')
+    expect(triggerSrc).toContain('translate3d(\n    calc(var(--akari-light-x')
     expect(triggerSrc).toContain('ellipse closest-side')
     expect(triggerSrc).toContain('container-type: size;')
     expect(triggerSrc).toContain('50cqh')
     expect(triggerSrc).toContain('width: 312px;')
-    expect(triggerSrc).toContain('height: 36px;')
+    expect(triggerSrc).toContain('height: 112cqh;')
     expect(triggerSrc).toContain('width: 288px;')
-    expect(triggerSrc).toContain('height: 56px;')
+    expect(triggerSrc).toContain('height: calc(100cqh - 12px);')
     expect(triggerSrc).toContain('inset: -19.5px;')
+    expect(triggerSrc).toContain('clamp(')
     expect(triggerSrc).toContain('opacity: 0.66;')
     expect(triggerSrc).toContain('opacity: 0.72;')
     expect(triggerSrc).toContain('opacity: 0.56;')
@@ -2558,6 +2552,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(triggerSrc).not.toContain('inset: -41.5px;')
     expect(triggerSrc).not.toContain('height: 112px;')
     expect(triggerSrc).not.toContain('height: 148px;')
+    expect(triggerSrc).not.toContain('--akari-sweep-x')
     expect(triggerSrc).not.toContain('--_fx')
     expect(triggerSrc).not.toContain('--_fy')
     expect(triggerSrc).not.toContain('offset-path')
@@ -2570,16 +2565,16 @@ describe('ghost topbar SearchTrigger regressions', () => {
     )
 
     expect(dialogSrc).toContain('translate3d(0, -1.5px, 0)')
-    expect(dialogSrc).toContain('translate3d(\n    calc(var(--akari-sweep-x, var(--akari-light-x, 0px)) - 50%),')
-    expect(dialogSrc).toContain('rotate(var(--akari-sweep-angle, 0deg))')
+    expect(dialogSrc).toContain('translate3d(\n    calc(var(--akari-light-x')
     expect(dialogSrc).toContain('ellipse closest-side')
     expect(dialogSrc).toContain('container-type: size;')
     expect(dialogSrc).toContain('50cqh')
     expect(dialogSrc).toContain('width: 356px;')
-    expect(dialogSrc).toContain('height: 36px;')
+    expect(dialogSrc).toContain('height: 112cqh;')
     expect(dialogSrc).toContain('width: 332px;')
-    expect(dialogSrc).toContain('height: 56px;')
+    expect(dialogSrc).toContain('height: calc(100cqh - 12px);')
     expect(dialogSrc).toContain('inset: -18px;')
+    expect(dialogSrc).toContain('clamp(')
     expect(dialogSrc).toContain('opacity: 0.66;')
     expect(dialogSrc).toContain('opacity: 0.72;')
     expect(dialogSrc).toContain('opacity: 0.56;')
@@ -2587,6 +2582,7 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialogSrc).not.toContain('inset: -40px;')
     expect(dialogSrc).not.toContain('height: 112px;')
     expect(dialogSrc).not.toContain('height: 148px;')
+    expect(dialogSrc).not.toContain('--akari-sweep-x')
     expect(dialogSrc).not.toContain('--_fx')
     expect(dialogSrc).not.toContain('--_fy')
     expect(dialogSrc).toContain('.akari-search-dialog__bar-wrap:hover[data-akari-lit-hover]')
@@ -2737,153 +2733,5 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(reducedMotion).toContain('.akari-search-field__overline')
     expect(reducedMotion).toContain('.akari-search-field__excerpt')
     expect(reducedMotion).toContain('.akari-search-field__retry')
-  })
-})
-
-describe('usePerimeterSweep stadium orbit', () => {
-  it('projects opposite sides, preserves centerline hysteresis, and picks the shortest arc', () => {
-    const W = 300
-    const H = 40
-    const topLeft = projectToStadiumPerimeter(90, 5, W, H)
-    const bottomLeft = projectToStadiumPerimeter(90, 35, W, H)
-    expect(topLeft.side).toBe('top')
-    expect(bottomLeft.side).toBe('bottom')
-
-    // Shortest delta from top-left to bottom-left is negative (counter-clockwise via left cap)
-    const leftDelta = shortestPerimeterDelta(topLeft.s, bottomLeft.s, topLeft.perimeter)
-    expect(leftDelta).toBeLessThan(0)
-    const leftMid = sampleStadiumPerimeter(topLeft.s + leftDelta * 0.5, W, H)
-    expect(leftMid.x).toBeLessThan(12)
-    expect(leftMid.y).toBeCloseTo(20, 0)
-    expect(Math.abs(leftMid.angleDeg - 270)).toBeLessThan(15)
-
-    // Shortest delta from top-right to bottom-right is positive (clockwise via right cap)
-    const topRight = projectToStadiumPerimeter(220, 5, W, H)
-    const bottomRight = projectToStadiumPerimeter(220, 35, W, H)
-    const rightDelta = shortestPerimeterDelta(topRight.s, bottomRight.s, topRight.perimeter)
-    expect(rightDelta).toBeGreaterThan(0)
-    const rightMid = sampleStadiumPerimeter(topRight.s + rightDelta * 0.5, W, H)
-    expect(rightMid.x).toBeGreaterThan(W - 12)
-    expect(rightMid.y).toBeCloseTo(20, 0)
-    expect(Math.abs(rightMid.angleDeg - 90)).toBeLessThan(15)
-
-    // ±2px hysteresis keeps previous side on tiny vertical jitter around H/2
-    expect(projectToStadiumPerimeter(150, 21.2, W, H, 'top').side).toBe('top')
-    expect(projectToStadiumPerimeter(150, 18.8, W, H, 'bottom').side).toBe('bottom')
-    expect(projectToStadiumPerimeter(150, 23, W, H, 'top').side).toBe('bottom')
-  })
-
-  it('snaps on first hover, orbits around the nearer cap, respects reduced motion, and cancels on leave', async () => {
-    let nowMs = 1000
-    const rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = []
-    let nextRafId = 1
-    vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      const id = nextRafId++
-      rafQueue.push({ id, cb })
-      return id
-    })
-    const cancelSpy = vi.fn((id: number) => {
-      const idx = rafQueue.findIndex((item) => item.id === id)
-      if (idx >= 0) rafQueue.splice(idx, 1)
-    })
-    vi.stubGlobal('cancelAnimationFrame', cancelSpy)
-    let reduced = false
-    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
-      matches: query.includes('prefers-reduced-motion') ? reduced : false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(() => false),
-    }) as unknown as MediaQueryList)
-
-    const targetRef = ref<HTMLElement | null>(null)
-    const enabledRef = ref(true)
-    const container = mount(() =>
-      h(
-        defineComponent({
-          setup() {
-            usePerimeterSweep(targetRef, enabledRef)
-            return () => h('button', { ref: targetRef, class: 'sweep-target' })
-          },
-        }),
-      ),
-    )
-    await nextTick()
-    const el = container.querySelector<HTMLElement>('.sweep-target')!
-    expect(el.hasAttribute('data-akari-perimeter-owned')).toBe(true)
-    el.getBoundingClientRect = () =>
-      ({
-        left: 100,
-        top: 50,
-        right: 400,
-        bottom: 90,
-        width: 300,
-        height: 40,
-        x: 100,
-        y: 50,
-        toJSON: () => ({}),
-      }) as DOMRect
-
-    const emitPointer = (type: string, x: number, y: number) => {
-      const ev = new Event(type) as PointerEvent
-      Object.defineProperties(ev, {
-        clientX: { value: x },
-        clientY: { value: y },
-        pointerType: { value: 'mouse' },
-      })
-      el.dispatchEvent(ev)
-    }
-
-    // First hover snaps immediately to top-left (lx=90, y=0, angle=0deg)
-    emitPointer('pointerenter', 190, 55)
-    expect(Number.parseFloat(el.style.getPropertyValue('--akari-sweep-x'))).toBeCloseTo(90, 1)
-    expect(Number.parseFloat(el.style.getPropertyValue('--akari-sweep-y'))).toBeCloseTo(0, 1)
-    expect(Number.parseFloat(el.style.getPropertyValue('--akari-sweep-angle'))).toBeCloseTo(0, 1)
-
-    // Move straight down to bottom-left -> orbits via the LEFT cap (x approaches 0, angle ~270deg)
-    emitPointer('pointermove', 190, 85)
-    const xs: number[] = []
-    let minX = Number.POSITIVE_INFINITY
-    let maxFrameJump = 0
-    let prevX = Number.parseFloat(el.style.getPropertyValue('--akari-sweep-x'))
-    let prevY = Number.parseFloat(el.style.getPropertyValue('--akari-sweep-y'))
-    let sawLeftCapAngle = false
-    for (let i = 0; i < 60 && rafQueue.length > 0; i += 1) {
-      nowMs += 16
-      const next = rafQueue.shift()!
-      next.cb(nowMs)
-      const x = Number.parseFloat(el.style.getPropertyValue('--akari-sweep-x'))
-      const y = Number.parseFloat(el.style.getPropertyValue('--akari-sweep-y'))
-      const angle = Number.parseFloat(el.style.getPropertyValue('--akari-sweep-angle'))
-      maxFrameJump = Math.max(maxFrameJump, Math.hypot(x - prevX, y - prevY))
-      prevX = x
-      prevY = y
-      xs.push(x)
-      if (x < minX) minX = x
-      if (x < 10 && Math.abs(angle - 270) < 35) sawLeftCapAngle = true
-    }
-    expect(xs.length).toBeGreaterThan(15)
-    expect(maxFrameJump).toBeLessThanOrEqual(480 * 0.016 + 0.5)
-    expect(minX).toBeLessThan(10)
-    expect(sawLeftCapAngle).toBe(true)
-    expect(Number.parseFloat(el.style.getPropertyValue('--akari-sweep-x'))).toBeCloseTo(90, 0)
-    expect(Number.parseFloat(el.style.getPropertyValue('--akari-sweep-y'))).toBeCloseTo(40, 0)
-
-    // Pointer leave cancels any pending rAF
-    emitPointer('pointermove', 190, 55)
-    expect(rafQueue.length).toBeGreaterThan(0)
-    emitPointer('pointerleave', 0, 0)
-    expect(cancelSpy).toHaveBeenCalled()
-
-    // Reduced motion snaps immediately without queuing rAF
-    reduced = true
-    emitPointer('pointerenter', 190, 55)
-    emitPointer('pointermove', 190, 85)
-    expect(rafQueue.length).toBe(0)
-    expect(Number.parseFloat(el.style.getPropertyValue('--akari-sweep-y'))).toBeCloseTo(40, 0)
   })
 })
