@@ -391,8 +391,9 @@ describe('dynamic theme-derived energy & pattern CSS contracts', () => {
       expect(lightSupports).toContain(`${token}:`)
       expect(darkSupports).toContain(`${token}:`)
     }
-    expect(lightSupports).toContain('min(0.25, calc(c * 1.85))')
-    expect(darkSupports).toContain('min(0.24, calc(c * 1.95))')
+    expect(lightSupports).toContain('min(0.175, calc(c * 1.32))')
+    expect(darkSupports).toContain('min(0.17, calc(c * 1.38))')
+    expect(supportsBlock).not.toMatch(/min\(0\.2[0-9]/)
     expect(darkSupports).toContain('calc(l - ')
     expect(darkSupports).not.toMatch(/clamp\(\s*0\.(?:75|76|77|78|79|80)\s*,/)
     expect(darkSupports).not.toMatch(/,\s*0\.8[5-8]\s*\)/)
