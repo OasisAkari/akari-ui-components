@@ -17,6 +17,7 @@ import '@m3e/icons/outlined/search'
 import { useComponentI18n, useUiVariant } from '../core'
 import { SEARCH_DOCK_VARIANTS } from './dock'
 import { SEARCH_LOCALES } from './i18n'
+import { usePerimeterSweep } from './usePerimeterSweep'
 import { useSearch } from './useSearch'
 
 const props = withDefaults(defineProps<SearchTriggerProps>(), {
@@ -38,6 +39,7 @@ const presetVariant = computed(() =>
 const isLuminous = computed(() => props.lit || presetVariant.value === 'luminous')
 const { isOpen, openSearch, setActiveTrigger, setTrigger } = search
 const trigger = ref<HTMLButtonElement | null>(null)
+usePerimeterSweep(trigger, isLuminous)
 
 const shortcutLabel = ref('⌘K')
 
@@ -458,11 +460,14 @@ onUnmounted(() => setTrigger(null, props.role))
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   --akari-light-soft: inherit;
+  --akari-sweep-x: inherit;
+  --akari-sweep-y: inherit;
+  --akari-sweep-angle: inherit;
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 164px;
-  height: 112cqh;
+  width: 216px;
+  height: 36px;
   transform: translate3d(-50%, -50%, 0);
   pointer-events: none;
   background-image:
@@ -471,19 +476,19 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, color-mix(in oklab, #ffffff 14%, var(--_prism-cyan)) 46%, transparent) 0%,
       color-mix(in oklab, var(--_prism-cyan) 32%, transparent) 34%,
       color-mix(in oklab, var(--_prism-mint) 16%, transparent) 66%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 34%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 46%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
       color-mix(in oklab, var(--_prism-gold) 26%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 18%, transparent) 44%,
-      transparent 88%
+      transparent 94%
     );
 }
 
@@ -496,36 +501,30 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, color-mix(in oklab, #ffffff 18%, var(--_prism-cyan)) 52%, transparent) 0%,
       color-mix(in oklab, var(--_prism-cyan) 36%, transparent) 34%,
       color-mix(in oklab, var(--_prism-mint) 20%, transparent) 66%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 38%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 24%, transparent) 46%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
       color-mix(in oklab, var(--_prism-gold) 30%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 20%, transparent) 44%,
-      transparent 88%
+      transparent 94%
     );
 }
 
 .akari-search-trigger[data-akari-lit-hover] .akari-search-trigger__laser-glow {
   left: 1.5px;
-  top: 0;
+  top: 1.5px;
   transform: translate3d(
-    calc(var(--akari-light-x, 0px) - 50%),
-    calc(
-      clamp(
-        1.5px,
-        50cqh + (var(--akari-light-y, 20px) + 1.5px - 50cqh) * 2,
-        100cqh - 1.5px
-      ) - 50%
-    ),
+    calc(var(--akari-sweep-x, var(--akari-light-x, 0px)) - 50%),
+    calc(var(--akari-sweep-y, var(--akari-light-y, 0px)) - 50%),
     0
-  );
+  ) rotate(var(--akari-sweep-angle, 0deg));
   will-change: transform;
 }
 
@@ -636,11 +635,14 @@ onUnmounted(() => setTrigger(null, props.role))
   --akari-light-x: inherit;
   --akari-light-y: inherit;
   --akari-light-soft: inherit;
+  --akari-sweep-x: inherit;
+  --akari-sweep-y: inherit;
+  --akari-sweep-angle: inherit;
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 156px;
-  height: calc(100cqh - 12px);
+  width: 204px;
+  height: 56px;
   transform: translate3d(-50%, -50%, 0);
   pointer-events: none;
   background-image:
@@ -649,21 +651,21 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-cyan) 30%, transparent) 0%,
       color-mix(in oklab, var(--_prism-cyan) 18%, transparent) 34%,
       color-mix(in oklab, var(--_prism-mint) 9%, transparent) 66%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 26%, transparent) 0%,
       color-mix(in oklab, var(--_prism-violet) 16%, transparent) 38%,
       color-mix(in oklab, var(--_prism-magenta) 8%, transparent) 68%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
       color-mix(in oklab, var(--_prism-gold) 22%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 38%,
       color-mix(in oklab, var(--_prism-violet) 5%, transparent) 72%,
-      transparent 88%
+      transparent 94%
     );
 }
 
@@ -676,38 +678,32 @@ onUnmounted(() => setTrigger(null, props.role))
       color-mix(in oklab, var(--_prism-cyan) 34%, transparent) 0%,
       color-mix(in oklab, var(--_prism-cyan) 22%, transparent) 34%,
       color-mix(in oklab, var(--_prism-mint) 11%, transparent) 66%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 30%, transparent) 0%,
       color-mix(in oklab, var(--_prism-violet) 19%, transparent) 38%,
       color-mix(in oklab, var(--_prism-magenta) 10%, transparent) 68%,
-      transparent 88%
+      transparent 94%
     ),
     radial-gradient(
       ellipse closest-side at 66% 50%,
       color-mix(in oklab, var(--_prism-gold) 26%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 16%, transparent) 38%,
       color-mix(in oklab, var(--_prism-violet) 6%, transparent) 72%,
-      transparent 88%
+      transparent 94%
     );
 }
 
 .akari-search-trigger[data-akari-lit-hover] .akari-search-trigger__field-glow {
   left: 19.5px;
-  top: 0;
+  top: 19.5px;
   transform: translate3d(
-    calc(var(--akari-light-x, 0px) - 50%),
-    calc(
-      clamp(
-        19.5px,
-        50cqh + (var(--akari-light-y, 20px) + 19.5px - 50cqh) * 2,
-        100cqh - 19.5px
-      ) - 50%
-    ),
+    calc(var(--akari-sweep-x, var(--akari-light-x, 0px)) - 50%),
+    calc(var(--akari-sweep-y, var(--akari-light-y, 0px)) - 50%),
     0
-  );
+  ) rotate(var(--akari-sweep-angle, 0deg));
   will-change: transform;
 }
 
