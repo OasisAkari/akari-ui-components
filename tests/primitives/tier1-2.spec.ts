@@ -204,6 +204,86 @@ describe('LoadingBar', () => {
     app.unmount()
     host.remove()
   })
+
+  it('supports luminous variant, fullscreen laser field stage, fade-tail cleanup, and oklab hygiene', async () => {
+    vi.useFakeTimers()
+    try {
+      const presetHtml = await renderToString(
+        createSSRApp(
+          defineComponent({
+            setup() {
+              provideUiVariants({ LoadingBar: { type: 'luminous', laserField: true } })
+              return () =>
+                h(
+                  defineComponent({
+                    render: () => h(LoadingBar, { progress: 0.64, visible: true }),
+                  }),
+                )
+            },
+          }),
+        ),
+      )
+      expect(presetHtml).toContain('data-type="luminous"')
+      expect(presetHtml).toContain('data-laser-field')
+      expect(presetHtml).toContain('data-flowing')
+      expect(presetHtml).toContain('akari-loading-bar__field')
+      expect(presetHtml).toContain('akari-loading-bar__aura-stage')
+      expect(presetHtml).toContain('akari-loading-bar__dot-mask')
+      expect(presetHtml).toContain('akari-loading-bar__laser--a')
+      expect(presetHtml).toContain('akari-loading-bar__laser--b')
+      expect(presetHtml).toContain('akari-loading-bar__laser--c')
+      expect(presetHtml).toContain('akari-loading-bar__comet-rail')
+
+      const visible = ref(true)
+      const progress = ref(0.35)
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const app = createApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ LoadingBar: { type: 'luminous', laserField: true } })
+            return () =>
+              h(
+                defineComponent({
+                  render: () =>
+                    h(LoadingBar, {
+                      progress: progress.value,
+                      visible: visible.value,
+                    }),
+                }),
+              )
+          },
+        }),
+      )
+      app.mount(host)
+      const bar = host.querySelector<HTMLElement>('.akari-loading-bar')!
+      expect(bar.firstElementChild?.classList.contains('akari-loading-bar__indicator')).toBe(true)
+      expect(bar.hasAttribute('data-visible')).toBe(true)
+      expect(bar.hasAttribute('data-flowing')).toBe(true)
+
+      progress.value = 1
+      visible.value = false
+      await nextTick()
+      expect(bar.hasAttribute('data-visible')).toBe(false)
+      // Flow tail holds laser field mounted during completion fade-out
+      expect(bar.hasAttribute('data-flowing')).toBe(true)
+
+      vi.advanceTimersByTime(760)
+      await nextTick()
+      expect(bar.hasAttribute('data-flowing')).toBe(false)
+
+      app.unmount()
+      host.remove()
+
+      const src = readFileSync(resolve(process.cwd(), 'src/primitives/LoadingBar.vue'), 'utf8')
+      expect(src).not.toMatch(/color-mix\(\s*in\s+srgb/i)
+      expect(src).toContain('@media (prefers-reduced-motion: reduce)')
+      expect(src).toContain('@media (forced-colors: active)')
+      expect(src).toContain(':root[data-akari-vt-capturing] .akari-loading-bar')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('SocialIcon', () => {

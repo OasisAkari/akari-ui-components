@@ -24,6 +24,8 @@ export {
 export {
   default as LoadingBar,
   type LoadingBarProps,
+  type LoadingBarScope,
+  type LoadingBarType,
 } from './LoadingBar.vue'
 export {
   default as SocialIcon,
