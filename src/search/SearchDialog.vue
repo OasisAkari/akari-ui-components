@@ -2675,31 +2675,31 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 224px;
+  width: 332px;
   height: 56px;
   transform: translate3d(-50%, -50%, 0);
   pointer-events: none;
   background-image:
     radial-gradient(
-      ellipse closest-side at 34% 50%,
+      ellipse closest-side at 30% 50%,
       color-mix(in oklab, var(--_prism-cyan) 30%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 18%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 9%, transparent) 66%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-cyan) 18%, transparent) 40%,
+      color-mix(in oklab, var(--_prism-mint) 9%, transparent) 74%,
+      transparent 96%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 26%, transparent) 0%,
       color-mix(in oklab, var(--_prism-violet) 16%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-magenta) 8%, transparent) 68%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-magenta) 8%, transparent) 76%,
+      transparent 96%
     ),
     radial-gradient(
-      ellipse closest-side at 66% 50%,
+      ellipse closest-side at 70% 50%,
       color-mix(in oklab, var(--_prism-gold) 22%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-violet) 5%, transparent) 72%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-violet) 5%, transparent) 78%,
+      transparent 96%
     );
 }
 
@@ -2708,25 +2708,25 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   .akari-search-dialog__bar-field-glow {
   background-image:
     radial-gradient(
-      ellipse closest-side at 34% 50%,
+      ellipse closest-side at 30% 50%,
       color-mix(in oklab, var(--_prism-cyan) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 22%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 11%, transparent) 66%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-cyan) 22%, transparent) 40%,
+      color-mix(in oklab, var(--_prism-mint) 11%, transparent) 74%,
+      transparent 96%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 30%, transparent) 0%,
       color-mix(in oklab, var(--_prism-violet) 19%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-magenta) 10%, transparent) 68%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-magenta) 10%, transparent) 76%,
+      transparent 96%
     ),
     radial-gradient(
-      ellipse closest-side at 66% 50%,
+      ellipse closest-side at 70% 50%,
       color-mix(in oklab, var(--_prism-gold) 26%, transparent) 0%,
       color-mix(in oklab, var(--_prism-magenta) 16%, transparent) 38%,
-      color-mix(in oklab, var(--_prism-violet) 6%, transparent) 72%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-violet) 6%, transparent) 78%,
+      transparent 96%
     );
 }
 
@@ -2794,29 +2794,29 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 240px;
+  width: 356px;
   height: 36px;
   transform: translate3d(-50%, -50%, 0);
   pointer-events: none;
   background-image:
     radial-gradient(
-      ellipse closest-side at 34% 50%,
+      ellipse closest-side at 30% 50%,
       color-mix(in oklab, color-mix(in oklab, #ffffff 14%, var(--_prism-cyan)) 46%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 32%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 16%, transparent) 66%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-cyan) 32%, transparent) 40%,
+      color-mix(in oklab, var(--_prism-mint) 16%, transparent) 74%,
+      transparent 96%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 34%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 46%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-magenta) 22%, transparent) 54%,
+      transparent 96%
     ),
     radial-gradient(
-      ellipse closest-side at 66% 50%,
+      ellipse closest-side at 70% 50%,
       color-mix(in oklab, var(--_prism-gold) 26%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 18%, transparent) 44%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-magenta) 18%, transparent) 52%,
+      transparent 96%
     );
 }
 
@@ -2825,23 +2825,23 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   .akari-search-dialog__bar-ring-glow {
   background-image:
     radial-gradient(
-      ellipse closest-side at 34% 50%,
+      ellipse closest-side at 30% 50%,
       color-mix(in oklab, color-mix(in oklab, #ffffff 18%, var(--_prism-cyan)) 52%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-cyan) 36%, transparent) 34%,
-      color-mix(in oklab, var(--_prism-mint) 20%, transparent) 66%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-cyan) 36%, transparent) 40%,
+      color-mix(in oklab, var(--_prism-mint) 20%, transparent) 74%,
+      transparent 96%
     ),
     radial-gradient(
       ellipse closest-side at 50% 50%,
       color-mix(in oklab, var(--_prism-violet) 38%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 24%, transparent) 46%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-magenta) 24%, transparent) 54%,
+      transparent 96%
     ),
     radial-gradient(
-      ellipse closest-side at 66% 50%,
+      ellipse closest-side at 70% 50%,
       color-mix(in oklab, var(--_prism-gold) 30%, transparent) 0%,
-      color-mix(in oklab, var(--_prism-magenta) 20%, transparent) 44%,
-      transparent 94%
+      color-mix(in oklab, var(--_prism-magenta) 20%, transparent) 52%,
+      transparent 96%
     );
 }
 
