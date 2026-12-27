@@ -1820,6 +1820,68 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(layerCount).toBe(4)
   })
 
+  it('hands off atomically on landing without double-paint fade and matches luminous icon/kbd tokens', async () => {
+    const layerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+    const triggerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchTrigger.vue'),
+      'utf8',
+    )
+
+    const fadingBlock = layerSrc.match(/\.akari-search-dock\[data-fading\]\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(fadingBlock).toContain('opacity: 0;')
+    expect(fadingBlock).toContain('visibility: hidden;')
+    expect(fadingBlock).toContain('pointer-events: none;')
+    expect(fadingBlock).toContain('transition: none;')
+
+    // Luminous leaving icon and kbd tokens match SearchTrigger resting state in light and dark mode.
+    for (const token of [
+      'color-mix(in oklab, var(--_prism-violet) 72%, var(--md-sys-color-on-surface))',
+      'color-mix(in oklab, var(--_prism-cyan) 62%, var(--md-sys-color-on-surface))',
+      'color-mix(in oklab, var(--_prism-violet) 22%, transparent)',
+      'color-mix(in oklab, var(--_prism-violet) 10%, var(--md-sys-color-surface-container-lowest, #fff) 40%)',
+      'color-mix(in oklab, var(--_prism-violet) 42%, var(--md-sys-color-on-surface-variant))',
+      'color-mix(in oklab, var(--_prism-cyan) 24%, transparent)',
+      'color-mix(in oklab, var(--_prism-violet) 18%, transparent)',
+      'color-mix(in oklab, var(--_prism-cyan) 36%, var(--md-sys-color-on-surface))',
+    ]) {
+      expect(triggerSrc, `SearchTrigger missing ${token}`).toContain(token)
+      expect(layerSrc, `SearchDockLayer missing ${token}`).toContain(token)
+    }
+
+    // During return flight landing, homeBtn snaps slot instantaneously on the exact tick data-fading is set.
+    vi.useFakeTimers()
+    stubMotionEnv()
+    const showDock = ref(true)
+    const { homeBtn, layerField, dockApi } = await parkDock(showDock, {
+      dockVariant: 'luminous',
+      variants: { SearchDock: { variant: 'luminous' } },
+    })
+    expect(dockApi.active.value).toBe(true)
+
+    showDock.value = false
+    let enteredFade = false
+    for (let step = 0; step < 60; step += 1) {
+      await vi.advanceTimersByTimeAsync(16)
+      await flushMicrotasks()
+      if (layerField.hasAttribute('data-fading')) {
+        enteredFade = true
+        break
+      }
+    }
+    expect(enteredFade).toBe(true)
+    expect(homeBtn.hasAttribute('data-dock-hidden')).toBe(false)
+    expect(homeBtn.hasAttribute('data-dock-slot-away')).toBe(false)
+    expect(homeBtn.hasAttribute('data-dock-slot-instant')).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(200)
+    await flushMicrotasks()
+    expect(dockApi.active.value).toBe(false)
+    expect(homeBtn.hasAttribute('data-dock-slot-instant')).toBe(false)
+  })
+
   it('latches SearchDialog luminous surface and data-akari-lit on panel and bar until close finishes', async () => {
     vi.useFakeTimers()
     stubMotionEnv()

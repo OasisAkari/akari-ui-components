@@ -110,14 +110,15 @@ onUnmounted(() => dock?.setDockElement(null))
 }
 
 /*
- * The fade starts only after the copy has landed on the app bar button,
- * with the real button already visible underneath. A short cross-fade
- * avoids both a mid-flight disappearance and a last-frame pop.
+ * Hand off atomically once the copy lands on the app bar button: hiding the
+ * copy on the exact frame the real button reveals avoids a 200ms double-paint
+ * overlap where translucent shadows, borders, and anti-aliased glyphs flash.
  */
 .akari-search-dock[data-fading] {
   opacity: 0;
-  transition: opacity
-    var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1));
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
 }
 
 .akari-search-dock :deep(.akari-search-trigger) {
@@ -835,6 +836,32 @@ onUnmounted(() => dock?.setDockElement(null))
     inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
     0 4px 16px -6px color-mix(in oklab, var(--_prism-violet) 14%, #000000 18%),
     0 2px 10px -5px color-mix(in oklab, var(--_prism-cyan) 12%, transparent);
+}
+
+.akari-search-dock[data-variant='luminous'][data-leaving]
+  :deep(.akari-search-trigger m3e-icon) {
+  color: color-mix(in oklab, var(--_prism-violet) 72%, var(--md-sys-color-on-surface));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dock[data-variant='luminous'][data-leaving]
+  :deep(.akari-search-trigger m3e-icon) {
+  color: color-mix(in oklab, var(--_prism-cyan) 62%, var(--md-sys-color-on-surface));
+}
+
+.akari-search-dock[data-variant='luminous'][data-leaving]
+  :deep(.akari-search-trigger__kbd) {
+  border-color: color-mix(in oklab, var(--_prism-violet) 22%, transparent);
+  background: color-mix(in oklab, var(--_prism-violet) 10%, var(--md-sys-color-surface-container-lowest, #fff) 40%);
+  color: color-mix(in oklab, var(--_prism-violet) 42%, var(--md-sys-color-on-surface-variant));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-search-dock[data-variant='luminous'][data-leaving]
+  :deep(.akari-search-trigger__kbd) {
+  border-color: color-mix(in oklab, var(--_prism-cyan) 24%, transparent);
+  background: color-mix(in oklab, var(--_prism-violet) 18%, transparent);
+  color: color-mix(in oklab, var(--_prism-cyan) 36%, var(--md-sys-color-on-surface));
 }
 
 @media (max-width: 767px) {

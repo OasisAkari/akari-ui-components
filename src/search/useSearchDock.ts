@@ -843,11 +843,11 @@ export function provideSearchDock(
     const element = dockElement
     if (!element || !leaving.value) return
 
+    setHomeSlot(true, true)
     element.setAttribute('data-fading', '')
-    setHomeSlot(true)
     hideHome(false)
     search.setActiveTrigger('home')
-    fadeTimer = window.setTimeout(() => finishLeave(), 260)
+    fadeTimer = window.setTimeout(() => finishLeave(), 120)
   }
 
   function finishLeave(instantSlot = false): void {
