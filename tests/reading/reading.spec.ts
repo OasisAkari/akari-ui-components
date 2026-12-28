@@ -1156,4 +1156,157 @@ describe('ReadingFabs', () => {
     app.unmount()
     host.remove()
   })
+
+  it('supports luminous variant via prop and preset and obeys CSS hygiene', async () => {
+    const direct = await renderToString(
+      createSSRApp(
+        defineComponent({
+          render: () => h(ReadingFabs, { type: 'luminous' }),
+        }),
+      ),
+    )
+    expect(direct).toContain('data-type="luminous"')
+    expect(direct).toContain('data-akari-energy')
+
+    const preset = await renderToString(
+      createSSRApp(
+        defineComponent({
+          setup() {
+            provideUiVariants({ ReadingFabs: { type: 'luminous' } })
+            return () =>
+              h(
+                defineComponent({
+                  render: () => h(ReadingFabs),
+                }),
+              )
+          },
+        }),
+      ),
+    )
+    expect(preset).toContain('data-type="luminous"')
+    expect(preset).toContain('data-akari-energy')
+
+    const source = readFileSync(resolve(process.cwd(), 'src/reading/ReadingFabs.vue'), 'utf-8')
+    const luminousCss = source.slice(source.indexOf(".akari-fabs[data-type='luminous']"))
+    expect(luminousCss).toContain('color-mix(')
+    expect(luminousCss).toContain('in oklab')
+    expect(luminousCss).not.toContain('in srgb')
+    expect(luminousCss).not.toContain('!important')
+    expect(luminousCss).not.toMatch(/:is\([^)]*::(?:before|after)/)
+  })
+})
+
+describe('decoupled hero layouts and textless mode', () => {
+  it('parses layout, hideText/text:false, align, scrim, and height in resolveHero while keeping unset keys omitted', () => {
+    const plain = resolveHero({ hero: '/a.png' }, 'en-US')!
+    expect('layout' in plain).toBe(false)
+    expect('hideText' in plain).toBe(false)
+    expect('align' in plain).toBe(false)
+    expect('scrim' in plain).toBe(false)
+    expect('height' in plain).toBe(false)
+
+    const fullBleed = resolveHero(
+      {
+        hero: {
+          image: '/hero.png',
+          layout: 'full-bleed',
+          align: 'center',
+          scrim: 'dark',
+          height: '420px',
+          text: false,
+        },
+      },
+      'en-US',
+    )!
+    expect(fullBleed.layout).toBe('full-bleed')
+    expect(fullBleed.align).toBe('center')
+    expect(fullBleed.scrim).toBe('dark')
+    expect(fullBleed.height).toBe('420px')
+    expect(fullBleed.hideText).toBe(true)
+
+    const imageOnly = resolveHero(
+      { hero: { image: '/only.png', type: 'image-only', text: true } },
+      'en-US',
+    )!
+    expect(imageOnly.layout).toBe('image-only')
+    expect(imageOnly.hideText).toBe(true)
+
+    const ignoreAurora = resolveHero(
+      { hero: { image: '/aurora.png', type: 'aurora' } },
+      'en-US',
+    )!
+    expect('layout' in ignoreAurora).toBe(false)
+    expect('hideText' in ignoreAurora).toBe(false)
+  })
+
+  it('renders aurora decoupled from layout, suppresses text lit/hero-plate on full-bleed & textless, and obeys CSS hygiene', async () => {
+    const hero = resolveHero(
+      { hero: { image: '/h.png', alt: 'Art', pattern: 'dots' } },
+      'en-US',
+    )!
+
+    for (const layout of ['split', 'split-reverse', 'banner', 'full-bleed', 'minimal', 'image-only'] as const) {
+      const html = await renderToString(
+        createSSRApp(
+          defineComponent({
+            render: () =>
+              h(PageHero, {
+                hero,
+                title: `Hero ${layout}`,
+                type: 'aurora',
+                layout,
+                align: layout === 'full-bleed' ? 'center' : undefined,
+                scrim: layout === 'full-bleed' ? 'dark' : undefined,
+                height: layout === 'image-only' ? '360px' : undefined,
+              }),
+          }),
+        ),
+      )
+      expect(html).toContain('data-type="aurora"')
+      expect(html).toContain('data-akari-energy')
+      expect(html).toContain(`data-hero-layout="${layout}"`)
+      if (layout === 'full-bleed') {
+        expect(html).toContain('data-hero-align="center"')
+        expect(html).toContain('data-hero-scrim="dark"')
+        expect(html).not.toMatch(/class="akari-page-hero__text"[^>]*data-akari-lit="custom"/)
+      }
+      if (layout === 'image-only') {
+        expect(html).toContain('data-hero-textless')
+        expect(html).toContain('--akari-hero-height:360px')
+        expect(html).not.toMatch(/class="akari-page-hero__text"[^>]*data-akari-lit="custom"/)
+      }
+    }
+
+    const registry = createSharedAnchorRegistry()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    cleanups.push(() => host.remove())
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          return () =>
+            h(PageHero, {
+              hero,
+              title: 'Textless Aurora',
+              type: 'aurora',
+              layout: 'full-bleed',
+              hideText: true,
+              sharedId: 'hero-textless',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    expect(registry.getById('hero-textless').some((e) => e.slot === 'hero-plate')).toBe(false)
+    app.unmount()
+
+    const source = readFileSync(resolve(process.cwd(), 'src/reading/PageHero.vue'), 'utf-8')
+    const layoutCss = source.slice(source.indexOf('/* -------------------------------------------------------------------------\n * Decoupled hero layout variants'))
+    expect(layoutCss).not.toContain('in srgb')
+    expect(layoutCss).not.toContain('!important')
+    expect(layoutCss).not.toMatch(/:is\([^)]*::(?:before|after)/)
+  })
 })

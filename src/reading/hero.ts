@@ -1,5 +1,39 @@
 export type AkariHeroFit = 'cover' | 'contain'
 
+export type AkariHeroLayout =
+  | 'split'
+  | 'split-reverse'
+  | 'banner'
+  | 'full-bleed'
+  | 'minimal'
+  | 'image-only'
+
+export type AkariHeroAlign = 'start' | 'center' | 'end'
+
+export type AkariHeroScrim = 'auto' | 'dark' | 'light' | 'none'
+
+export const HERO_LAYOUTS = [
+  'split',
+  'split-reverse',
+  'banner',
+  'full-bleed',
+  'minimal',
+  'image-only',
+] as const satisfies readonly AkariHeroLayout[]
+
+export const HERO_ALIGNS = [
+  'start',
+  'center',
+  'end',
+] as const satisfies readonly AkariHeroAlign[]
+
+export const HERO_SCRIMS = [
+  'auto',
+  'dark',
+  'light',
+  'none',
+] as const satisfies readonly AkariHeroScrim[]
+
 export type AkariHeroPattern =
   | 'dots'
   | 'grid'
@@ -36,6 +70,16 @@ export interface ResolvedHero {
   backdrop?: string | false
   /** Extra props forwarded to the registered hero backdrop component. */
   backdropProps?: Record<string, unknown>
+  /** Decoupled geometry layout (`split`, `split-reverse`, `banner`, `full-bleed`, `minimal`, `image-only`). */
+  layout?: AkariHeroLayout
+  /** Hide visible text overlay while keeping an accessible screen-reader heading. */
+  hideText?: boolean
+  /** Horizontal alignment of the hero text block. */
+  align?: AkariHeroAlign
+  /** Readability scrim mode for `full-bleed` heroes. */
+  scrim?: AkariHeroScrim
+  /** Custom minimum height CSS length for `banner`, `full-bleed`, or textless heroes. */
+  height?: string
 }
 
 /** The patterns a page picks from when its metadata names none. */
@@ -153,6 +197,40 @@ export function resolveHero(
     ? { ...config.backdropProps }
     : undefined
 
+  const rawLayout = config.layout
+  const rawType = config.type
+  const layout: AkariHeroLayout | undefined =
+    typeof rawLayout === 'string' &&
+    (HERO_LAYOUTS as readonly string[]).includes(rawLayout)
+      ? (rawLayout as AkariHeroLayout)
+      : typeof rawType === 'string' &&
+          (HERO_LAYOUTS as readonly string[]).includes(rawType)
+        ? (rawType as AkariHeroLayout)
+        : undefined
+
+  let hideText: boolean | undefined
+  if (config.text === false || config.hideText === true) {
+    hideText = true
+  } else if (config.text === true || config.hideText === false) {
+    hideText = layout === 'image-only' ? true : false
+  } else if (layout === 'image-only') {
+    hideText = true
+  }
+
+  const align: AkariHeroAlign | undefined =
+    typeof config.align === 'string' &&
+    (HERO_ALIGNS as readonly string[]).includes(config.align)
+      ? (config.align as AkariHeroAlign)
+      : undefined
+
+  const scrim: AkariHeroScrim | undefined =
+    typeof config.scrim === 'string' &&
+    (HERO_SCRIMS as readonly string[]).includes(config.scrim)
+      ? (config.scrim as AkariHeroScrim)
+      : undefined
+
+  const height = text(config.height)
+
   return {
     src: src ?? '',
     darkSrc: darkSrc && darkSrc !== src ? darkSrc : undefined,
@@ -174,6 +252,11 @@ export function resolveHero(
         : 'auto',
     ...(backdrop !== undefined ? { backdrop } : {}),
     ...(backdropProps ? { backdropProps } : {}),
+    ...(layout ? { layout } : {}),
+    ...(hideText !== undefined ? { hideText } : {}),
+    ...(align ? { align } : {}),
+    ...(scrim ? { scrim } : {}),
+    ...(height ? { height } : {}),
   }
 }
 

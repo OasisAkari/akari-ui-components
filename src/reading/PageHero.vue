@@ -1,6 +1,12 @@
 <script lang="ts">
 import type { AkariMediaMeta } from '../core'
-import type { AkariHeroPatternName, ResolvedHero } from './hero'
+import type {
+  AkariHeroAlign,
+  AkariHeroLayout,
+  AkariHeroPatternName,
+  AkariHeroScrim,
+  ResolvedHero,
+} from './hero'
 
 export type PageHeroType = 'split' | 'banner' | 'minimal' | 'aurora'
 
@@ -10,6 +16,11 @@ export interface PageHeroProps {
   scheme?: 'light' | 'dark'
   pattern?: AkariHeroPatternName | null
   type?: PageHeroType
+  layout?: AkariHeroLayout
+  hideText?: boolean
+  align?: AkariHeroAlign
+  scrim?: AkariHeroScrim
+  height?: string
   backdrop?: string | false
   backdropProps?: Record<string, unknown>
   embedded?: boolean
@@ -25,13 +36,27 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } 
 import '@m3e/web/loading-indicator'
 import { useHeroBackdrops, useUiContext, useUiVariant } from '../core'
 import { useSharedAnchor } from '../motion'
-import { heroImageHref, sampleImageDominantColor } from './hero'
+import {
+  HERO_ALIGNS,
+  HERO_LAYOUTS,
+  HERO_SCRIMS,
+  heroImageHref,
+  sampleImageDominantColor,
+} from './hero'
 
 const PAGE_HERO_TYPES: readonly PageHeroType[] = ['split', 'banner', 'minimal', 'aurora']
+const PAGE_HERO_LAYOUT_OPTIONS: readonly (AkariHeroLayout | '')[] = ['', ...HERO_LAYOUTS]
+const PAGE_HERO_ALIGN_OPTIONS: readonly (AkariHeroAlign | '')[] = ['', ...HERO_ALIGNS]
+const PAGE_HERO_SCRIM_OPTIONS: readonly (AkariHeroScrim | '')[] = ['', ...HERO_SCRIMS]
 
 const props = withDefaults(defineProps<PageHeroProps>(), {
   scheme: undefined,
   pattern: undefined,
+  layout: undefined,
+  hideText: undefined,
+  align: undefined,
+  scrim: undefined,
+  height: undefined,
   backdrop: undefined,
   backdropProps: undefined,
   embedded: false,
@@ -51,13 +76,68 @@ const resolvedVariant = useUiVariant(
     get type() {
       return props.type
     },
+    get layout(): AkariHeroLayout | '' | undefined {
+      return props.layout
+    },
+    get align(): AkariHeroAlign | '' | undefined {
+      return props.align
+    },
+    get scrim(): AkariHeroScrim | '' | undefined {
+      return props.scrim
+    },
     get backdrop() {
       return props.backdrop !== undefined ? props.backdrop : props.hero.backdrop
     },
   },
-  { type: 'split', backdrop: '' as string | false },
-  { type: PAGE_HERO_TYPES },
+  {
+    type: 'split',
+    layout: '' as AkariHeroLayout | '',
+    align: '' as AkariHeroAlign | '',
+    scrim: '' as AkariHeroScrim | '',
+    backdrop: '' as string | false,
+  },
+  {
+    type: PAGE_HERO_TYPES,
+    layout: PAGE_HERO_LAYOUT_OPTIONS,
+    align: PAGE_HERO_ALIGN_OPTIONS,
+    scrim: PAGE_HERO_SCRIM_OPTIONS,
+  },
 )
+
+const effectiveLayout = computed<AkariHeroLayout | undefined>(() => {
+  if (props.layout) return props.layout
+  if (props.hero.layout) return props.hero.layout
+  if (resolvedVariant.value.layout) return resolvedVariant.value.layout
+  return undefined
+})
+
+const isTextless = computed<boolean>(() => {
+  if (props.hideText !== undefined) return props.hideText
+  if (props.hero.hideText !== undefined) return props.hero.hideText
+  return effectiveLayout.value === 'image-only'
+})
+
+const effectiveAlign = computed<AkariHeroAlign | undefined>(() => {
+  if (props.align) return props.align
+  if (props.hero.align) return props.hero.align
+  if (resolvedVariant.value.align) return resolvedVariant.value.align
+  return undefined
+})
+
+const effectiveScrim = computed<AkariHeroScrim | undefined>(() => {
+  if (props.scrim) return props.scrim
+  if (props.hero.scrim) return props.hero.scrim
+  if (resolvedVariant.value.scrim) return resolvedVariant.value.scrim
+  return undefined
+})
+
+const effectiveHeight = computed<string | undefined>(() => {
+  const fromProp = props.height?.trim()
+  if (fromProp) return fromProp
+  const fromHero = props.hero.height?.trim()
+  if (fromHero) return fromHero
+  return undefined
+})
 
 const resolveUrl = computed(
   () => props.resolveImageUrl ?? uiContext.value.resolveUrl,
@@ -79,7 +159,13 @@ const heroPlateAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'hero-plate',
   kind: 'box',
-  enabled: () => Boolean(anchorsEnabled.value && resolvedVariant.value.type !== 'minimal'),
+  enabled: () =>
+    Boolean(
+      anchorsEnabled.value &&
+        resolvedVariant.value.type !== 'minimal' &&
+        effectiveLayout.value !== 'minimal' &&
+        !isTextless.value,
+    ),
 })
 const eyebrowAnchor = useSharedAnchor({
   id: anchorId,
@@ -196,11 +282,16 @@ const resolvedHeroSeedColor = computed<string | null>(() => {
   return null
 })
 
-const heroRootStyle = computed(() =>
-  resolvedHeroSeedColor.value
-    ? { '--akari-media-color': resolvedHeroSeedColor.value }
-    : undefined,
-)
+const heroRootStyle = computed<Record<string, string> | undefined>(() => {
+  const style: Record<string, string> = {}
+  if (resolvedHeroSeedColor.value) {
+    style['--akari-media-color'] = resolvedHeroSeedColor.value
+  }
+  if (effectiveHeight.value) {
+    style['--akari-hero-height'] = effectiveHeight.value
+  }
+  return Object.keys(style).length ? style : undefined
+})
 
 const overlayStyle = computed(() =>
   resolvedHeroSeedColor.value
@@ -305,6 +396,10 @@ watch([src, darkSrc], async () => {
     class="akari-page-hero"
     :class="{ 'akari-page-hero--no-media': !hasMedia }"
     :data-type="resolvedVariant.type"
+    :data-hero-layout="effectiveLayout"
+    :data-hero-textless="isTextless ? '' : undefined"
+    :data-hero-align="effectiveAlign"
+    :data-hero-scrim="effectiveScrim"
     :data-scheme="scheme"
     :data-embedded="props.embedded ? 'true' : undefined"
     :data-has-backdrop="hasBackdrop ? 'true' : undefined"
@@ -315,7 +410,7 @@ watch([src, darkSrc], async () => {
     <div
       class="akari-page-hero__text"
       data-akari-backdrop-host
-      :data-akari-lit="(effectivePattern || resolvedVariant.type === 'aurora') ? 'custom' : undefined"
+      :data-akari-lit="(effectivePattern || resolvedVariant.type === 'aurora') && !isTextless && effectiveLayout !== 'full-bleed' ? 'custom' : undefined"
     >
       <div :ref="setHeroPlateRef" class="akari-page-hero__text-plate" aria-hidden="true">
         <slot
@@ -1632,6 +1727,648 @@ watch([src, darkSrc], async () => {
   display: none;
 }
 
+/* -------------------------------------------------------------------------
+ * Decoupled hero layout variants (compatible with `aurora` & standard types)
+ * ------------------------------------------------------------------------- */
+.akari-page-hero[data-hero-align='center'] > .akari-page-hero__text {
+  align-items: center;
+  text-align: center;
+}
+
+.akari-page-hero[data-hero-align='center'] > .akari-page-hero__text .akari-page-hero__actions {
+  justify-content: center;
+}
+
+.akari-page-hero[data-hero-align='end'] > .akari-page-hero__text {
+  align-items: flex-end;
+  text-align: end;
+}
+
+.akari-page-hero[data-hero-align='end'] > .akari-page-hero__text .akari-page-hero__actions {
+  justify-content: flex-end;
+}
+
+@media (min-width: 840px) {
+  .akari-page-hero[data-hero-layout='split-reverse']:not(.akari-page-hero--no-media) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .akari-page-hero[data-hero-layout='split-reverse']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .akari-page-hero[data-hero-layout='split-reverse']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.akari-page-hero[data-hero-layout='banner'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+}
+
+.akari-page-hero[data-hero-layout='banner'] > .akari-page-hero__text {
+  min-height: clamp(160px, 20cqi, 240px);
+  padding: clamp(24px, 3.6cqi, 44px);
+}
+
+.akari-page-hero[data-hero-layout='banner'] > .akari-page-hero__media {
+  min-height: var(--akari-hero-height, clamp(240px, 34cqi, 400px));
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(var(--akari-hero-height, clamp(300px, 38cqi, 460px)), auto);
+  grid-auto-rows: auto;
+  gap: 0;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__media {
+  grid-area: 1 / 1;
+  z-index: 1;
+  min-height: 100%;
+  border-radius: calc(var(--_radius) - var(--_inset));
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text {
+  grid-area: 1 / 1;
+  z-index: 2;
+  justify-content: flex-end;
+  align-items: flex-start;
+  min-height: 100%;
+  padding: clamp(28px, 4.5cqi, 52px);
+  border-radius: calc(var(--_radius) - var(--_inset));
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  pointer-events: none;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='end']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text {
+  justify-content: flex-end;
+  align-items: flex-end;
+  text-align: end;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > :is(.akari-page-hero__date, .akari-page-hero__title, .akari-page-hero__tagline, .akari-page-hero__actions) {
+  position: relative;
+  z-index: 1;
+  max-inline-size: min(64ch, 100%);
+  pointer-events: auto;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text::before,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]::before {
+  content: none;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate
+  > :is(.akari-page-hero__backdrop, .akari-page-hero__pattern, .akari-page-hero__light) {
+  display: none;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate {
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: linear-gradient(
+    to top,
+    color-mix(
+      in oklab,
+      var(--md-sys-color-surface-container-low, #f7f2fa) 88%,
+      transparent
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--md-sys-color-surface-container-low, #f7f2fa) 62%,
+      transparent
+    ) 38%,
+    color-mix(
+      in oklab,
+      var(--md-sys-color-surface-container-low, #f7f2fa) 16%,
+      transparent
+    ) 72%,
+    transparent 100%
+  );
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__title {
+  text-shadow: 0 1px 16px
+    color-mix(
+      in oklab,
+      var(--md-sys-color-surface-container-low, #ffffff) 65%,
+      transparent
+    );
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__tagline {
+  color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #1d1b20) 86%,
+    var(--md-sys-color-on-surface-variant, #49454f)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate {
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, #0c0a12 82%, var(--akari-energy-base, #000) 8%) 0%,
+    color-mix(in oklab, #0c0a12 52%, transparent) 42%,
+    color-mix(in oklab, #0c0a12 12%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text {
+  color: #f8f6fc;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__date,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__date {
+  color: color-mix(in oklab, #f8f6fc 92%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__title,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__title {
+  text-shadow: 0 2px 18px color-mix(in oklab, #000000 52%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__tagline,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__tagline {
+  color: color-mix(in oklab, #f8f6fc 84%, transparent);
+  text-shadow: 0 1px 12px color-mix(in oklab, #000000 48%, transparent);
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate {
+  background-image: radial-gradient(
+    ellipse 78% 72% at 50% 50%,
+    color-mix(
+      in oklab,
+      var(--md-sys-color-surface-container-low, #f7f2fa) 84%,
+      transparent
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--md-sys-color-surface-container-low, #f7f2fa) 48%,
+      transparent
+    ) 54%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background-image: radial-gradient(
+    ellipse 78% 72% at 50% 50%,
+    color-mix(in oklab, #0c0a12 74%, var(--akari-energy-base, #000) 8%) 0%,
+    color-mix(in oklab, #0c0a12 38%, transparent) 58%,
+    transparent 100%
+  );
+}
+
+/* Forced scrim="dark" */
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, #0c0a12 84%, var(--akari-energy-base, #000) 8%) 0%,
+    color-mix(in oklab, #0c0a12 54%, transparent) 42%,
+    color-mix(in oklab, #0c0a12 14%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background-image: radial-gradient(
+    ellipse 78% 72% at 50% 50%,
+    color-mix(in oklab, #0c0a12 76%, var(--akari-energy-base, #000) 8%) 0%,
+    color-mix(in oklab, #0c0a12 40%, transparent) 58%,
+    transparent 100%
+  );
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text {
+  color: #f8f6fc;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__date,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__date {
+  color: color-mix(in oklab, #f8f6fc 92%, transparent);
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__title,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__title {
+  text-shadow: 0 2px 18px color-mix(in oklab, #000000 54%, transparent);
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__tagline,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__tagline {
+  color: color-mix(in oklab, #f8f6fc 86%, transparent);
+  text-shadow: 0 1px 12px color-mix(in oklab, #000000 48%, transparent);
+}
+
+/* Forced scrim="light" */
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, #f8f5fc 90%, transparent) 0%,
+    color-mix(in oklab, #f8f5fc 66%, transparent) 40%,
+    color-mix(in oklab, #f8f5fc 20%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background-image: radial-gradient(
+    ellipse 78% 72% at 50% 50%,
+    color-mix(in oklab, #f8f5fc 86%, transparent) 0%,
+    color-mix(in oklab, #f8f5fc 52%, transparent) 54%,
+    transparent 100%
+  );
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text {
+  color: #1d1b20;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__date,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__date {
+  color: #2b2730;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__title,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__title {
+  text-shadow: 0 1px 14px color-mix(in oklab, #ffffff 68%, transparent);
+}
+
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__tagline,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-page-hero__tagline {
+  color: color-mix(in oklab, #1d1b20 84%, transparent);
+  text-shadow: none;
+}
+
+/* Forced scrim="none" */
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background: none;
+}
+
+/* Decoupled minimal layout (preserved even under aurora) */
+.akari-page-hero[data-hero-layout='minimal'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-rows: auto;
+  align-items: center;
+  gap: 24px;
+  margin-block: 0 32px;
+  margin-inline: 0;
+}
+
+.akari-page-hero[data-hero-layout='minimal'][data-embedded='true'] {
+  padding: 24px 28px 8px;
+  margin-block-end: 0;
+}
+
+.akari-page-hero[data-hero-layout='minimal'] > .akari-page-hero__text {
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+.akari-page-hero[data-hero-layout='minimal'][data-has-backdrop='true'] > .akari-page-hero__text {
+  padding: clamp(20px, 3cqi, 32px);
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+}
+
+.akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text::before,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]::before {
+  content: none;
+}
+
+.akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='aurora'][data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate
+  > :is(.akari-page-hero__pattern, .akari-page-hero__light) {
+  display: none;
+}
+
+.akari-page-hero[data-hero-layout='minimal'] > .akari-page-hero__media {
+  width: clamp(96px, 16cqi, 160px);
+  aspect-ratio: 1;
+  min-height: 0;
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+}
+
+/* Textless / image-only (pure artwork with sr-only accessible heading) */
+.akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media),
+.akari-page-hero[data-hero-layout='image-only']:not(.akari-page-hero--no-media) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 0;
+}
+
+.akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media) > .akari-page-hero__text,
+.akari-page-hero[data-hero-layout='image-only']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text::before,
+.akari-page-hero[data-hero-layout='image-only']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text::before {
+  content: none;
+}
+
+.akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media) > .akari-page-hero__media,
+.akari-page-hero[data-hero-layout='image-only']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__media {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  aspect-ratio: auto;
+  min-height: var(--akari-hero-height, clamp(260px, 38cqi, 460px));
+  border-radius: calc(var(--_radius) - var(--_inset));
+}
+
 @media (max-width: 839.98px) {
   .akari-page-hero {
     grid-template-columns: minmax(0, 1fr);
@@ -1639,13 +2376,40 @@ watch([src, darkSrc], async () => {
     margin-block-end: 32px;
   }
 
+  .akari-page-hero[data-hero-layout='split-reverse'] > .akari-page-hero__media,
+  .akari-page-hero[data-hero-layout='split-reverse'] > .akari-page-hero__text {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media) {
+    grid-template-rows: minmax(var(--akari-hero-height, clamp(240px, 56cqi, 360px)), auto);
+    grid-auto-rows: auto;
+  }
+
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text {
+    padding: 22px 24px;
+  }
+
+  .akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media) > .akari-page-hero__media,
+  .akari-page-hero[data-hero-layout='image-only']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media {
+    min-height: var(--akari-hero-height, clamp(200px, 46cqi, 320px));
+  }
+
   .akari-page-hero[data-embedded='true'] {
     margin-block-end: 0;
   }
 
-  .akari-page-hero[data-type='minimal'] {
+  .akari-page-hero[data-type='minimal'],
+  .akari-page-hero[data-hero-layout='minimal'] {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
+  }
+
+  .akari-page-hero[data-hero-layout='minimal'] > .akari-page-hero__media {
+    width: clamp(88px, 28cqi, 132px);
   }
 
   .akari-page-hero__title {
@@ -1719,6 +2483,34 @@ watch([src, darkSrc], async () => {
   .akari-page-hero[data-type='aurora'] .akari-page-hero__media::before,
   .akari-page-hero[data-type='aurora'] .akari-page-hero__media::after {
     display: none;
+  }
+
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    > .akari-page-hero__text-plate,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    > .akari-page-hero__text-plate {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text {
+    color: CanvasText;
+  }
+
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    .akari-page-hero__title,
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    .akari-page-hero__tagline {
+    text-shadow: none;
   }
 }
 </style>

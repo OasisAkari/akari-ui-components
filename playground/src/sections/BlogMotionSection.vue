@@ -35,7 +35,15 @@ import {
   type MotionCurve,
   type StateTransitionDriver,
 } from '../../../src/motion'
-import type { AkariHeroPattern } from '../../../src/reading'
+import {
+  HERO_ALIGNS,
+  HERO_LAYOUTS,
+  HERO_SCRIMS,
+  type AkariHeroAlign,
+  type AkariHeroLayout,
+  type AkariHeroPattern,
+  type AkariHeroScrim,
+} from '../../../src/reading'
 import WbSegmented from '../components/WbSegmented.vue'
 import WbSelect from '../components/WbSelect.vue'
 import WbSlider from '../components/WbSlider.vue'
@@ -395,9 +403,22 @@ async function switchGridType(nextType: PostCardGridType): Promise<void> {
 }
 
 const detailHeroType = ref<ArticleHeaderType>('split')
+const detailHeroLayout = ref<string>('inherit')
+const detailHeroAlign = ref<AkariHeroAlign>('start')
+const detailHeroScrim = ref<AkariHeroScrim>('auto')
+const detailHeroHideText = ref(false)
 const detailHeroPattern = ref<AkariHeroPattern>('dots')
 const detailHeroBackdrop = ref<'none' | 'fluid'>('none')
 const detailHeroFluidVariant = ref<FluidVariant>('silk')
+const DETAIL_HERO_LAYOUT_OPTIONS = [
+  { value: 'inherit', label: 'inherit' },
+  ...HERO_LAYOUTS.map((l) => ({ value: l, label: l })),
+]
+const DETAIL_HERO_ALIGN_OPTIONS = HERO_ALIGNS.map((a) => ({ value: a, label: a }))
+const DETAIL_HERO_SCRIM_OPTIONS = HERO_SCRIMS.map((s) => ({ value: s, label: s }))
+const resolvedDetailHeroLayout = computed<AkariHeroLayout | undefined>(() =>
+  detailHeroLayout.value === 'inherit' ? undefined : (detailHeroLayout.value as AkariHeroLayout),
+)
 const HERO_BACKDROP_OPTIONS = [
   { value: 'none', label: 'none' },
   { value: 'fluid', label: 'fluid' },
@@ -772,6 +793,64 @@ watch(
             :options="HERO_PATTERN_OPTIONS"
           />
         </div>
+        <div
+          v-if="
+            detailHeroType === 'split' ||
+            detailHeroType === 'banner' ||
+            detailHeroType === 'minimal' ||
+            detailHeroType === 'aurora'
+          "
+          class="bm-hero-bar__pattern"
+        >
+          <WbSelect
+            v-model="detailHeroLayout"
+            label="Hero layout"
+            :options="DETAIL_HERO_LAYOUT_OPTIONS"
+          />
+        </div>
+        <div
+          v-if="
+            detailHeroType === 'split' ||
+            detailHeroType === 'banner' ||
+            detailHeroType === 'minimal' ||
+            detailHeroType === 'aurora'
+          "
+          class="bm-hero-bar__pattern"
+        >
+          <WbSelect
+            :model-value="detailHeroAlign"
+            label="Align"
+            :options="DETAIL_HERO_ALIGN_OPTIONS"
+            @update:model-value="detailHeroAlign = $event as AkariHeroAlign"
+          />
+        </div>
+        <div
+          v-if="
+            detailHeroType === 'split' ||
+            detailHeroType === 'banner' ||
+            detailHeroType === 'minimal' ||
+            detailHeroType === 'aurora'
+          "
+          class="bm-hero-bar__pattern"
+        >
+          <WbSelect
+            :model-value="detailHeroScrim"
+            label="Scrim"
+            :options="DETAIL_HERO_SCRIM_OPTIONS"
+            @update:model-value="detailHeroScrim = $event as AkariHeroScrim"
+          />
+        </div>
+        <div
+          v-if="
+            detailHeroType === 'split' ||
+            detailHeroType === 'banner' ||
+            detailHeroType === 'minimal' ||
+            detailHeroType === 'aurora'
+          "
+          class="bm-hero-bar__pattern"
+        >
+          <WbSwitch v-model="detailHeroHideText" label="Textless" />
+        </div>
         <div class="bm-hero-bar__pattern">
           <WbSelect
             :model-value="detailHeroBackdrop"
@@ -815,6 +894,10 @@ watch(
               :reading-time="selectedPost.readingTime"
               :author="selectedPost.author"
               :type="detailHeroType"
+              :hero-layout="resolvedDetailHeroLayout"
+              :hero-align="detailHeroAlign"
+              :hero-scrim="detailHeroScrim"
+              :hide-text="detailHeroHideText"
               :pattern="detailHeroPattern === 'none' ? null : detailHeroPattern"
               :backdrop="detailHeroBackdrop === 'none' ? false : detailHeroBackdrop"
               :backdrop-props="

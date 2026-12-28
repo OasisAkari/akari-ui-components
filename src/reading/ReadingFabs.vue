@@ -2,6 +2,8 @@
 import type { AkariMotionScheme } from '../motion'
 import type { TocItem } from './toc'
 
+export type ReadingFabsType = 'tonal' | 'luminous'
+
 export interface ReadingFabsProps {
   enabled?: boolean
   showToc?: boolean
@@ -13,6 +15,7 @@ export interface ReadingFabsProps {
   refreshKey?: string | number
   motion?: AkariMotionScheme
   threshold?: number
+  type?: ReadingFabsType
 }
 </script>
 
@@ -30,10 +33,12 @@ import '@m3e/web/icon'
 import '@m3e/icons/outlined/format_list_bulleted'
 import '@m3e/icons/outlined/keyboard_arrow_up'
 
-import { useComponentI18n, useUiContext } from '../core'
+import { useComponentI18n, useUiContext, useUiVariant } from '../core'
 import { cubicBezier, prefersReducedMotion } from '../motion'
 import { READING_LOCALES } from './i18n'
 import { findActiveHeading, onScrollSettled, readTocHeadings } from './toc'
+
+const READING_FABS_TYPES: readonly ReadingFabsType[] = ['tonal', 'luminous']
 
 // The window size at which the table of contents leaves its column.
 const COMPACT = '(max-width: 959.98px)'
@@ -60,6 +65,17 @@ const props = withDefaults(defineProps<ReadingFabsProps>(), {
 
 const uiContext = useUiContext()
 const { t } = useComponentI18n('reading', READING_LOCALES)
+
+const resolvedVariant = useUiVariant(
+  'ReadingFabs',
+  {
+    get type() {
+      return props.type
+    },
+  },
+  { type: 'tonal' },
+  { type: READING_FABS_TYPES },
+)
 
 const tocId = `akari-toc-sheet-${useId()}`
 const topButton = ref<HTMLElement | null>(null)
@@ -405,6 +421,8 @@ defineExpose({
   <div
     v-if="enabled"
     class="akari-fabs"
+    :data-type="resolvedVariant.type"
+    :data-akari-energy="resolvedVariant.type === 'luminous' ? '' : undefined"
     :data-motion="motion"
     :data-toc-open="tocOpen ? '' : undefined"
   >
@@ -779,6 +797,135 @@ defineExpose({
 @media (min-width: 840px) {
   .akari-fabs {
     --_space: 24px;
+  }
+}
+
+.akari-fabs[data-type='luminous'] .akari-fab,
+.akari-fabs[data-type='luminous'] .akari-toc-sheet {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 13%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+  background-image: linear-gradient(
+    135deg in oklab,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 10%,
+      transparent
+    ),
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 13%,
+      transparent
+    )
+  );
+  color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 84%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 76%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, transparent),
+    0 8px 22px -8px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 28%,
+        color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent)
+      );
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet__bar {
+  background-color: transparent;
+  color: inherit;
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet__indicator {
+  border-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 46%,
+    transparent
+  );
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 10%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-fab,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 18%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  background-image: linear-gradient(
+    135deg in oklab,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 13%,
+      transparent
+    ),
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 16%,
+      transparent
+    )
+  );
+  color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 60%,
+    var(--md-sys-color-on-surface, #e6e0e9)
+  );
+  box-shadow:
+    inset 0 1px 0.5px
+      color-mix(
+        in oklab,
+        #ffffff 20%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 10%
+      ),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 38%, transparent),
+    0 10px 26px -8px
+      color-mix(
+        in oklab,
+        #000000 54%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 20%
+      );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet__indicator {
+  border-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 54%,
+    transparent
+  );
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 16%,
+    transparent
+  );
+}
+
+@media (forced-colors: active) {
+  .akari-fabs[data-type='luminous'] .akari-fab,
+  .akari-fabs[data-type='luminous'] .akari-toc-sheet,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-fabs[data-type='luminous']
+    .akari-fab,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-fabs[data-type='luminous']
+    .akari-toc-sheet {
+    background-image: none;
+    box-shadow: none;
+    border: 1px solid CanvasText;
   }
 }
 

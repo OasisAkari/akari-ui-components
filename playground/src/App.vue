@@ -61,6 +61,7 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     WavyDivider: { type: 'hairline' },
     TocRail: { type: 'minimal' },
     PagePager: { type: 'minimal' },
+    ReadingFabs: { type: 'tonal' },
     PageHero: { type: 'minimal' },
     PostCard: { type: 'outlined', coverPosition: 'top' },
     PostCardGrid: { type: 'compact', columns: 1 },
@@ -94,6 +95,7 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     WavyDivider: { type: 'wavy' },
     TocRail: { type: 'indicator' },
     PagePager: { type: 'cards' },
+    ReadingFabs: { type: 'tonal' },
     PageHero: { type: 'split' },
     PostCard: { type: 'elevated', coverPosition: 'top' },
     PostCardGrid: { type: 'bento' },
@@ -127,6 +129,7 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     WavyDivider: { type: 'wavy' },
     TocRail: { type: 'minimal' },
     PagePager: { type: 'cards' },
+    ReadingFabs: { type: 'tonal' },
     PageHero: { type: 'banner' },
     PostCard: { type: 'filled', coverPosition: 'overlay' },
     PostCardGrid: { type: 'magazine' },
@@ -162,6 +165,7 @@ const STYLE_PRESETS: Record<PresetId, AkariVariantMap> = {
     WavyDivider: { type: 'luminous' },
     TocRail: { type: 'luminous' },
     PagePager: { type: 'luminous' },
+    ReadingFabs: { type: 'luminous' },
     PageHero: { type: 'aurora' },
     PostCard: { type: 'luminous', coverPosition: 'top' },
     PostCardGrid: { type: 'bento', cardType: 'luminous' },
@@ -345,9 +349,9 @@ const WORKBENCH_SEARCH_CATALOG: ReadonlyArray<WorkbenchSearchItem> = [
     title: 'PageHero & Patterns',
     pageTitle: 'Reading & Settings',
     heading: 'Hero & pointer light',
-    excerpt: 'Split, banner, and minimal page hero cards with reactive SVG patterns and mouse/pen pointer glow.',
+    excerpt: 'Split, split-reverse, banner, full-bleed, minimal, and image-only (textless) hero layouts decoupled from aurora energy surfaces, with align, scrim, reactive SVG patterns, and pointer glow.',
     section: 'reading-settings',
-    keywords: ['hero', 'banner', 'split', 'pattern', 'pointer', 'light'],
+    keywords: ['hero', 'banner', 'split', 'split-reverse', 'full-bleed', 'image-only', 'textless', 'scrim', 'align', 'aurora', 'pattern', 'pointer', 'light'],
   },
   {
     id: 'toc-pager-fabs',
@@ -868,6 +872,7 @@ onBeforeUnmount(() => {
           />
           <ReadingSettingsSection
             v-else-if="activeSection === 'reading-settings'"
+            :preset-id="presetId"
             :scheme="scheme"
             :seed-color="seedColor"
             :contrast="contrast"

@@ -15,12 +15,19 @@ import {
   type WavyDividerType,
 } from '../../../src/primitives'
 import {
+  HERO_ALIGNS,
+  HERO_LAYOUTS,
+  HERO_SCRIMS,
   PageHero,
   PagePager,
   ReadingFabs,
   TocRail,
+  type AkariHeroAlign,
+  type AkariHeroLayout,
+  type AkariHeroScrim,
   type PageHeroType,
   type PagePagerType,
+  type ReadingFabsType,
   type ResolvedHero,
   type TocItem,
   type TocRailType,
@@ -39,6 +46,7 @@ import WbSlider from '../components/WbSlider.vue'
 import WbSwitch from '../components/WbSwitch.vue'
 
 const props = defineProps<{
+  presetId?: string
   scheme: 'light' | 'dark'
   seedColor: string
   contrast: AkariContrastLevel
@@ -212,6 +220,11 @@ const HERO_IMAGES: Record<HeroImagePreset, { light: string; dark: string; alt: s
 
 // 1. PageHero & Pattern Light
 const heroType = ref('inherit')
+const heroLayout = ref('inherit')
+const heroAlign = ref<AkariHeroAlign>('start')
+const heroScrim = ref<AkariHeroScrim>('auto')
+const heroHeight = ref('auto')
+const heroHideText = ref(false)
 const heroPattern = ref<string>('dots')
 const heroFit = ref<'cover' | 'contain'>('cover')
 const heroImage = ref<HeroImagePreset>('purple')
@@ -237,6 +250,146 @@ const heroTypeOptions = [
   { value: 'minimal', label: 'minimal' },
   { value: 'aurora', label: 'aurora' },
 ]
+const heroLayoutOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  ...HERO_LAYOUTS.map((layout) => ({ value: layout, label: layout })),
+]
+const heroAlignOptions = HERO_ALIGNS.map((align) => ({ value: align, label: align }))
+const heroScrimOptions = HERO_SCRIMS.map((scrim) => ({ value: scrim, label: scrim }))
+const heroHeightOptions = [
+  { value: 'auto', label: 'auto' },
+  { value: '280px', label: '280px' },
+  { value: '360px', label: '360px' },
+  { value: '440px', label: '440px' },
+]
+
+interface HeroComboPreset {
+  id: string
+  label: string
+  type: string
+  layout: string
+  hideText: boolean
+  align: AkariHeroAlign
+  scrim: AkariHeroScrim
+  height: string
+  backdrop: 'none' | 'fluid'
+}
+
+const HERO_COMBO_PRESETS: readonly HeroComboPreset[] = [
+  {
+    id: 'aurora-split',
+    label: 'Aurora Split',
+    type: 'aurora',
+    layout: 'split',
+    hideText: false,
+    align: 'start',
+    scrim: 'auto',
+    height: 'auto',
+    backdrop: 'none',
+  },
+  {
+    id: 'aurora-split-reverse',
+    label: 'Aurora Split-Reverse',
+    type: 'aurora',
+    layout: 'split-reverse',
+    hideText: false,
+    align: 'start',
+    scrim: 'auto',
+    height: 'auto',
+    backdrop: 'none',
+  },
+  {
+    id: 'aurora-banner',
+    label: 'Aurora Banner',
+    type: 'aurora',
+    layout: 'banner',
+    hideText: false,
+    align: 'start',
+    scrim: 'auto',
+    height: 'auto',
+    backdrop: 'none',
+  },
+  {
+    id: 'aurora-full-bleed',
+    label: 'Aurora Full-Bleed',
+    type: 'aurora',
+    layout: 'full-bleed',
+    hideText: false,
+    align: 'start',
+    scrim: 'auto',
+    height: 'auto',
+    backdrop: 'none',
+  },
+  {
+    id: 'full-bleed-center-dark',
+    label: 'Full-Bleed Center (Dark Scrim)',
+    type: 'aurora',
+    layout: 'full-bleed',
+    hideText: false,
+    align: 'center',
+    scrim: 'dark',
+    height: 'auto',
+    backdrop: 'none',
+  },
+  {
+    id: 'aurora-minimal',
+    label: 'Aurora Minimal',
+    type: 'aurora',
+    layout: 'minimal',
+    hideText: false,
+    align: 'start',
+    scrim: 'auto',
+    height: 'auto',
+    backdrop: 'none',
+  },
+  {
+    id: 'image-only',
+    label: 'Image-Only (Textless)',
+    type: 'aurora',
+    layout: 'image-only',
+    hideText: true,
+    align: 'start',
+    scrim: 'auto',
+    height: '360px',
+    backdrop: 'none',
+  },
+  {
+    id: 'fluid-split',
+    label: 'Fluid Backdrop + Split',
+    type: 'aurora',
+    layout: 'split',
+    hideText: false,
+    align: 'start',
+    scrim: 'auto',
+    height: 'auto',
+    backdrop: 'fluid',
+  },
+  {
+    id: 'reset',
+    label: 'Reset to Preset',
+    type: 'inherit',
+    layout: 'inherit',
+    hideText: false,
+    align: 'start',
+    scrim: 'auto',
+    height: 'auto',
+    backdrop: 'none',
+  },
+]
+
+const activeHeroComboId = ref<string>('reset')
+
+function applyHeroCombo(combo: HeroComboPreset): void {
+  activeHeroComboId.value = combo.id
+  heroType.value = combo.type
+  heroLayout.value = combo.layout
+  heroHideText.value = combo.hideText
+  heroAlign.value = combo.align
+  heroScrim.value = combo.scrim
+  heroHeight.value = combo.height
+  heroBackdrop.value = combo.backdrop
+}
+
 const patternOptions = [
   { value: 'none', label: 'none' },
   ...PATTERN_NAMES.map((name) => ({ value: name, label: name })),
@@ -244,6 +397,26 @@ const patternOptions = [
 const resolvedHeroType = computed<PageHeroType | undefined>(() =>
   heroType.value === 'inherit' ? undefined : (heroType.value as PageHeroType),
 )
+const resolvedHeroLayout = computed<AkariHeroLayout | undefined>(() =>
+  heroLayout.value === 'inherit' ? undefined : (heroLayout.value as AkariHeroLayout),
+)
+const resolvedHeroHeight = computed<string | undefined>(() =>
+  heroHeight.value === 'auto' ? undefined : heroHeight.value,
+)
+const resolvedHeroEffectiveTextless = computed(
+  () => heroHideText.value || heroLayout.value === 'image-only',
+)
+const heroStatusBadge = computed(() => {
+  const parts = [
+    heroType.value === 'inherit' ? `preset(${props.presetId ?? 'default'})` : heroType.value,
+    heroLayout.value === 'inherit' ? null : heroLayout.value,
+    heroAlign.value !== 'start' ? `align:${heroAlign.value}` : null,
+    heroScrim.value !== 'auto' ? `scrim:${heroScrim.value}` : null,
+    resolvedHeroEffectiveTextless.value ? 'textless' : null,
+    heroHeight.value !== 'auto' ? heroHeight.value : null,
+  ].filter(Boolean)
+  return parts.join(' · ')
+})
 const resolvedPattern = computed<AkariPatternName | null>(() =>
   heroPattern.value === 'none' ? null : (heroPattern.value as AkariPatternName),
 )
@@ -304,6 +477,7 @@ onBeforeUnmount(() => {
 // 3. TocRail, ReadingFabs & PagePager
 const tocType = ref('inherit')
 const pagerType = ref('inherit')
+const fabsType = ref('inherit')
 const showFabs = ref(true)
 const lastNavigated = ref('')
 const tocTypeOptions = [
@@ -318,11 +492,19 @@ const pagerTypeOptions = [
   { value: 'minimal', label: 'minimal' },
   { value: 'luminous', label: 'luminous' },
 ]
+const fabsTypeOptions = [
+  { value: 'inherit', label: 'inherit (preset)' },
+  { value: 'tonal', label: 'tonal' },
+  { value: 'luminous', label: 'luminous' },
+]
 const resolvedTocType = computed<TocRailType | undefined>(() =>
   tocType.value === 'inherit' ? undefined : (tocType.value as TocRailType),
 )
 const resolvedPagerType = computed<PagePagerType | undefined>(() =>
   pagerType.value === 'inherit' ? undefined : (pagerType.value as PagePagerType),
+)
+const resolvedFabsType = computed<ReadingFabsType | undefined>(() =>
+  fabsType.value === 'inherit' ? undefined : (fabsType.value as ReadingFabsType),
 )
 
 const sampleHeadings: TocItem[] = [
@@ -384,13 +566,44 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
       <div class="wb-card__header">
         <div>
           <h3>PageHero &amp; Patterns</h3>
-          <p class="rs-subtitle">Split, banner, and minimal hero layouts with SVG patterns and scheme-aware media.</p>
+          <p class="rs-subtitle">Decoupled hero layouts (split, split-reverse, banner, full-bleed, minimal, image-only) with aurora surface, scrims, and SVG patterns.</p>
         </div>
-        <m3e-chip variant="outlined">{{ heroType === 'inherit' ? 'preset' : heroType }}</m3e-chip>
+        <m3e-chip variant="outlined">{{ heroStatusBadge }}</m3e-chip>
+      </div>
+
+      <div class="rs-combo-strip" role="group" aria-label="Quick hero style combinations">
+        <span class="rs-caption rs-combo-strip__label">Quick combinations:</span>
+        <m3e-button
+          v-for="combo in HERO_COMBO_PRESETS"
+          :key="combo.id"
+          :variant="activeHeroComboId === combo.id ? 'filled' : 'tonal'"
+          size="extra-small"
+          shape="rounded"
+          @click="applyHeroCombo(combo)"
+        >
+          {{ combo.label }}
+        </m3e-button>
       </div>
 
       <div class="wb-controls">
         <WbSelect v-model="heroType" label="type" :options="heroTypeOptions" compact />
+        <WbSelect v-model="heroLayout" label="layout" :options="heroLayoutOptions" compact />
+        <WbSelect
+          :model-value="heroAlign"
+          label="align"
+          :options="heroAlignOptions"
+          compact
+          @update:model-value="heroAlign = $event as AkariHeroAlign"
+        />
+        <WbSelect
+          :model-value="heroScrim"
+          label="scrim"
+          :options="heroScrimOptions"
+          compact
+          @update:model-value="heroScrim = $event as AkariHeroScrim"
+        />
+        <WbSelect v-model="heroHeight" label="height" :options="heroHeightOptions" compact />
+        <WbSwitch v-model="heroHideText" label="Textless (hideText)" />
         <WbSelect v-model="heroPattern" label="pattern" :options="patternOptions" compact />
         <WbSelect
           :model-value="heroFit"
@@ -441,6 +654,11 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
           :scheme="scheme"
           :pattern="resolvedPattern"
           :type="resolvedHeroType"
+          :layout="resolvedHeroLayout"
+          :align="heroAlign"
+          :scrim="heroScrim"
+          :height="resolvedHeroHeight"
+          :hide-text="heroHideText"
           :backdrop="heroBackdrop === 'none' ? false : heroBackdrop"
           :backdrop-props="
             heroBackdrop === 'fluid'
@@ -549,6 +767,7 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
       <div class="wb-controls">
         <WbSelect v-model="tocType" label="TocRail type" :options="tocTypeOptions" compact />
         <WbSelect v-model="pagerType" label="PagePager type" :options="pagerTypeOptions" compact />
+        <WbSelect v-model="fabsType" label="ReadingFabs type" :options="fabsTypeOptions" compact />
         <WbSwitch v-model="showFabs" label="Show ReadingFabs" />
       </div>
 
@@ -575,6 +794,7 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
         v-if="showFabs"
         :headings="sampleHeadings"
         :motion="motionScheme"
+        :type="resolvedFabsType"
         overline="Jump to section"
       />
     </m3e-card>
@@ -633,12 +853,24 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
   line-height: 18px;
 }
 
+.rs-combo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rs-combo-strip__label {
+  font-weight: 500;
+  margin-inline-end: 2px;
+}
+
 .rs-hero-stage {
   --akari-ui-surface-radius: 24px;
   --akari-ui-surface-padding: 16px;
   --akari-ui-hero-inset: 8px;
-  padding: 16px;
-  overflow: hidden;
+  padding: 20px;
+  overflow: visible;
 }
 
 .rs-primitives-stage {

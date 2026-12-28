@@ -524,4 +524,39 @@ describe('dynamic theme-derived energy & pattern CSS contracts', () => {
     expect(patternsCss).toContain('--akari-pattern-glow: 6.5%;')
     expect(patternsCss).toContain('--akari-pattern-spot: 0.13;')
   })
+
+  it('zeroes outlined m3e-icon-button thickness across all sizes and defines nav item energy tokens', () => {
+    const iconBtnOutlined = energyM3eCss.slice(
+      energyM3eCss.indexOf("m3e-icon-button[variant='outlined'] {"),
+      energyM3eCss.indexOf("m3e-icon-button[variant='outlined']:is(:hover, :focus-visible)"),
+    )
+    for (const token of [
+      '--m3e-icon-button-outline-thickness: 0px;',
+      '--m3e-icon-button-extra-small-outline-thickness: 0px;',
+      '--m3e-icon-button-small-outline-thickness: 0px;',
+      '--m3e-icon-button-medium-outline-thickness: 0px;',
+      '--m3e-icon-button-large-outline-thickness: 0px;',
+      '--m3e-icon-button-extra-large-outline-thickness: 0px;',
+      '--m3e-outlined-icon-button-outline-color: transparent;',
+      '--m3e-outlined-icon-button-hover-outline-color: transparent;',
+      '--m3e-outlined-icon-button-focus-outline-color: transparent;',
+      '--m3e-outlined-icon-button-pressed-outline-color: transparent;',
+    ]) {
+      expect(iconBtnOutlined).toContain(token)
+    }
+
+    const navSection = energyM3eCss.slice(
+      energyM3eCss.indexOf('m3e-nav-menu-item {'),
+      energyM3eCss.indexOf(':is(m3e-list-action, m3e-list-item) {'),
+    )
+    expect(navSection).toContain('--m3e-nav-menu-item-selected-container-color:')
+    expect(navSection).toContain('--m3e-nav-menu-item-selected-label-color:')
+    expect(navSection).toContain('--m3e-nav-menu-item-selected-container-hover-color: var(--akari-energy-shift);')
+    expect(navSection).toContain('--m3e-nav-menu-item-unselected-container-hover-color: var(--akari-energy-shift);')
+    expect(navSection).toContain('--m3e-nav-item-active-label-text-color:')
+    expect(navSection).toContain('--m3e-nav-item-inactive-hover-state-layer-color: var(--akari-energy-shift);')
+    expect(navSection).toContain(":is([scheme='dark'], [data-theme='dark'], .dark)")
+    expect(navSection).not.toContain('in srgb')
+    expect(navSection).not.toContain('!important')
+  })
 })

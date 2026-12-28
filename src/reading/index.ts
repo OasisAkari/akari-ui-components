@@ -6,6 +6,7 @@ export {
 export {
   default as ReadingFabs,
   type ReadingFabsProps,
+  type ReadingFabsType,
 } from './ReadingFabs.vue'
 export {
   default as PagePager,

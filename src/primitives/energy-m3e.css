@@ -1018,7 +1018,16 @@
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-icon-button[variant='outlined'] {
+  --m3e-icon-button-outline-thickness: 0px;
+  --m3e-icon-button-extra-small-outline-thickness: 0px;
+  --m3e-icon-button-small-outline-thickness: 0px;
+  --m3e-icon-button-medium-outline-thickness: 0px;
+  --m3e-icon-button-large-outline-thickness: 0px;
+  --m3e-icon-button-extra-large-outline-thickness: 0px;
   --m3e-outlined-icon-button-outline-color: transparent;
+  --m3e-outlined-icon-button-hover-outline-color: transparent;
+  --m3e-outlined-icon-button-focus-outline-color: transparent;
+  --m3e-outlined-icon-button-pressed-outline-color: transparent;
   --m3e-outlined-button-outline-color: transparent;
   --m3e-button-outline-thickness: 0px;
   background-image: linear-gradient(
@@ -1939,14 +1948,48 @@
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
   m3e-nav-menu-item {
+  --m3e-nav-menu-item-selected-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 11%,
+    transparent
+  );
+  --m3e-nav-menu-item-selected-label-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 82%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  --m3e-nav-menu-item-selected-container-hover-color: var(--akari-energy-shift);
+  --m3e-nav-menu-item-selected-container-focus-color: var(--akari-energy-base);
+  --m3e-nav-menu-item-selected-container-pressed-color: var(--akari-energy-shift);
+  --m3e-nav-menu-item-open-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 6%,
+    transparent
+  );
+  --m3e-nav-menu-item-open-container-hover-color: var(--akari-energy-shift);
+  --m3e-nav-menu-item-open-container-focus-color: var(--akari-energy-base);
+  --m3e-nav-menu-item-open-container-pressed-color: var(--akari-energy-shift);
+  --m3e-nav-menu-item-unselected-container-hover-color: var(--akari-energy-shift);
+  --m3e-nav-menu-item-unselected-container-focus-color: var(--akari-energy-base);
+  --m3e-nav-menu-item-unselected-container-pressed-color: var(--akari-energy-shift);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-nav-menu-item {
+  --m3e-nav-menu-item-selected-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 15%,
+    transparent
+  );
+  --m3e-nav-menu-item-selected-label-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 58%,
+    var(--md-sys-color-on-surface, #e6e0e9)
+  );
   --m3e-nav-menu-item-open-container-color: color-mix(
     in oklab,
     var(--akari-energy-base) 10%,
-    transparent
-  );
-  --m3e-nav-menu-item-open-container-hover-color: color-mix(
-    in oklab,
-    var(--akari-energy-shift) 14%,
     transparent
   );
 }
@@ -1955,11 +1998,45 @@
   m3e-nav-item {
   --m3e-nav-item-active-container-color: color-mix(
     in oklab,
-    var(--akari-energy-base) 14%,
-    var(--md-sys-color-surface-container-low, #f7f2fa)
+    var(--akari-energy-base) 11%,
+    transparent
+  );
+  --m3e-nav-item-active-icon-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 84%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  --m3e-nav-item-active-label-text-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 78%,
+    var(--md-sys-color-on-surface, #1d1b20)
   );
   --m3e-nav-item-active-hover-state-layer-color: var(--akari-energy-shift);
-  --m3e-nav-item-active-icon-color: var(--akari-energy-base);
+  --m3e-nav-item-active-focus-state-layer-color: var(--akari-energy-base);
+  --m3e-nav-item-active-pressed-state-layer-color: var(--akari-energy-shift);
+  --m3e-nav-item-inactive-hover-state-layer-color: var(--akari-energy-shift);
+  --m3e-nav-item-inactive-focus-state-layer-color: var(--akari-energy-base);
+  --m3e-nav-item-inactive-pressed-state-layer-color: var(--akari-energy-shift);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-nav-item {
+  --m3e-nav-item-active-container-color: color-mix(
+    in oklab,
+    var(--akari-energy-base) 15%,
+    transparent
+  );
+  --m3e-nav-item-active-icon-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 66%,
+    var(--md-sys-color-on-surface, #e6e0e9)
+  );
+  --m3e-nav-item-active-label-text-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift) 54%,
+    var(--md-sys-color-on-surface, #e6e0e9)
+  );
 }
 
 :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
@@ -2036,6 +2113,8 @@
     box-shadow: none;
     --m3e-outlined-button-outline-color: ButtonText;
     --m3e-outlined-icon-button-outline-color: ButtonText;
+    --m3e-icon-button-outline-thickness: 1px;
+    --m3e-icon-button-small-outline-thickness: 1px;
     --m3e-button-outline-thickness: 1px;
     --m3e-segmented-button-outline-thickness: 1px;
     --m3e-segmented-button-outline-color: ButtonText;

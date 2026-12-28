@@ -1,5 +1,12 @@
 <script lang="ts">
-import type { AkariHeroFit, AkariHeroPatternName, ResolvedHero } from '../reading'
+import type {
+  AkariHeroAlign,
+  AkariHeroFit,
+  AkariHeroLayout,
+  AkariHeroPatternName,
+  AkariHeroScrim,
+  ResolvedHero,
+} from '../reading'
 
 export type ArticleHeaderType = 'cover' | 'split' | 'banner' | 'editorial' | 'minimal' | 'aurora'
 
@@ -26,6 +33,11 @@ export interface ArticleHeaderProps {
   backdrop?: string | false
   backdropProps?: Record<string, unknown>
   type?: ArticleHeaderType
+  heroLayout?: AkariHeroLayout
+  heroAlign?: AkariHeroAlign
+  heroScrim?: AkariHeroScrim
+  heroHeight?: string
+  hideText?: boolean
 }
 </script>
 
@@ -72,6 +84,11 @@ const props = withDefaults(defineProps<ArticleHeaderProps>(), {
   sharedTransition: false,
   backdrop: undefined,
   backdropProps: undefined,
+  heroLayout: undefined,
+  heroAlign: undefined,
+  heroScrim: undefined,
+  heroHeight: undefined,
+  hideText: undefined,
 })
 
 const emit = defineEmits<{
@@ -388,6 +405,11 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
       :hero="pageHeroConfig"
       :title="props.title"
       :type="resolvedType as PageHeroType"
+      :layout="props.heroLayout"
+      :align="props.heroAlign"
+      :scrim="props.heroScrim"
+      :height="props.heroHeight"
+      :hide-text="props.hideText"
       :scheme="effectiveScheme"
       :pattern="resolvedPattern"
       :backdrop="forwardedPageHeroBackdrop"

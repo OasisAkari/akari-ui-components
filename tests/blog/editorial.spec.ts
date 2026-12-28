@@ -966,4 +966,25 @@ describe('LinkCardGrid', () => {
       /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.akari-site-notice__glow/,
     )
   })
+
+  it('forwards heroLayout, heroAlign, heroScrim, heroHeight, and hideText from ArticleHeader to PageHero', () => {
+    const el = mountWith(ArticleHeader, {
+      title: 'Forwarded Hero Props',
+      type: 'aurora',
+      cover: '/cover.png',
+      heroLayout: 'full-bleed',
+      heroAlign: 'center',
+      heroScrim: 'dark',
+      heroHeight: '420px',
+      hideText: true,
+    })
+    const hero = el.querySelector('.akari-page-hero')
+    expect(hero).not.toBeNull()
+    expect(hero?.getAttribute('data-type')).toBe('aurora')
+    expect(hero?.getAttribute('data-hero-layout')).toBe('full-bleed')
+    expect(hero?.getAttribute('data-hero-align')).toBe('center')
+    expect(hero?.getAttribute('data-hero-scrim')).toBe('dark')
+    expect(hero?.hasAttribute('data-hero-textless')).toBe(true)
+    expect((hero as HTMLElement | null)?.style.getPropertyValue('--akari-hero-height')).toBe('420px')
+  })
 })
