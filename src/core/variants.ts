@@ -55,11 +55,6 @@ export interface AkariComponentVariants {
     surface?: 'default' | 'luminous'
     [key: string]: unknown
   }
-  LoadingBar?: {
-    type?: 'default' | 'luminous'
-    laserField?: boolean
-    [key: string]: unknown
-  }
   WavyDivider?: { type?: 'wavy' | 'hairline' | 'luminous'; [key: string]: unknown }
   TocRail?: { type?: 'indicator' | 'minimal' | 'luminous'; [key: string]: unknown }
   PagePager?: { type?: 'cards' | 'minimal' | 'luminous'; [key: string]: unknown }

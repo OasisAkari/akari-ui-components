@@ -12,7 +12,6 @@ import {
   SocialIcon,
   WavyDivider,
   type AkariPatternName,
-  type LoadingBarType,
   type WavyDividerType,
 } from '../../../src/primitives'
 import {
@@ -274,23 +273,10 @@ const resolvedDividerType = computed<WavyDividerType | undefined>(() =>
   dividerType.value === 'inherit' ? undefined : (dividerType.value as WavyDividerType),
 )
 
-const loadingBarType = ref('inherit')
-const loadingBarTypeOptions = [
-  { value: 'inherit', label: 'inherit (preset)' },
-  { value: 'default', label: 'default' },
-  { value: 'luminous', label: 'luminous' },
-]
-const resolvedLoadingBarType = computed<LoadingBarType | undefined>(() =>
-  loadingBarType.value === 'inherit' ? undefined : (loadingBarType.value as LoadingBarType),
-)
-
 const loadingProgress = ref(0.45)
 const loadingVisible = ref(true)
 const loadingBooting = ref(false)
-const fullscreenLoadingProgress = ref(0)
-const fullscreenLoadingVisible = ref(false)
 let loadTimer: number | undefined
-let fullscreenLoadTimer: number | undefined
 
 function simulateLoad(): void {
   if (loadTimer !== undefined) window.clearInterval(loadTimer)
@@ -311,26 +297,8 @@ function simulateLoad(): void {
   }, 160)
 }
 
-function simulateFullscreenLoad(): void {
-  if (fullscreenLoadTimer !== undefined) window.clearInterval(fullscreenLoadTimer)
-  fullscreenLoadingVisible.value = true
-  fullscreenLoadingProgress.value = 0.08
-  fullscreenLoadTimer = window.setInterval(() => {
-    const next = Math.min(1, fullscreenLoadingProgress.value + 0.16)
-    fullscreenLoadingProgress.value = next
-    if (next >= 1) {
-      window.clearInterval(fullscreenLoadTimer)
-      fullscreenLoadTimer = undefined
-      window.setTimeout(() => {
-        fullscreenLoadingVisible.value = false
-      }, 240)
-    }
-  }, 140)
-}
-
 onBeforeUnmount(() => {
   if (loadTimer !== undefined) window.clearInterval(loadTimer)
-  if (fullscreenLoadTimer !== undefined) window.clearInterval(fullscreenLoadTimer)
 })
 
 // 3. TocRail, ReadingFabs & PagePager
@@ -495,7 +463,6 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
 
       <div class="wb-controls">
         <WbSelect v-model="dividerType" label="WavyDivider type" :options="dividerTypeOptions" compact />
-        <WbSelect v-model="loadingBarType" label="LoadingBar type" :options="loadingBarTypeOptions" compact />
         <WbSlider
           :model-value="Math.round(loadingProgress * 100)"
           label="LoadingBar %"
@@ -509,23 +476,12 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
         <m3e-button variant="tonal" size="small" shape="rounded" @click="simulateLoad">
           Simulate load
         </m3e-button>
-        <m3e-button variant="filled" size="small" shape="rounded" @click="simulateFullscreenLoad">
-          Fullscreen load
-        </m3e-button>
       </div>
-
-      <LoadingBar
-        :type="resolvedLoadingBarType"
-        :progress="fullscreenLoadingProgress"
-        :visible="fullscreenLoadingVisible"
-      />
 
       <div class="wb-stage rs-primitives-stage">
         <div class="rs-bar-frame">
           <LoadingBar
             class="rs-bar-demo"
-            scope="contained"
-            :type="resolvedLoadingBarType"
             :progress="loadingProgress"
             :visible="loadingVisible"
             :booting="loadingBooting"
@@ -694,10 +650,8 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 8px;
-  min-height: 88px;
-  padding: 24px 16px 14px;
+  padding: 18px 16px 12px;
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
   border-radius: 12px;
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
@@ -706,7 +660,8 @@ function onSettingsUpdate(next: AkariThemeSettings): void {
 
 .rs-bar-demo {
   position: absolute !important;
-  inset: 0;
+  inset-block-start: 0;
+  inset-inline: 0;
 }
 
 .rs-divider-stack {
