@@ -37,7 +37,6 @@ import {
 } from '../../../src/motion'
 import {
   HERO_ALIGNS,
-  HERO_LAYOUTS,
   HERO_SCRIMS,
   type AkariHeroAlign,
   type AkariHeroLayout,
@@ -351,12 +350,21 @@ const selectedPost = computed(
 )
 const articleHeaderRef = ref<HTMLElement | null>(null)
 
-const DETAIL_HERO_TYPES = [
-  { value: 'cover', label: 'cover' },
+type DetailHeroMode = 'cover' | 'editorial' | AkariHeroLayout
+type DetailHeroSurface = 'standard' | 'aurora'
+
+const DETAIL_HERO_MODE_OPTIONS: ReadonlyArray<{ value: DetailHeroMode; label: string }> = [
   { value: 'split', label: 'split' },
+  { value: 'split-reverse', label: 'split-reverse' },
   { value: 'banner', label: 'banner' },
-  { value: 'editorial', label: 'editorial' },
+  { value: 'full-bleed', label: 'full-bleed' },
   { value: 'minimal', label: 'minimal' },
+  { value: 'image-only', label: 'image-only' },
+  { value: 'cover', label: 'cover' },
+  { value: 'editorial', label: 'editorial' },
+]
+const DETAIL_HERO_SURFACE_OPTIONS = [
+  { value: 'standard', label: 'standard' },
   { value: 'aurora', label: 'aurora' },
 ] as const
 const HERO_PATTERN_OPTIONS = ['dots', 'grid', 'plus', 'diagonal', 'waves', 'none'] as const
@@ -402,44 +410,89 @@ async function switchGridType(nextType: PostCardGridType): Promise<void> {
   activeDriver.value = result.driverUsed
 }
 
-const detailHeroType = ref<ArticleHeaderType>('split')
-const detailHeroLayout = ref<string>('inherit')
+const detailHeroMode = ref<DetailHeroMode>('split')
+const detailHeroSurface = ref<DetailHeroSurface>('standard')
 const detailHeroAlign = ref<AkariHeroAlign>('start')
 const detailHeroScrim = ref<AkariHeroScrim>('auto')
 const detailHeroHideText = ref(false)
 const detailHeroPattern = ref<AkariHeroPattern>('dots')
 const detailHeroBackdrop = ref<'none' | 'fluid'>('none')
 const detailHeroFluidVariant = ref<FluidVariant>('silk')
-const DETAIL_HERO_LAYOUT_OPTIONS = [
-  { value: 'inherit', label: 'inherit' },
-  ...HERO_LAYOUTS.map((l) => ({ value: l, label: l })),
-]
 const DETAIL_HERO_ALIGN_OPTIONS = HERO_ALIGNS.map((a) => ({ value: a, label: a }))
 const DETAIL_HERO_SCRIM_OPTIONS = HERO_SCRIMS.map((s) => ({ value: s, label: s }))
-const resolvedDetailHeroLayout = computed<AkariHeroLayout | undefined>(() =>
-  detailHeroLayout.value === 'inherit' ? undefined : (detailHeroLayout.value as AkariHeroLayout),
-)
 const HERO_BACKDROP_OPTIONS = [
   { value: 'none', label: 'none' },
   { value: 'fluid', label: 'fluid' },
 ] as const
 const HERO_FLUID_VARIANT_OPTIONS = FLUID_VARIANTS.map((v) => ({ value: v, label: v }))
 
-async function switchDetailHeroType(nextType: ArticleHeaderType): Promise<void> {
-  if (nextType === detailHeroType.value) return
+const isPageHeroMode = computed(
+  () => detailHeroMode.value !== 'cover' && detailHeroMode.value !== 'editorial',
+)
+const isFullBleedMode = computed(() => detailHeroMode.value === 'full-bleed')
+const isImageOnlyMode = computed(() => detailHeroMode.value === 'image-only')
+const effectiveDetailHideText = computed(
+  () => isImageOnlyMode.value || detailHeroHideText.value,
+)
+const resolvedArticleHeaderType = computed<ArticleHeaderType>(() => {
+  if (detailHeroMode.value === 'cover' || detailHeroMode.value === 'editorial') {
+    return detailHeroMode.value
+  }
+  if (detailHeroSurface.value === 'aurora') {
+    return 'aurora'
+  }
+  if (detailHeroMode.value === 'banner' || detailHeroMode.value === 'minimal') {
+    return detailHeroMode.value
+  }
+  return 'split'
+})
+const resolvedArticleHeroLayout = computed<AkariHeroLayout | undefined>(() =>
+  isPageHeroMode.value ? (detailHeroMode.value as AkariHeroLayout) : undefined,
+)
+
+async function runDetailHeroTransition(mutate: () => void): Promise<void> {
   if (!selectedPost.value) {
-    detailHeroType.value = nextType
+    mutate()
     return
   }
   const result = await runTransition({
     sharedId: selectedPost.value.id,
     driver: driver.value,
     curve: activeCurve.value,
-    mutate: () => {
-      detailHeroType.value = nextType
-    },
+    mutate,
   })
   activeDriver.value = result.driverUsed
+}
+
+async function switchDetailHeroMode(nextMode: DetailHeroMode): Promise<void> {
+  if (nextMode === detailHeroMode.value) return
+  await runDetailHeroTransition(() => {
+    detailHeroMode.value = nextMode
+    if (nextMode === 'image-only') {
+      detailHeroHideText.value = false
+    }
+  })
+}
+
+async function switchDetailHeroSurface(nextSurface: DetailHeroSurface): Promise<void> {
+  if (nextSurface === detailHeroSurface.value) return
+  await runDetailHeroTransition(() => {
+    detailHeroSurface.value = nextSurface
+  })
+}
+
+async function switchDetailHeroAlign(nextAlign: AkariHeroAlign): Promise<void> {
+  if (nextAlign === detailHeroAlign.value) return
+  await runDetailHeroTransition(() => {
+    detailHeroAlign.value = nextAlign
+  })
+}
+
+async function toggleDetailHeroHideText(nextHide: boolean): Promise<void> {
+  if (nextHide === detailHeroHideText.value) return
+  await runDetailHeroTransition(() => {
+    detailHeroHideText.value = nextHide
+  })
 }
 
 async function openPost(payload: PostCardNavigatePayload): Promise<void> {
@@ -576,7 +629,9 @@ function applyPresetDefaults(id?: string): void {
     postGridType.value = 'bento'
     postCardType.value = 'luminous'
     postCoverPos.value = 'auto'
-    detailHeroType.value = 'aurora'
+    detailHeroMode.value = 'split'
+    detailHeroSurface.value = 'aurora'
+    detailHeroHideText.value = false
     paginationType.value = 'luminous'
     noticeType.value = 'aurora'
     downloadType.value = 'luminous'
@@ -588,7 +643,9 @@ function applyPresetDefaults(id?: string): void {
     postGridType.value = 'compact'
     postCardType.value = 'outlined'
     postCoverPos.value = 'auto'
-    detailHeroType.value = 'minimal'
+    detailHeroMode.value = 'minimal'
+    detailHeroSurface.value = 'standard'
+    detailHeroHideText.value = false
     paginationType.value = 'minimal'
     noticeType.value = 'pill'
     downloadType.value = 'outlined'
@@ -600,7 +657,9 @@ function applyPresetDefaults(id?: string): void {
     postGridType.value = 'bento'
     postCardType.value = 'elevated'
     postCoverPos.value = 'auto'
-    detailHeroType.value = 'split'
+    detailHeroMode.value = 'split'
+    detailHeroSurface.value = 'standard'
+    detailHeroHideText.value = false
     paginationType.value = 'pill'
     noticeType.value = 'spotlight'
     downloadType.value = 'tonal'
@@ -612,7 +671,9 @@ function applyPresetDefaults(id?: string): void {
     postGridType.value = 'magazine'
     postCardType.value = 'filled'
     postCoverPos.value = 'auto'
-    detailHeroType.value = 'editorial'
+    detailHeroMode.value = 'editorial'
+    detailHeroSurface.value = 'standard'
+    detailHeroHideText.value = false
     paginationType.value = 'pill'
     noticeType.value = 'floating'
     downloadType.value = 'tonal'
@@ -624,7 +685,9 @@ function applyPresetDefaults(id?: string): void {
     postGridType.value = 'grid'
     postCardType.value = 'elevated'
     postCoverPos.value = 'auto'
-    detailHeroType.value = 'split'
+    detailHeroMode.value = 'split'
+    detailHeroSurface.value = 'standard'
+    detailHeroHideText.value = false
     paginationType.value = 'pill'
     noticeType.value = 'inline'
     downloadType.value = 'tonal'
@@ -748,9 +811,8 @@ watch(
           <p class="wb-card__desc">
             Click any <code>PostCard</code> to morph its background plate, cover, and title into a
             unified <code>ArticleSurface</code> via <code>useSharedAnchor</code> +
-            <code>useStateTransition</code>, or switch the detail hero between
-            <code>cover</code>, <code>PageHero</code> (<code>split</code>/<code>banner</code>/<code>minimal</code>),
-            and <code>editorial</code> live.
+            <code>useStateTransition</code>, or switch between decoupled <code>Detail hero</code>
+            modes and <code>standard</code> / <code>aurora</code> surfaces live.
           </p>
         </div>
         <m3e-button v-if="selectedPost" variant="tonal" size="small" @click="closePost">
@@ -760,111 +822,107 @@ watch(
       </div>
 
       <div class="bm-hero-bar">
-        <div class="bm-hero-bar__group">
-          <span class="bm-hero-bar__label">Card grid</span>
-          <WbSegmented
-            :model-value="postGridType"
-            :options="POST_GRID_TYPES"
-            aria-label="Card grid style"
-            @update:model-value="switchGridType($event as PostCardGridType)"
-          />
+        <div class="bm-hero-bar__row">
+          <div class="bm-hero-bar__group">
+            <span class="bm-hero-bar__label">Card grid</span>
+            <WbSegmented
+              :model-value="postGridType"
+              :options="POST_GRID_TYPES"
+              aria-label="Card grid style"
+              @update:model-value="switchGridType($event as PostCardGridType)"
+            />
+          </div>
+
+          <div v-if="isPageHeroMode" class="bm-hero-bar__group">
+            <span class="bm-hero-bar__label">Hero surface</span>
+            <WbSegmented
+              :model-value="detailHeroSurface"
+              :options="DETAIL_HERO_SURFACE_OPTIONS"
+              aria-label="Hero surface"
+              @update:model-value="switchDetailHeroSurface($event as DetailHeroSurface)"
+            />
+          </div>
         </div>
-        <div class="bm-hero-bar__group">
+
+        <div class="bm-hero-bar__group" role="group" aria-label="Detail hero mode">
           <span class="bm-hero-bar__label">Detail hero</span>
-          <WbSegmented
-            :model-value="detailHeroType"
-            :options="DETAIL_HERO_TYPES"
-            aria-label="Detail hero style"
-            @update:model-value="switchDetailHeroType($event as ArticleHeaderType)"
-          />
+          <div class="bm-hero-bar__pills">
+            <m3e-button
+              v-for="opt in DETAIL_HERO_MODE_OPTIONS"
+              :key="opt.value"
+              :variant="detailHeroMode === opt.value ? 'filled' : 'tonal'"
+              size="extra-small"
+              shape="rounded"
+              @click="switchDetailHeroMode(opt.value)"
+            >
+              {{ opt.label }}
+            </m3e-button>
+          </div>
         </div>
+
         <div
           v-if="
-            detailHeroType === 'split' ||
-            detailHeroType === 'banner' ||
-            detailHeroType === 'minimal' ||
-            detailHeroType === 'aurora'
+            (isPageHeroMode && !effectiveDetailHideText) ||
+            (isPageHeroMode && !isImageOnlyMode) ||
+            (!isFullBleedMode && !effectiveDetailHideText)
           "
-          class="bm-hero-bar__pattern"
+          class="bm-hero-bar__sub"
         >
-          <WbSelect
-            v-model="detailHeroPattern"
-            label="Hero pattern"
-            :options="HERO_PATTERN_OPTIONS"
-          />
-        </div>
-        <div
-          v-if="
-            detailHeroType === 'split' ||
-            detailHeroType === 'banner' ||
-            detailHeroType === 'minimal' ||
-            detailHeroType === 'aurora'
-          "
-          class="bm-hero-bar__pattern"
-        >
-          <WbSelect
-            v-model="detailHeroLayout"
-            label="Hero layout"
-            :options="DETAIL_HERO_LAYOUT_OPTIONS"
-          />
-        </div>
-        <div
-          v-if="
-            detailHeroType === 'split' ||
-            detailHeroType === 'banner' ||
-            detailHeroType === 'minimal' ||
-            detailHeroType === 'aurora'
-          "
-          class="bm-hero-bar__pattern"
-        >
-          <WbSelect
-            :model-value="detailHeroAlign"
-            label="Align"
-            :options="DETAIL_HERO_ALIGN_OPTIONS"
-            @update:model-value="detailHeroAlign = $event as AkariHeroAlign"
-          />
-        </div>
-        <div
-          v-if="
-            detailHeroType === 'split' ||
-            detailHeroType === 'banner' ||
-            detailHeroType === 'minimal' ||
-            detailHeroType === 'aurora'
-          "
-          class="bm-hero-bar__pattern"
-        >
-          <WbSelect
-            :model-value="detailHeroScrim"
-            label="Scrim"
-            :options="DETAIL_HERO_SCRIM_OPTIONS"
-            @update:model-value="detailHeroScrim = $event as AkariHeroScrim"
-          />
-        </div>
-        <div
-          v-if="
-            detailHeroType === 'split' ||
-            detailHeroType === 'banner' ||
-            detailHeroType === 'minimal' ||
-            detailHeroType === 'aurora'
-          "
-          class="bm-hero-bar__pattern"
-        >
-          <WbSwitch v-model="detailHeroHideText" label="Textless" />
-        </div>
-        <div class="bm-hero-bar__pattern">
-          <WbSelect
-            :model-value="detailHeroBackdrop"
-            label="Backdrop"
-            :options="HERO_BACKDROP_OPTIONS"
-            @update:model-value="detailHeroBackdrop = $event as 'none' | 'fluid'"
-          />
-        </div>
-        <div v-if="detailHeroBackdrop === 'fluid'" class="bm-hero-bar__pattern">
-          <WbSelect
-            :model-value="detailHeroFluidVariant"
-            label="Fluid variant"
-            :options="HERO_FLUID_VARIANT_OPTIONS"
-            @update:model-value="detailHeroFluidVariant = $event as FluidVariant"
+          <div v-if="isPageHeroMode && !effectiveDetailHideText" class="bm-hero-bar__pattern">
+            <WbSelect
+              :model-value="detailHeroAlign"
+              label="Align"
+              :options="DETAIL_HERO_ALIGN_OPTIONS"
+              compact
+              @update:model-value="switchDetailHeroAlign($event as AkariHeroAlign)"
+            />
+          </div>
+          <div v-if="isFullBleedMode && !effectiveDetailHideText" class="bm-hero-bar__pattern">
+            <WbSelect
+              :model-value="detailHeroScrim"
+              label="Scrim"
+              :options="DETAIL_HERO_SCRIM_OPTIONS"
+              compact
+              @update:model-value="detailHeroScrim = $event as AkariHeroScrim"
+            />
+          </div>
+          <div
+            v-if="isPageHeroMode && !isFullBleedMode && !effectiveDetailHideText"
+            class="bm-hero-bar__pattern"
+          >
+            <WbSelect
+              v-model="detailHeroPattern"
+              label="Pattern"
+              :options="HERO_PATTERN_OPTIONS"
+              compact
+            />
+          </div>
+          <div v-if="!isFullBleedMode && !effectiveDetailHideText" class="bm-hero-bar__pattern">
+            <WbSelect
+              :model-value="detailHeroBackdrop"
+              label="Backdrop"
+              :options="HERO_BACKDROP_OPTIONS"
+              compact
+              @update:model-value="detailHeroBackdrop = $event as 'none' | 'fluid'"
+            />
+          </div>
+          <div
+            v-if="!isFullBleedMode && !effectiveDetailHideText && detailHeroBackdrop === 'fluid'"
+            class="bm-hero-bar__pattern"
+          >
+            <WbSelect
+              :model-value="detailHeroFluidVariant"
+              label="Fluid variant"
+              :options="HERO_FLUID_VARIANT_OPTIONS"
+              compact
+              @update:model-value="detailHeroFluidVariant = $event as FluidVariant"
+            />
+          </div>
+          <WbSwitch
+            v-if="isPageHeroMode && !isImageOnlyMode"
+            :model-value="detailHeroHideText"
+            label="Textless"
+            @update:model-value="toggleDetailHeroHideText($event)"
           />
         </div>
       </div>
@@ -893,11 +951,11 @@ watch(
               :views="selectedPost.views"
               :reading-time="selectedPost.readingTime"
               :author="selectedPost.author"
-              :type="detailHeroType"
-              :hero-layout="resolvedDetailHeroLayout"
+              :type="resolvedArticleHeaderType"
+              :hero-layout="resolvedArticleHeroLayout"
               :hero-align="detailHeroAlign"
               :hero-scrim="detailHeroScrim"
-              :hide-text="detailHeroHideText"
+              :hide-text="effectiveDetailHideText"
               :pattern="detailHeroPattern === 'none' ? null : detailHeroPattern"
               :backdrop="detailHeroBackdrop === 'none' ? false : detailHeroBackdrop"
               :backdrop-props="
@@ -1202,15 +1260,21 @@ watch(
 
 .bm-hero-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
+  flex-direction: column;
+  gap: 10px;
   margin-bottom: 16px;
-  padding: 10px 14px;
+  padding: 12px 14px;
   border-radius: 16px;
   background: var(--wb-surface-high);
   border: 1px solid var(--wb-outline-variant);
+}
+
+.bm-hero-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
 }
 
 .bm-hero-bar__group {
@@ -1220,6 +1284,22 @@ watch(
   gap: 10px;
 }
 
+.bm-hero-bar__pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bm-hero-bar__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in oklab, var(--wb-outline-variant) 55%, transparent);
+}
+
 .bm-hero-bar__label {
   font-size: 0.8125rem;
   font-weight: 600;
@@ -1227,7 +1307,7 @@ watch(
 }
 
 .bm-hero-bar__pattern {
-  min-width: 160px;
+  min-width: 132px;
 }
 
 .bm-chip-row {

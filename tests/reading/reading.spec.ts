@@ -1241,7 +1241,7 @@ describe('decoupled hero layouts and textless mode', () => {
 
   it('renders aurora decoupled from layout, suppresses text lit/hero-plate on full-bleed & textless, and obeys CSS hygiene', async () => {
     const hero = resolveHero(
-      { hero: { image: '/h.png', alt: 'Art', pattern: 'dots' } },
+      { hero: { image: '/h.png', alt: 'Art', pattern: 'dots', date: '2026-12-28', tagline: 'Subtitle' } },
       'en-US',
     )!
 
@@ -1288,6 +1288,55 @@ describe('decoupled hero layouts and textless mode', () => {
           return () =>
             h(PageHero, {
               hero,
+              title: 'Full Bleed Aurora',
+              type: 'aurora',
+              layout: 'full-bleed',
+              sharedId: 'hero-full-bleed',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    expect(registry.getById('hero-full-bleed').map((e) => e.slot).sort()).toEqual([
+      'cover',
+      'eyebrow',
+      'subtitle',
+      'title',
+    ])
+    expect(
+      host.querySelector('.akari-page-hero__media > .akari-page-hero__scrim'),
+    ).not.toBeNull()
+    app.unmount()
+
+    const noScrimHtml = await renderToString(
+      createSSRApp(
+        defineComponent({
+          render: () =>
+            h(PageHero, {
+              hero,
+              title: 'No Scrim',
+              type: 'aurora',
+              layout: 'full-bleed',
+              scrim: 'none',
+            }),
+        }),
+      ),
+    )
+    expect(noScrimHtml).not.toContain('akari-page-hero__scrim')
+
+    const textlessRegistry = createSharedAnchorRegistry()
+    const textlessHost = document.createElement('div')
+    document.body.appendChild(textlessHost)
+    cleanups.push(() => textlessHost.remove())
+    const textlessApp = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(textlessRegistry)
+          return () =>
+            h(PageHero, {
+              hero,
               title: 'Textless Aurora',
               type: 'aurora',
               layout: 'full-bleed',
@@ -1298,10 +1347,11 @@ describe('decoupled hero layouts and textless mode', () => {
         },
       }),
     )
-    app.mount(host)
+    textlessApp.mount(textlessHost)
     await nextTick()
-    expect(registry.getById('hero-textless').some((e) => e.slot === 'hero-plate')).toBe(false)
-    app.unmount()
+    expect(textlessRegistry.getById('hero-textless').map((e) => e.slot)).toEqual(['cover'])
+    expect(textlessHost.querySelector('.akari-page-hero__scrim')).toBeNull()
+    textlessApp.unmount()
 
     const source = readFileSync(resolve(process.cwd(), 'src/reading/PageHero.vue'), 'utf-8')
     const layoutCss = source.slice(source.indexOf('/* -------------------------------------------------------------------------\n * Decoupled hero layout variants'))

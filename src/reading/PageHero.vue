@@ -164,6 +164,7 @@ const heroPlateAnchor = useSharedAnchor({
       anchorsEnabled.value &&
         resolvedVariant.value.type !== 'minimal' &&
         effectiveLayout.value !== 'minimal' &&
+        effectiveLayout.value !== 'full-bleed' &&
         !isTextless.value,
     ),
 })
@@ -171,19 +172,31 @@ const eyebrowAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'eyebrow',
   kind: 'text',
-  enabled: () => Boolean(anchorsEnabled.value && !slots.eyebrow && Boolean(props.hero.date)),
+  enabled: () =>
+    Boolean(
+      anchorsEnabled.value &&
+        !isTextless.value &&
+        !slots.eyebrow &&
+        Boolean(props.hero.date),
+    ),
 })
 const titleAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'title',
   kind: 'text',
-  enabled: () => Boolean(anchorsEnabled.value && !slots.title),
+  enabled: () => Boolean(anchorsEnabled.value && !isTextless.value && !slots.title),
 })
 const subtitleAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'subtitle',
   kind: 'content',
-  enabled: () => Boolean(anchorsEnabled.value && !slots.tagline && Boolean(props.hero.tagline)),
+  enabled: () =>
+    Boolean(
+      anchorsEnabled.value &&
+        !isTextless.value &&
+        !slots.tagline &&
+        Boolean(props.hero.tagline),
+    ),
 })
 const coverAnchor = useSharedAnchor({
   id: anchorId,
@@ -561,6 +574,12 @@ watch([src, darkSrc], async () => {
           </span>
         </Transition>
       </slot>
+
+      <span
+        v-if="effectiveLayout === 'full-bleed' && !isTextless && effectiveScrim !== 'none'"
+        class="akari-page-hero__scrim"
+        aria-hidden="true"
+      ></span>
     </div>
   </component>
 </template>
@@ -1684,7 +1703,7 @@ watch([src, darkSrc], async () => {
 .akari-page-hero__loading {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   place-items: center;
   border-radius: inherit;
@@ -1858,10 +1877,46 @@ watch([src, darkSrc], async () => {
   > .akari-page-hero__text-plate,
 .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
   > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text[data-akari-lit-active]
   > .akari-page-hero__text-plate {
   border: 0;
   box-shadow: none;
-  background-color: transparent;
+  background: none;
+}
+
+/* Readability scrim lives inside media so it morphs with the cover anchor. */
+.akari-page-hero__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: linear-gradient(
     to top,
     color-mix(
@@ -1906,29 +1961,11 @@ watch([src, darkSrc], async () => {
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim,
 .akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate {
-  border: 0;
-  box-shadow: none;
-  background-color: transparent;
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: linear-gradient(
     to top,
     color-mix(in oklab, #0c0a12 82%, var(--akari-energy-base, #000) 8%) 0%,
@@ -1978,17 +2015,8 @@ watch([src, darkSrc], async () => {
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate {
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: radial-gradient(
     ellipse 78% 72% at 50% 50%,
     color-mix(
@@ -2007,23 +2035,11 @@ watch([src, darkSrc], async () => {
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim,
 .akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate {
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: radial-gradient(
     ellipse 78% 72% at 50% 50%,
     color-mix(in oklab, #0c0a12 74%, var(--akari-energy-base, #000) 8%) 0%,
@@ -2034,26 +2050,12 @@ watch([src, darkSrc], async () => {
 
 /* Forced scrim="dark" */
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim,
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate {
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: linear-gradient(
     to top,
     color-mix(in oklab, #0c0a12 84%, var(--akari-energy-base, #000) 8%) 0%,
@@ -2064,26 +2066,12 @@ watch([src, darkSrc], async () => {
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim,
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='dark'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate {
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: radial-gradient(
     ellipse 78% 72% at 50% 50%,
     color-mix(in oklab, #0c0a12 76%, var(--akari-energy-base, #000) 8%) 0%,
@@ -2133,26 +2121,12 @@ watch([src, darkSrc], async () => {
 
 /* Forced scrim="light" */
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim,
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate {
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: linear-gradient(
     to top,
     color-mix(in oklab, #f8f5fc 90%, transparent) 0%,
@@ -2163,26 +2137,12 @@ watch([src, darkSrc], async () => {
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim,
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate {
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
   background-image: radial-gradient(
     ellipse 78% 72% at 50% 50%,
     color-mix(in oklab, #f8f5fc 86%, transparent) 0%,
@@ -2232,27 +2192,13 @@ watch([src, darkSrc], async () => {
 
 /* Forced scrim="none" */
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim,
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text[data-akari-lit-active]
-  > .akari-page-hero__text-plate,
-.akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate,
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text
-  > .akari-page-hero__text-plate {
-  background: none;
+  > .akari-page-hero__media
+  > .akari-page-hero__scrim {
+  display: none;
 }
 
 /* Decoupled minimal layout (preserved even under aurora) */
@@ -2482,6 +2428,12 @@ watch([src, darkSrc], async () => {
 
   .akari-page-hero[data-type='aurora'] .akari-page-hero__media::before,
   .akari-page-hero[data-type='aurora'] .akari-page-hero__media::after {
+    display: none;
+  }
+
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media
+    > .akari-page-hero__scrim {
     display: none;
   }
 

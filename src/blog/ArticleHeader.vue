@@ -342,17 +342,24 @@ const titleAnchor = useSharedAnchor({
   kind: 'text',
   enabled: () => Boolean(anchorsEnabled.value && !usesPageHero.value),
 })
+const isHeroTextless = computed(
+  () =>
+    usesPageHero.value &&
+    (props.hideText === true ||
+      (props.hideText !== false && props.heroLayout === 'image-only')),
+)
+
 const metaAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'meta',
   kind: 'text',
-  enabled: anchorsEnabled,
+  enabled: () => Boolean(anchorsEnabled.value && !isHeroTextless.value),
 })
 const categoriesAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'categories',
   kind: 'text',
-  enabled: () => Boolean(anchorsEnabled.value && props.categories.length > 0),
+  enabled: () => Boolean(anchorsEnabled.value && !isHeroTextless.value && props.categories.length > 0),
 })
 const subtitleAnchor = useSharedAnchor({
   id: anchorId,
@@ -364,7 +371,7 @@ const updatedAnchor = useSharedAnchor({
   id: anchorId,
   slot: 'updated',
   kind: 'content',
-  enabled: () => Boolean(anchorsEnabled.value && Boolean(displayLastUpdated.value)),
+  enabled: () => Boolean(anchorsEnabled.value && !isHeroTextless.value && Boolean(displayLastUpdated.value)),
 })
 
 function setAnchor(anchor: { anchorRef: { value: HTMLElement | null } }, el: unknown): void {
@@ -702,6 +709,70 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   align-items: flex-start;
   gap: 10px;
   inline-size: 100%;
+}
+
+.akari-article-header__hero[data-hero-align='center'] .akari-article-header__hero-meta {
+  align-items: center;
+}
+
+.akari-article-header__hero[data-hero-align='center'] .akari-article-header__meta {
+  justify-content: center;
+}
+
+.akari-article-header__hero[data-hero-align='center'] .akari-article-header__updated {
+  align-self: center;
+}
+
+.akari-article-header__hero[data-hero-align='end'] .akari-article-header__hero-meta {
+  align-items: flex-end;
+}
+
+.akari-article-header__hero[data-hero-align='end'] .akari-article-header__meta {
+  justify-content: flex-end;
+}
+
+.akari-article-header__hero[data-hero-align='end'] .akari-article-header__updated {
+  align-self: flex-end;
+}
+
+.akari-article-header__hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']
+  .akari-article-header__meta,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header__hero[data-hero-layout='full-bleed']:not([data-hero-scrim='light'])
+  .akari-article-header__meta,
+.akari-article-header__hero[data-hero-layout='full-bleed'][data-scheme='dark']:not([data-hero-scrim='light'])
+  .akari-article-header__meta {
+  color: color-mix(in oklab, #f8f6fc 86%, transparent);
+  text-shadow: 0 1px 10px color-mix(in oklab, #000000 45%, transparent);
+}
+
+.akari-article-header__hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']
+  .akari-article-header__updated,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header__hero[data-hero-layout='full-bleed']:not([data-hero-scrim='light'])
+  .akari-article-header__updated,
+.akari-article-header__hero[data-hero-layout='full-bleed'][data-scheme='dark']:not([data-hero-scrim='light'])
+  .akari-article-header__updated {
+  background: color-mix(in oklab, #0c0a12 52%, transparent);
+  color: color-mix(in oklab, #f8f6fc 90%, transparent);
+}
+
+.akari-article-header__hero[data-hero-layout='full-bleed'][data-hero-scrim='light']
+  .akari-article-header__meta,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header__hero[data-hero-layout='full-bleed'][data-hero-scrim='light']
+  .akari-article-header__meta {
+  color: color-mix(in oklab, #1d1b20 82%, transparent);
+  text-shadow: none;
+}
+
+.akari-article-header__hero[data-hero-layout='full-bleed'][data-hero-scrim='light']
+  .akari-article-header__updated,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-header__hero[data-hero-layout='full-bleed'][data-hero-scrim='light']
+  .akari-article-header__updated {
+  background: color-mix(in oklab, #f8f5fc 72%, transparent);
+  color: #1d1b20;
 }
 
 .akari-article-header--type-cover {

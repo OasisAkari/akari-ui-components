@@ -987,4 +987,78 @@ describe('LinkCardGrid', () => {
     expect(hero?.hasAttribute('data-hero-textless')).toBe(true)
     expect((hero as HTMLElement | null)?.style.getPropertyValue('--akari-hero-height')).toBe('420px')
   })
+
+  it('omits hero-plate on full-bleed and omits text/meta/chip anchors when ArticleHeader is textless', async () => {
+    const fullBleedRegistry = createSharedAnchorRegistry()
+    const fullBleedHost = document.createElement('div')
+    document.body.appendChild(fullBleedHost)
+    const fullBleedApp = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(fullBleedRegistry)
+          return () =>
+            h(ArticleHeader, {
+              title: 'Full Bleed Article',
+              subtitle: 'Subtitle text',
+              date: '2026-12-28',
+              lastUpdated: '2026-12-28',
+              categories: ['Design'],
+              type: 'aurora',
+              cover: '/cover.png',
+              heroLayout: 'full-bleed',
+              sharedId: 'art-full-bleed',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    fullBleedApp.mount(fullBleedHost)
+    await nextTick()
+    expect(fullBleedRegistry.getById('art-full-bleed').map((e) => e.slot).sort()).toEqual([
+      'categories',
+      'cover',
+      'meta',
+      'subtitle',
+      'surface',
+      'title',
+      'updated',
+    ])
+    expect(
+      fullBleedHost.querySelector('.akari-page-hero__media > .akari-page-hero__scrim'),
+    ).not.toBeNull()
+    fullBleedApp.unmount()
+    fullBleedHost.remove()
+
+    const textlessRegistry = createSharedAnchorRegistry()
+    const textlessHost = document.createElement('div')
+    document.body.appendChild(textlessHost)
+    const textlessApp = createApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(textlessRegistry)
+          return () =>
+            h(ArticleHeader, {
+              title: 'Image Only Article',
+              subtitle: 'Subtitle text',
+              date: '2026-12-28',
+              lastUpdated: '2026-12-28',
+              categories: ['Design'],
+              type: 'aurora',
+              cover: '/cover.png',
+              heroLayout: 'image-only',
+              sharedId: 'art-image-only',
+              sharedTransition: true,
+            })
+        },
+      }),
+    )
+    textlessApp.mount(textlessHost)
+    await nextTick()
+    expect(textlessRegistry.getById('art-image-only').map((e) => e.slot).sort()).toEqual([
+      'cover',
+      'surface',
+    ])
+    textlessApp.unmount()
+    textlessHost.remove()
+  })
 })
