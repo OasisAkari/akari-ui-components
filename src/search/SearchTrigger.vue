@@ -319,7 +319,6 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible):not([data-dock-slot-away]) {
   --akari-prismatic-angle: 168deg;
   --akari-prismatic-boost: 1;
-  transform: translate3d(0, -1.5px, 0);
   border-color: transparent;
   background-color: transparent;
   box-shadow:
@@ -352,7 +351,7 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger[data-preset-variant='luminous']:active:not([data-dock-slot-away]) {
   --akari-prismatic-angle: 152deg;
   --akari-prismatic-boost: 0.78;
-  transform: translate3d(0, 0, 0) scale(0.992);
+  transform: scale(0.992);
   border-color: transparent;
   background-color: transparent;
   box-shadow:
@@ -433,6 +432,8 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger__laser {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-edge-x: inherit;
+  --akari-light-edge-y: inherit;
   --akari-light-soft: inherit;
   position: absolute;
   inset: -1.5px;
@@ -449,7 +450,6 @@ onUnmounted(() => setTrigger(null, props.role))
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
   mask-composite: exclude;
   transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -457,6 +457,8 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger__laser-glow {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-edge-x: inherit;
+  --akari-light-edge-y: inherit;
   --akari-light-soft: inherit;
   position: absolute;
   left: 50%;
@@ -512,6 +514,10 @@ onUnmounted(() => setTrigger(null, props.role))
     );
 }
 
+.akari-search-trigger:is(:hover, :focus-visible)[data-akari-lit-hover] .akari-search-trigger__laser-glow {
+  will-change: transform;
+}
+
 .akari-search-trigger[data-akari-lit-hover] .akari-search-trigger__laser-glow {
   left: 1.5px;
   top: 0;
@@ -526,12 +532,13 @@ onUnmounted(() => setTrigger(null, props.role))
     ),
     0
   );
-  will-change: transform;
 }
 
 .akari-search-trigger__field {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-edge-x: inherit;
+  --akari-light-edge-y: inherit;
   --akari-light-soft: inherit;
   position: absolute;
   inset: -19.5px;
@@ -546,48 +553,14 @@ onUnmounted(() => setTrigger(null, props.role))
 .akari-search-trigger__field-mask {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-edge-x: inherit;
+  --akari-light-edge-y: inherit;
   --akari-light-soft: inherit;
   position: absolute;
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image:
-    radial-gradient(
-      circle 50cqh at 100% 50%,
-      transparent 0,
-      transparent calc(50cqh - 18.75px),
-      #000 calc(50cqh - 18px),
-      rgb(0 0 0 / 0.68) calc(50cqh - 14px),
-      rgb(0 0 0 / 0.30) calc(50cqh - 9px),
-      rgb(0 0 0 / 0.08) calc(50cqh - 4px),
-      transparent 50cqh
-    ),
-    linear-gradient(
-      to bottom,
-      transparent 0,
-      rgb(0 0 0 / 0.08) 4px,
-      rgb(0 0 0 / 0.30) 9px,
-      rgb(0 0 0 / 0.68) 14px,
-      #000 18px,
-      transparent 18.75px,
-      transparent calc(100% - 18.75px),
-      #000 calc(100% - 18px),
-      rgb(0 0 0 / 0.68) calc(100% - 14px),
-      rgb(0 0 0 / 0.30) calc(100% - 9px),
-      rgb(0 0 0 / 0.08) calc(100% - 4px),
-      transparent 100%
-    ),
-    radial-gradient(
-      circle 50cqh at 0% 50%,
-      transparent 0,
-      transparent calc(50cqh - 18.75px),
-      #000 calc(50cqh - 18px),
-      rgb(0 0 0 / 0.68) calc(50cqh - 14px),
-      rgb(0 0 0 / 0.30) calc(50cqh - 9px),
-      rgb(0 0 0 / 0.08) calc(50cqh - 4px),
-      transparent 50cqh
-    );
   mask-image:
     radial-gradient(
       circle 50cqh at 100% 50%,
@@ -624,17 +597,16 @@ onUnmounted(() => setTrigger(null, props.role))
       rgb(0 0 0 / 0.08) calc(50cqh - 4px),
       transparent 50cqh
     );
-  -webkit-mask-position: left top, 50cqh top, right top;
   mask-position: left top, 50cqh top, right top;
-  -webkit-mask-size: 50cqh 100%, calc(100% - 100cqh) 100%, 50cqh 100%;
   mask-size: 50cqh 100%, calc(100% - 100cqh) 100%, 50cqh 100%;
-  -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
 
 .akari-search-trigger__field-glow {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
+  --akari-light-edge-x: inherit;
+  --akari-light-edge-y: inherit;
   --akari-light-soft: inherit;
   position: absolute;
   left: 50%;
@@ -694,6 +666,10 @@ onUnmounted(() => setTrigger(null, props.role))
     );
 }
 
+.akari-search-trigger:is(:hover, :focus-visible)[data-akari-lit-hover] .akari-search-trigger__field-glow {
+  will-change: transform;
+}
+
 .akari-search-trigger[data-akari-lit-hover] .akari-search-trigger__field-glow {
   left: 19.5px;
   top: 0;
@@ -708,7 +684,6 @@ onUnmounted(() => setTrigger(null, props.role))
     ),
     0
   );
-  will-change: transform;
 }
 
 .akari-search-trigger:is([data-preset-variant='luminous'], [data-role='dock'][data-akari-lit='custom']):is(:hover, :focus-visible)
@@ -901,6 +876,154 @@ onUnmounted(() => setTrigger(null, props.role))
     padding-inline: 8.5px;
   }
 
+  /* Compact circular luminous trigger: elevated luminous shadow + 360° mouse-direction tracking. */
+  .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away]) {
+    box-shadow:
+      inset 0 1px 0.75px color-mix(in oklab, #ffffff 88%, transparent),
+      inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-violet) 6%, var(--md-sys-color-shadow, #000) 6%),
+      0 8px 22px -6px color-mix(in oklab, var(--_prism-violet) 18%, var(--md-sys-color-shadow, #000) 10%),
+      0 3px 12px -4px color-mix(in oklab, var(--_prism-cyan) 16%, transparent);
+  }
+
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away]) {
+    box-shadow:
+      inset 0 1px 0.75px color-mix(in oklab, #ffffff 28%, transparent),
+      inset 0 -1.5px 2px color-mix(in oklab, #000000 50%, transparent),
+      0 10px 26px -6px color-mix(in oklab, var(--_prism-violet) 22%, #000000 40%),
+      0 4px 16px -4px color-mix(in oklab, var(--_prism-cyan) 18%, transparent);
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible):not([data-dock-slot-away]) {
+    box-shadow:
+      inset 0 1px 0.75px color-mix(in oklab, #ffffff 94%, transparent),
+      inset 0 -1.5px 1.5px color-mix(in oklab, var(--_prism-magenta) 8%, var(--md-sys-color-shadow, #000) 7%),
+      0 12px 28px -6px color-mix(in oklab, var(--_prism-violet) 22%, var(--md-sys-color-shadow, #000) 12%),
+      0 5px 18px -4px color-mix(in oklab, var(--_prism-cyan) 20%, transparent);
+  }
+
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible):not([data-dock-slot-away]) {
+    box-shadow:
+      inset 0 1px 0.75px color-mix(in oklab, #ffffff 34%, transparent),
+      inset 0 -1.5px 2px color-mix(in oklab, #000000 56%, transparent),
+      0 14px 32px -6px color-mix(in oklab, var(--_prism-violet) 26%, #000000 44%),
+      0 5px 20px -4px color-mix(in oklab, var(--_prism-cyan) 24%, transparent);
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:active:not([data-dock-slot-away]) {
+    transform: scale(0.95);
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away])
+    .akari-search-trigger__laser {
+    opacity: 0.48;
+  }
+
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away])
+    .akari-search-trigger__laser {
+    opacity: 0.58;
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible, [data-akari-lit-active]):not([data-dock-slot-away])
+    .akari-search-trigger__laser {
+    opacity: 0.78;
+  }
+
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible, [data-akari-lit-active]):not([data-dock-slot-away])
+    .akari-search-trigger__laser {
+    opacity: 0.86;
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away])
+    .akari-search-trigger__laser-glow,
+  .akari-search-trigger[data-preset-variant='luminous'][data-akari-lit-hover]:not([data-dock-slot-away])
+    .akari-search-trigger__laser-glow {
+    left: 1.5px;
+    top: 1.5px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    transform: translate3d(
+      calc(var(--akari-light-edge-x, 20px) - 50%),
+      calc(var(--akari-light-edge-y, 4px) - 50%),
+      0
+    );
+    background-image: radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, color-mix(in oklab, #ffffff 18%, var(--_prism-cyan)) 58%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 42%, transparent) 38%,
+      color-mix(in oklab, var(--_prism-magenta) 24%, transparent) 66%,
+      color-mix(in oklab, var(--_prism-gold) 12%, transparent) 84%,
+      transparent 100%
+    );
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away])
+    .akari-search-trigger__field {
+    inset: -14px;
+    border-radius: 50%;
+    opacity: 0.36;
+  }
+
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away])
+    .akari-search-trigger__field {
+    opacity: 0.46;
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible, [data-akari-lit-active]):not([data-dock-slot-away])
+    .akari-search-trigger__field {
+    opacity: 0.62;
+  }
+
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible, [data-akari-lit-active]):not([data-dock-slot-away])
+    .akari-search-trigger__field {
+    opacity: 0.72;
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away])
+    .akari-search-trigger__field-mask {
+    mask-image: radial-gradient(
+      circle closest-side at 50% 50%,
+      transparent 0,
+      transparent calc(50% - 14.75px),
+      #000 calc(50% - 14px),
+      rgb(0 0 0 / 0.58) calc(50% - 9px),
+      rgb(0 0 0 / 0.2) calc(50% - 4px),
+      transparent 100%
+    );
+    mask-position: center;
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+  }
+
+  .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away])
+    .akari-search-trigger__field-glow,
+  .akari-search-trigger[data-preset-variant='luminous'][data-akari-lit-hover]:not([data-dock-slot-away])
+    .akari-search-trigger__field-glow {
+    left: 14px;
+    top: 14px;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    transform: translate3d(
+      calc(var(--akari-light-edge-x, 20px) - 50%),
+      calc(var(--akari-light-edge-y, 4px) - 50%),
+      0
+    );
+    background-image: radial-gradient(
+      circle closest-side,
+      color-mix(in oklab, var(--_prism-cyan) 40%, transparent) 0%,
+      color-mix(in oklab, var(--_prism-violet) 28%, transparent) 44%,
+      color-mix(in oklab, var(--_prism-magenta) 14%, transparent) 74%,
+      transparent 100%
+    );
+  }
+
   .akari-search-trigger__label {
     opacity: 0;
   }
@@ -923,12 +1046,15 @@ onUnmounted(() => setTrigger(null, props.role))
     transition: none;
   }
 
+  .akari-search-trigger[data-preset-variant='luminous']:not([data-dock-slot-away]),
   .akari-search-trigger[data-preset-variant='luminous']:is(:hover, :focus-visible, :active):not([data-dock-slot-away]) {
     transform: none;
   }
 
   .akari-search-trigger__laser-glow,
-  .akari-search-trigger__field-glow {
+  .akari-search-trigger__field-glow,
+  .akari-search-trigger[data-preset-variant='luminous'][data-akari-lit-hover]:not([data-dock-slot-away]) .akari-search-trigger__laser-glow,
+  .akari-search-trigger[data-preset-variant='luminous'][data-akari-lit-hover]:not([data-dock-slot-away]) .akari-search-trigger__field-glow {
     transform: translate3d(-50%, -50%, 0);
   }
 }

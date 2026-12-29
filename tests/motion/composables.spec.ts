@@ -498,6 +498,71 @@ describe('usePointerLight', () => {
     expect(sumOpacity).toBeLessThanOrEqual(1.05)
   })
 
+  it('prevents an ancestor lit container from stealing perimeter flux from active descendants', async () => {
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const surface = ref<HTMLElement | null>(null)
+    const ancestor = ref<HTMLElement | null>(null)
+    const child = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () =>
+            h(
+              'div',
+              { ref: surface },
+              [
+                h('article', { ref: ancestor, 'data-akari-lit': 'custom' }, [
+                  h('div', { ref: child, 'data-akari-lit': 'custom' }),
+                ]),
+              ],
+            )
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    ancestor.value!.getBoundingClientRect = () =>
+      ({ left: 100, top: 100, width: 800, height: 600, right: 900, bottom: 700 }) as DOMRect
+    child.value!.getBoundingClientRect = () =>
+      ({ left: 110, top: 110, width: 400, height: 300, right: 510, bottom: 410 }) as DOMRect
+
+    const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+    Object.defineProperty(ev, 'clientX', { value: 110 })
+    Object.defineProperty(ev, 'clientY', { value: 260 })
+    surface.value!.dispatchEvent(ev)
+    const firstCb = rafQueue.values().next().value!
+    rafQueue.clear()
+    firstCb(16)
+
+    const childOpacity = Number.parseFloat(
+      child.value!.style.getPropertyValue('--akari-light-opacity'),
+    )
+    const ancestorOpacity = Number.parseFloat(
+      ancestor.value!.style.getPropertyValue('--akari-light-opacity'),
+    )
+    expect(childOpacity).toBeGreaterThan(0.95)
+    expect(ancestorOpacity).toBeGreaterThan(0.8)
+  })
+
   it('scales rim spot axes and trigger reach proportionally on narrow strip containers', async () => {
     let nextRafId = 1
     const rafQueue = new Map<number, FrameRequestCallback>()
@@ -819,9 +884,9 @@ describe('usePointerLight', () => {
       cardB.value!.style.getPropertyValue('--akari-light-bleed'),
     )
 
-    // Move far inside Card A (> 112px from Card B) -> bleed resets cleanly to 0%
+    // Move slowly far inside Card A (> 112px from Card B, <= 450 px/s) -> bleed resets cleanly to 0%
     cardA.value!.dispatchEvent(makeMove(40, 75))
-    rafCallbacks.shift()!(32)
+    rafCallbacks.shift()!(500)
     expect(cardA.value!.style.getPropertyValue('--akari-light-bleed-mix')).toBe('0%')
 
     // Same-color neighbors perform zero bleed writes (separate mount to start with fresh color cache)
@@ -2087,5 +2152,611 @@ describe('usePointerLight M3E energy auto-tracking', () => {
     enabled.value = false
     await nextTick()
     expect(rootEl.hasAttribute(LIGHT_SCOPE_ATTRIBUTE)).toBe(false)
+  })
+
+  it('ignores unrelated class mutations for class selectors and unrelated root class toggles', async () => {
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+    }
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const root = ref<HTMLElement | null>(null)
+    const table = ref<HTMLElement | null>(null)
+    const other = ref<HTMLElement | null>(null)
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(root, {
+            selector: '[data-akari-lit], .akari-prose .akari-table',
+            leaveDecayMs: 0,
+            rimFadeMs: 0,
+          })
+          return () =>
+            h('div', { ref: root }, [
+              h('div', { class: 'akari-prose' }, [
+                h('div', { ref: table, class: 'akari-table' }),
+              ]),
+              h('div', { ref: other, class: 'toc-item' }),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    const rootEl = root.value!
+    const tableEl = table.value!
+    const qsaSpy = vi.spyOn(rootEl, 'querySelectorAll')
+    const csSpy = vi.spyOn(window, 'getComputedStyle')
+
+    // Prime pointer & color cache on the tracked table
+    tableEl.style.setProperty('--akari-energy-base', '#6750a4')
+    const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+    Object.defineProperties(ev, {
+      pointerType: { value: 'mouse' },
+      clientX: { value: 20 },
+      clientY: { value: 20 },
+    })
+    tableEl.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100)
+    tableEl.dispatchEvent(ev)
+    while (rafCallbacks.length) rafCallbacks.shift()!(16)
+    const csCountAfterFirst = csSpy.mock.calls.length
+    expect(tableEl.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+
+    // Unrelated class toggles inside scope do NOT trigger rebuildTracked
+    other.value!.classList.add('is-active')
+    other.value!.classList.remove('is-active')
+    tableEl.classList.add('hovered')
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).not.toHaveBeenCalled()
+
+    // Unrelated root class toggle (e.g. akari-scrolled) does NOT clear colorCache
+    document.documentElement.classList.add('akari-scrolled')
+    await Promise.resolve()
+    await nextTick()
+    tableEl.dispatchEvent(ev)
+    while (rafCallbacks.length) rafCallbacks.shift()!(32)
+    expect(csSpy.mock.calls.length).toBe(csCountAfterFirst)
+
+    // Toggling root 'dark' class DOES invalidate colorCache
+    document.documentElement.classList.add('dark')
+    await Promise.resolve()
+    await nextTick()
+    tableEl.dispatchEvent(ev)
+    while (rafCallbacks.length) rafCallbacks.shift()!(48)
+    expect(csSpy.mock.calls.length).toBeGreaterThan(csCountAfterFirst)
+    document.documentElement.classList.remove('dark', 'akari-scrolled')
+
+    // Changing ancestor class '.akari-prose' DOES trigger rebuildTracked
+    const prose = rootEl.querySelector('.akari-prose')!
+    prose.classList.remove('akari-prose')
+    await Promise.resolve()
+    await nextTick()
+    expect(qsaSpy).toHaveBeenCalledTimes(1)
+    expect(tableEl.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(false)
+  })
+
+  it('culls off-screen tracked elements via IntersectionObserver while keeping pointer ancestors lit', async () => {
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    const rafCallbacks = {
+      get length() {
+        return rafQueue.size
+      },
+      shift(): FrameRequestCallback | undefined {
+        const first = rafQueue.entries().next()
+        if (first.done) return undefined
+        rafQueue.delete(first.value[0])
+        return first.value[1]
+      },
+    }
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const originalIO = globalThis.IntersectionObserver
+    let ioCallback: IntersectionObserverCallback | null = null
+    const observed = new Set<Element>()
+    class MockIO {
+      constructor(cb: IntersectionObserverCallback) {
+        ioCallback = cb
+      }
+      observe(el: Element) {
+        observed.add(el)
+      }
+      unobserve(el: Element) {
+        observed.delete(el)
+      }
+      disconnect() {
+        observed.clear()
+      }
+      takeRecords() {
+        return []
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', MockIO)
+    cleanups.push(() => {
+      if (originalIO) vi.stubGlobal('IntersectionObserver', originalIO)
+      else vi.unstubAllGlobals()
+    })
+
+    const root = ref<HTMLElement | null>(null)
+    const onScreen = ref<HTMLElement | null>(null)
+    const offScreen = ref<HTMLElement | null>(null)
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(root, { leaveDecayMs: 0, rimFadeMs: 0 })
+          return () =>
+            h('div', { ref: root }, [
+              h('div', { ref: onScreen, 'data-akari-lit': 'card' }),
+              h('div', { ref: offScreen, 'data-akari-lit': 'card' }),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    const onSpy = vi.spyOn(onScreen.value!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 80))
+    const offSpy = vi.spyOn(offScreen.value!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 3000, 120, 80))
+
+    expect(observed.has(onScreen.value!)).toBe(true)
+    expect(observed.has(offScreen.value!)).toBe(true)
+
+    ioCallback!(
+      [
+        { target: onScreen.value!, isIntersecting: true } as unknown as IntersectionObserverEntry,
+        { target: offScreen.value!, isIntersecting: false } as unknown as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    )
+
+    const evOn = new Event('pointermove', { bubbles: true }) as PointerEvent
+    Object.defineProperties(evOn, {
+      pointerType: { value: 'mouse' },
+      clientX: { value: 40 },
+      clientY: { value: 40 },
+    })
+    onScreen.value!.dispatchEvent(evOn)
+    while (rafCallbacks.length) rafCallbacks.shift()!(16)
+
+    expect(onSpy).toHaveBeenCalled()
+    expect(offSpy).not.toHaveBeenCalled()
+    expect(onScreen.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+
+    // Pointer directly on offScreen element (ancestor) still lights it up
+    const evOff = new Event('pointermove', { bubbles: true }) as PointerEvent
+    Object.defineProperties(evOff, {
+      pointerType: { value: 'mouse' },
+      clientX: { value: 40 },
+      clientY: { value: 3040 },
+    })
+    offScreen.value!.dispatchEvent(evOff)
+    while (rafCallbacks.length) rafCallbacks.shift()!(32)
+
+    expect(offSpy).toHaveBeenCalled()
+    expect(offScreen.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+  })
+
+  it('emits --akari-light-sx/sy, rounds coords to 1px, skips unlit dead writes, and fast-paths soft-only controls', async () => {
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const root = ref<HTMLElement | null>(null)
+    const rimCard = ref<HTMLElement | null>(null)
+    const softBlock = ref<HTMLElement | null>(null)
+    const farCard = ref<HTMLElement | null>(null)
+    const btn = ref<HTMLElement | null>(null)
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(root, { leaveDecayMs: 0, rimFadeMs: 0 })
+          return () =>
+            h('div', { ref: root, 'data-akari-energy-m3e': '' }, [
+              h('div', { ref: rimCard, 'data-akari-lit': 'custom' }),
+              h('div', { ref: softBlock, 'data-akari-lit': 'custom', 'data-akari-lit-mode': 'soft' }),
+              h('div', { ref: farCard, 'data-akari-lit': 'custom' }),
+              h('m3e-button', { ref: btn, variant: 'tonal' }),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+      ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+
+    rimCard.value!.getBoundingClientRect = () => rect(0, 0, 200, 80)
+    softBlock.value!.getBoundingClientRect = () => rect(210, 0, 180, 80)
+    farCard.value!.getBoundingClientRect = () => rect(2000, 2000, 200, 120)
+    btn.value!.getBoundingClientRect = () => rect(0, 90, 120, 40)
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperties(ev, {
+        pointerType: { value: 'mouse' },
+        clientX: { value: x },
+        clientY: { value: y },
+      })
+      return ev
+    }
+
+    // Fractional pointer coordinate rounds to integer 1px; rim surface emits unitless sx/sy
+    rimCard.value!.dispatchEvent(makeMove(100.4, 8.6))
+    for (const [, cb] of Array.from(rafQueue)) {
+      rafQueue.clear()
+      cb(100)
+    }
+    expect(rimCard.value!.style.getPropertyValue('--akari-light-x')).toBe('100px')
+    expect(rimCard.value!.style.getPropertyValue('--akari-light-y')).toBe('9px')
+    expect(rimCard.value!.style.getPropertyValue('--akari-light-sx')).toBe('1')
+    expect(Number.parseFloat(rimCard.value!.style.getPropertyValue('--akari-light-sy'))).toBeCloseTo(
+      72 / 136,
+      2,
+    )
+
+    // Unlit far card receives zero dead --akari-light-x/y writes
+    expect(farCard.value!.style.getPropertyValue('--akari-light-x')).toBe('')
+    expect(farCard.value!.style.getPropertyValue('--akari-light-y')).toBe('')
+
+    // Soft-only prose block and m3e-button keep LIT_HOVER + LIT_ACTIVE but skip unused rim CSS vars
+    softBlock.value!.dispatchEvent(makeMove(220, 20))
+    for (const [, cb] of Array.from(rafQueue)) {
+      rafQueue.clear()
+      cb(120)
+    }
+    expect(softBlock.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(softBlock.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(softBlock.value!.style.getPropertyValue('--akari-light-soft')).toBe('1')
+    expect(softBlock.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('')
+    expect(softBlock.value!.style.getPropertyValue('--akari-light-alpha')).toBe('')
+    expect(softBlock.value!.style.getPropertyValue('--akari-light-opacity')).toBe('')
+
+    // Steady-state micro-move inside <15ms window is throttled on soft-only elements
+    const prevX = softBlock.value!.style.getPropertyValue('--akari-light-x')
+    softBlock.value!.dispatchEvent(makeMove(228, 24))
+    for (const [, cb] of Array.from(rafQueue)) {
+      rafQueue.clear()
+      cb(128)
+    }
+    expect(softBlock.value!.style.getPropertyValue('--akari-light-x')).toBe(prevX)
+
+    // Once >=15ms elapses and movement >=2px, soft-only element updates cleanly
+    softBlock.value!.dispatchEvent(makeMove(240, 24))
+    for (const [, cb] of Array.from(rafQueue)) {
+      rafQueue.clear()
+      cb(140)
+    }
+    expect(softBlock.value!.style.getPropertyValue('--akari-light-x')).toBe('30px')
+
+    // m3e-button also uses soft-only fast path while preserving LIT_ACTIVE_ATTRIBUTE
+    btn.value!.dispatchEvent(makeMove(60, 110))
+    for (const [, cb] of Array.from(rafQueue)) {
+      rafQueue.clear()
+      cb(160)
+    }
+    expect(btn.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(btn.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(btn.value!.style.getPropertyValue('--akari-light-rim-x')).toBe('')
+    expect(btn.value!.style.getPropertyValue('--akari-light-alpha')).toBe('')
+    expect(btn.value!.style.getPropertyValue('--akari-light-opacity')).toBe('')
+  })
+
+  it('drives [data-akari-light-rig] leaf transforms directly, caps decaying trails at 3, paces fast sweeps, and skips fast bleed writes', async () => {
+    let nextRafId = 1
+    const rafQueue = new Map<number, FrameRequestCallback>()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafQueue.set(id, cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue.delete(id)
+    })
+
+    const flushOne = (ts: number) => {
+      const first = rafQueue.entries().next()
+      if (!first.done) {
+        rafQueue.delete(first.value[0])
+        first.value[1](ts)
+      }
+    }
+
+    const surface = ref<HTMLElement | null>(null)
+    const rigEl = ref<HTMLElement | null>(null)
+    const haloSpot = ref<HTMLElement | null>(null)
+    const rimSpot = ref<HTMLElement | null>(null)
+    const sheenLayer = ref<HTMLElement | null>(null)
+    const sheenSpot = ref<HTMLElement | null>(null)
+    const focusEl = ref<HTMLElement | null>(null)
+    const cards: HTMLElement[] = []
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface, { leaveDecayMs: 0, proximityPx: 20, softRadiusPx: 60 })
+          return () =>
+            h('div', { ref: surface, 'data-akari-pattern': 'dots' }, [
+              h(
+                'div',
+                {
+                  ref: rigEl,
+                  'data-akari-lit': 'custom',
+                  'data-akari-light-rig': '',
+                  style: { '--akari-energy-source': '#ff0000' },
+                },
+                [
+                  h('span', {
+                    ref: haloSpot,
+                    'data-akari-light-halo': '',
+                    'data-akari-halo-inset': '14',
+                  }),
+                  h('span', { ref: rimSpot, 'data-akari-light-rim': '' }),
+                  h(
+                    'span',
+                    {
+                      ref: sheenLayer,
+                      'data-akari-light-sheen-layer': '',
+                      'data-akari-sheen-opacity': '0.8',
+                    },
+                    [
+                      h('span', {
+                        ref: sheenSpot,
+                        'data-akari-light-sheen': '',
+                        'data-akari-sheen-scale': '4',
+                      }),
+                      h('span', { ref: focusEl, 'data-akari-light-focus': '' }),
+                    ],
+                  ),
+                ],
+              ),
+              ...Array.from({ length: 6 }, (_, i) =>
+                h('div', {
+                  ref: (el) => {
+                    if (el instanceof HTMLElement) cards[i] = el
+                  },
+                  'data-akari-lit': 'custom',
+                  style: { '--akari-energy-source': i % 2 === 0 ? '#0000ff' : '#00ff00' },
+                }),
+              ),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+
+    rigEl.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100 }) as DOMRect
+    cards.forEach((c, i) => {
+      const top = 160 + i * 260
+      c.getBoundingClientRect = () =>
+        ({ left: 0, top, width: 200, height: 60, right: 200, bottom: top + 60 }) as DOMRect
+    })
+
+    const makeMove = (x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      return ev
+    }
+
+    // 1. Direct-drive rig updates leaf transforms/opacities with zero --akari-light-* vars on container.
+    rigEl.value!.dispatchEvent(makeMove(100, 4))
+    flushOne(100)
+    expect(rigEl.value!.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
+    expect(rigEl.value!.hasAttribute(LIT_HOVER_ATTRIBUTE)).toBe(true)
+    expect(haloSpot.value!.style.transform).toContain('translate3d(')
+    expect(haloSpot.value!.style.transform).not.toContain('rotate(')
+    expect(Number.parseFloat(haloSpot.value!.style.opacity)).toBeGreaterThan(0)
+    expect(rimSpot.value!.style.transform).toContain('translate3d(')
+    expect(rimSpot.value!.style.transform).toContain('scale(')
+    expect(Number.parseFloat(rimSpot.value!.style.opacity)).toBeGreaterThan(0)
+    expect(sheenSpot.value!.style.transform).toContain('scale(4)')
+    expect(Number.parseFloat(sheenLayer.value!.style.opacity)).toBeCloseTo(0.8, 2)
+    expect(focusEl.value!.style.maskPosition).toBe('-100px -196px')
+    for (const prop of [
+      '--akari-light-x',
+      '--akari-light-y',
+      '--akari-light-rim-x',
+      '--akari-light-rim-y',
+      '--akari-light-opacity',
+      '--akari-light-soft',
+    ]) {
+      expect(rigEl.value!.style.getPropertyValue(prop)).toBe('')
+    }
+
+    // 2. Fast sweep pacing skips sub-14ms frames while executing >=14ms frames.
+    const prevSheen = sheenSpot.value!.style.transform
+    rigEl.value!.dispatchEvent(makeMove(190, 4))
+    flushOne(108) // dt = 8ms -> first fast move establishes speed (> 450 px/s) and writes
+    const afterFastSeed = sheenSpot.value!.style.transform
+    expect(afterFastSeed).not.toBe(prevSheen)
+
+    rigEl.value!.dispatchEvent(makeMove(120, 4))
+    flushOne(114) // dt = 6ms (< 14ms) -> paced / skipped
+    expect(sheenSpot.value!.style.transform).toBe(afterFastSeed)
+    // Skip-bleed check: moving fast near card[0] must not write bleed onto card[0] or rig spots
+    flushOne(124) // dt = 16ms >= 14ms from lastApplyAt=108 -> executes
+    expect(sheenSpot.value!.style.transform).not.toBe(afterFastSeed)
+    expect(rimSpot.value!.style.getPropertyValue('--akari-light-bleed-mix')).toBe('')
+
+    // 3. Sweeping fast across all 6 cards caps concurrent decaying trails at 3.
+    let ts = 200
+    for (let i = 0; i < 6; i += 1) {
+      ts += 16
+      const cy = 160 + i * 260 + 2
+      cards[i]!.dispatchEvent(makeMove(100, cy))
+      flushOne(ts)
+    }
+    const activeDecaying = cards.filter((c) => c.hasAttribute(LIT_ACTIVE_ATTRIBUTE))
+    // At most 3 decaying trails + 1 currently targeted card (cards[5]).
+    expect(activeDecaying.length).toBeLessThanOrEqual(4)
+  })
+
+  it('decays corner rim excitation using rounded-rectangle SDF instead of saturating inside the AABB', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+
+    const surface = ref<HTMLElement | null>(null)
+    const card = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    cleanups.push(() => {
+      host.remove()
+      vi.unstubAllGlobals()
+    })
+
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () =>
+            h('div', { ref: surface }, [
+              h('div', { ref: card, 'data-akari-lit': '' }),
+            ])
+        },
+      }),
+    )
+    app.mount(host)
+    cleanups.push(() => app.unmount())
+    await nextTick()
+
+    card.value!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200 }) as DOMRect
+
+    const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+    Object.defineProperty(ev, 'clientX', { value: 2 })
+    Object.defineProperty(ev, 'clientY', { value: 2 })
+    card.value!.dispatchEvent(ev)
+    rafCallbacks.shift()!(16)
+
+    const opacity = Number.parseFloat(card.value!.style.getPropertyValue('--akari-light-opacity'))
+    expect(opacity).toBeGreaterThan(0)
+    expect(opacity).toBeLessThan(1)
+  })
+
+  it('defers MutationObserver tracked rebuilds while data-akari-vt-capturing is set and flushes on clear', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+
+    const surface = ref<HTMLElement | null>(null)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    cleanups.push(() => {
+      document.documentElement.removeAttribute('data-akari-vt-capturing')
+      host.remove()
+      vi.unstubAllGlobals()
+    })
+
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(surface)
+          return () => h('div', { ref: surface })
+        },
+      }),
+    )
+    app.mount(host)
+    cleanups.push(() => app.unmount())
+    await nextTick()
+
+    // While VT capturing is active, new lit nodes must not trigger a synchronous rebuild/rect read.
+    document.documentElement.setAttribute('data-akari-vt-capturing', '')
+    const lateCard = document.createElement('div')
+    lateCard.setAttribute('data-akari-lit', '')
+    const rectSpy = vi.fn(
+      () => ({ left: 0, top: 0, width: 200, height: 120, right: 200, bottom: 120 }) as DOMRect,
+    )
+    lateCard.getBoundingClientRect = rectSpy
+    surface.value!.appendChild(lateCard)
+    await Promise.resolve()
+    await nextTick()
+    expect(rectSpy).not.toHaveBeenCalled()
+
+    // Clearing VT capturing triggers the deferred rebuild so hovering the new card lights it cleanly.
+    document.documentElement.removeAttribute('data-akari-vt-capturing')
+    await Promise.resolve()
+    await nextTick()
+
+    const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+    Object.defineProperty(ev, 'clientX', { value: 40 })
+    Object.defineProperty(ev, 'clientY', { value: 4 })
+    lateCard.dispatchEvent(ev)
+    rafCallbacks.shift()?.(16)
+
+    expect(rectSpy).toHaveBeenCalled()
+    expect(lateCard.hasAttribute(LIT_ACTIVE_ATTRIBUTE)).toBe(true)
   })
 })

@@ -282,3 +282,83 @@ export function sampleMediaElementColor(
     return null
   }
 }
+
+const sampledMediaAuraCache = new Map<string, string | null>()
+
+/**
+ * Generates a small pre-blurred Ambilight bitmap data URL from a loaded `<img>`
+ * so thumbnails avoid running full-resolution `filter: blur()` on every frame.
+ * SSR-safe and cached by image source URL. Returns `null` when unavailable.
+ */
+export function sampleMediaAuraDataUrl(
+  img: HTMLImageElement | null | undefined,
+  size = 48,
+): string | null {
+  if (
+    typeof document === 'undefined' ||
+    !img ||
+    !img.complete ||
+    img.naturalWidth === 0 ||
+    img.naturalHeight === 0
+  ) {
+    return null
+  }
+
+  const cacheKey = `${img.currentSrc || img.src}|${size}`
+  if (!img.currentSrc && !img.src) {
+    return null
+  }
+  if (sampledMediaAuraCache.has(cacheKey)) {
+    return sampledMediaAuraCache.get(cacheKey) ?? null
+  }
+
+  try {
+    const dim = Math.max(16, Math.round(size))
+    const pad = Math.max(4, Math.round(dim * 0.125))
+    const inner = Math.max(4, dim - pad * 2)
+    const ratio = img.naturalWidth / img.naturalHeight
+    const drawW = ratio >= 1 ? inner : Math.max(1, inner * ratio)
+    const drawH = ratio >= 1 ? Math.max(1, inner / ratio) : inner
+    const drawX = (dim - drawW) * 0.5
+    const drawY = (dim - drawH) * 0.5
+
+    const canvas = document.createElement('canvas')
+    canvas.width = dim
+    canvas.height = dim
+    const ctx = canvas.getContext('2d')
+    if (!ctx || typeof canvas.toDataURL !== 'function') {
+      return null
+    }
+
+    ctx.imageSmoothingEnabled = true
+    if ('imageSmoothingQuality' in ctx) {
+      ctx.imageSmoothingQuality = 'high'
+    }
+
+    const filterCtx = ctx as CanvasRenderingContext2D & { filter?: string }
+    if (typeof filterCtx.filter === 'string') {
+      filterCtx.filter = 'blur(2.5px) saturate(1.16)'
+      ctx.drawImage(img, drawX, drawY, drawW, drawH)
+    } else {
+      const tiny = document.createElement('canvas')
+      const tinyDim = 14
+      tiny.width = tinyDim
+      tiny.height = tinyDim
+      const tCtx = tiny.getContext('2d')
+      if (tCtx) {
+        tCtx.imageSmoothingEnabled = true
+        tCtx.drawImage(img, 0, 0, tinyDim, tinyDim)
+        ctx.drawImage(tiny, drawX, drawY, drawW, drawH)
+      } else {
+        ctx.drawImage(img, drawX, drawY, drawW, drawH)
+      }
+    }
+
+    const url = canvas.toDataURL('image/png')
+    const valid = url && url.startsWith('data:image/') ? url : null
+    sampledMediaAuraCache.set(cacheKey, valid)
+    return valid
+  } catch {
+    return null
+  }
+}

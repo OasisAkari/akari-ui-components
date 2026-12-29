@@ -872,45 +872,48 @@ describe('LinkCardGrid', () => {
     expect(luminousGridHtml).toContain('link-card--surface-luminous')
   })
 
-  it('adds luminous optical 3D glass bevel and cursor sheen to PostCard covers (excluding cover-overlay) and all LinkCard media layouts', () => {
+  it('uses composited direct-drive light rigs on luminous PostCard and LinkCard without per-frame mask-composite or box-shadow transitions', () => {
     const postCardCss = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
     expect(postCardCss).toMatch(
-      /\.akari-post-card--type-luminous\[data-akari-lit-hover\]\s*\.akari-post-card__media::before\s*\{/,
+      /\.akari-post-card--type-luminous\[data-akari-lit-hover\]\s*>\s*\.akari-post-card__sheen\s*\{/,
     )
     expect(postCardCss).toMatch(
       /\.akari-post-card--type-luminous:not\(\.akari-post-card--cover-overlay\)\s*\.akari-post-card__media::after\s*\{/,
     )
     expect(postCardCss).not.toMatch(/\.akari-post-card__(?:cover|media):hover[^{]*\{[^}]*transform:/s)
     expect(postCardCss).toMatch(
-      /\[data-akari-vt-capturing\]\s*\.akari-post-card--type-luminous\s*\.akari-post-card__media::before/,
+      /\[data-akari-vt-capturing\]\s*\.akari-post-card--type-luminous\s*>\s*\.akari-post-card__sheen/,
+    )
+    expect(postCardCss).toMatch(
+      /\[data-akari-vt-capturing\]\s*\.akari-post-card--type-luminous\s*>\s*\.akari-post-card__halo/,
+    )
+    expect(postCardCss).toMatch(
+      /\[data-akari-vt-capturing\]\s*\.akari-post-card--type-luminous\s*>\s*\.akari-post-card__rim/,
     )
     expect(postCardCss).toMatch(
       /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.akari-post-card--type-luminous:not\(\.akari-post-card--cover-overlay\)\s*\.akari-post-card__media::after/,
     )
 
     const linkCardCss = readFileSync(resolve(process.cwd(), 'src/prose/LinkCard.vue'), 'utf8')
-    expect(linkCardCss).toMatch(/\.link-card--surface-luminous\s*\.link-card__media\s*\{/)
+    expect(linkCardCss).toContain('data-akari-energy-composited')
+    expect(linkCardCss).toContain('data-akari-light-rig')
+    expect(linkCardCss).toContain('.link-card__halo')
+    expect(linkCardCss).toContain('.link-card__rim')
+    expect(linkCardCss).toContain('.link-card__sheen')
+    expect(linkCardCss).not.toContain('mask-composite: exclude')
+    expect(linkCardCss).not.toContain('transition: box-shadow')
+    expect(linkCardCss).toContain('[data-akari-vt-capturing] .link-card__halo')
+    expect(linkCardCss).toContain('[data-akari-vt-capturing] .link-card__rim')
+    expect(linkCardCss).toContain('[data-akari-vt-capturing] .link-card__sheen')
     expect(linkCardCss).toMatch(
-      /\.link-card--surface-luminous\[data-akari-lit-hover\]\s*\.link-card__media::before\s*\{/,
-    )
-    expect(linkCardCss).toMatch(
-      /\.link-card--surface-luminous\s*\.link-card__media::after\s*\{/,
-    )
-    expect(linkCardCss).toMatch(
-      /\.link-card--surface-luminous\[data-akari-lit-active\]\s*\.link-card__media::after\s*\{/,
-    )
-    expect(linkCardCss).not.toMatch(/\.link-card--type-cover\[data-akari-lit-(?:hover|active)\]\s*\.link-card__media--cover/)
-    expect(linkCardCss).toMatch(
-      /\[data-akari-vt-capturing\]\s*\.link-card--surface-luminous\s*\.link-card__media::after/,
-    )
-    expect(linkCardCss).toMatch(
-      /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.link-card--surface-luminous\s*\.link-card__media::before/,
+      /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.link-card__halo/,
     )
   })
 
   it('supports light-settle flight/hold suppression and fade transitions in PostCard, ArticleSurface, and LinkCard', () => {
     const postCardCss = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
-    expect(postCardCss).toContain("var(--akari-light-settle-gain, 1)")
+    expect(postCardCss).not.toContain('transition: box-shadow')
+    expect(postCardCss).not.toContain('--akari-light-settle-gain')
     expect(postCardCss).toMatch(
       /:root\[data-akari-light-settling='flight'\][\s\S]*?:root\[data-akari-light-settling='hold'\][\s\S]*?opacity:\s*0;[\s\S]*?transition:\s*none;/,
     )
@@ -918,13 +921,22 @@ describe('LinkCardGrid', () => {
       /:root\[data-akari-light-settling='fade'\][\s\S]*?\.akari-post-card__media::after\s*\{\s*transition:\s*opacity var\(--akari-light-settle-fade-ms, 380ms\)/,
     )
     expect(postCardCss).toMatch(
-      /:root\[data-akari-light-settling='fade'\][\s\S]*?\.akari-post-card__surface::after\s*\{\s*transition:\s*box-shadow var\(--akari-light-settle-fade-ms, 380ms\)/,
+      /\.akari-post-card--type-luminous\[data-akari-lit-active\]\s*>\s*\.akari-post-card__halo\s*>\s*\.akari-post-card__halo-spot\s*\{\s*will-change:\s*transform,\s*opacity;/,
+    )
+    expect(postCardCss).toMatch(
+      /\.akari-post-card--type-luminous\[data-akari-lit-hover\]\s*>\s*\.akari-post-card__sheen\s*\{[^}]*will-change:\s*opacity;/,
     )
     expect(postCardCss).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?:root\[data-akari-light-settling='fade'\]/,
     )
 
     const surfaceCss = readFileSync(resolve(process.cwd(), 'src/blog/ArticleSurface.vue'), 'utf8')
+    expect(surfaceCss).toMatch(
+      /:root\[data-akari-vt-clamp\]\s*\.akari-article-surface__plate\s*\{[^}]*block-size:\s*min\(100%,\s*115dvh\);/,
+    )
+    expect(surfaceCss).toMatch(
+      /:root\[data-akari-vt-clamp\]\s*\.akari-article-surface__content\s*\{[^}]*max-block-size:\s*100dvh;[^}]*overflow:\s*clip;/,
+    )
     expect(surfaceCss).toMatch(
       /:root\[data-akari-vt-capturing\]\s*\.akari-article-surface__ambient,\s*:root\[data-akari-light-settling='flight'\]\s*\.akari-article-surface__ambient,\s*:root\[data-akari-light-settling='hold'\]\s*\.akari-article-surface__ambient\s*\{\s*opacity:\s*0;\s*transition:\s*none;\s*\}/,
     )
@@ -937,16 +949,16 @@ describe('LinkCardGrid', () => {
 
     const linkCardCss = readFileSync(resolve(process.cwd(), 'src/prose/LinkCard.vue'), 'utf8')
     expect(linkCardCss).toMatch(
-      /:root\[data-akari-light-settling='flight'\]\s*\.link-card--surface-luminous\s*\.link-card__media::before/,
+      /:root\[data-akari-light-settling='flight'\]\s*\.link-card__halo/,
     )
     expect(linkCardCss).toMatch(
-      /:root\[data-akari-light-settling='hold'\]\s*\.link-card--surface-luminous\s*\.link-card__media::after/,
+      /:root\[data-akari-light-settling='hold'\]\s*\.link-card__rim/,
     )
     expect(linkCardCss).toMatch(
-      /:root\[data-akari-light-settling='fade'\]\s*\.link-card--surface-luminous\s*\.link-card__media::after\s*\{\s*transition:\s*opacity var\(--akari-light-settle-fade-ms, 380ms\)/,
+      /:root\[data-akari-light-settling='fade'\]\s*\.link-card__rim\s*\{\s*transition:\s*opacity var\(--akari-light-settle-fade-ms, 380ms\)/,
     )
     expect(linkCardCss).toMatch(
-      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.link-card--surface-luminous\s*\.link-card__media::after/,
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.link-card__rim/,
     )
   })
 

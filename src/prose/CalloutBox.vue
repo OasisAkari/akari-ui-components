@@ -95,8 +95,41 @@ function toggle(): void {
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
     :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-composited="resolvedType === 'luminous' ? '' : undefined"
     :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
+    :data-akari-light-rig="resolvedType === 'luminous' ? '' : undefined"
   >
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="callout-box__halo"
+      data-akari-halo-shell
+      aria-hidden="true"
+    >
+      <span
+        class="callout-box__halo-spot"
+        data-akari-light-halo
+        data-akari-halo-inset="14"
+      ></span>
+    </span>
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="callout-box__rim"
+      aria-hidden="true"
+    >
+      <span class="callout-box__rim-spot" data-akari-light-rim></span>
+    </span>
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="callout-box__sheen"
+      data-akari-light-sheen-layer
+      aria-hidden="true"
+    >
+      <span
+        class="callout-box__sheen-spot"
+        data-akari-light-sheen
+        data-akari-sheen-scale="4"
+      ></span>
+    </span>
     <button
       v-if="props.collapsible"
       type="button"
@@ -233,6 +266,202 @@ function toggle(): void {
   z-index: 1;
 }
 
+.callout-box__halo {
+  --_hr: var(--callout-radius, 20px);
+}
+
+.callout-box__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .callout-box--type-luminous
+  .callout-box__halo-spot {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+.callout-box__rim {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 74%, transparent) 0%,
+    color-mix(in oklab, #ffffff 20%, transparent) 42%,
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .callout-box--type-luminous
+  .callout-box__rim {
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 16%, transparent) 0%,
+    color-mix(in oklab, #ffffff 4%, transparent) 42%,
+    color-mix(in oklab, #000000 24%, transparent) 100%
+  );
+}
+
+.callout-box__rim-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 54%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    var(--_lit-shift)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-bevel-shoulder) 34%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 48%,
+    color-mix(in oklab, var(--_lit-spark) 10%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+.callout-box__sheen {
+  position: absolute;
+  inset: 1.5px;
+  z-index: 0;
+  border-radius: calc(var(--callout-radius, 20px) - 1.5px);
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.callout-box__sheen-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 6.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 5.2%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.0%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.1%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .callout-box--type-luminous
+  .callout-box__sheen-spot {
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 8.0%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 6.6%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.8%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.4%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+.callout-box--type-luminous[data-akari-lit-active] > .callout-box__halo {
+  visibility: visible;
+}
+
+.callout-box--type-luminous[data-akari-lit-active] > .callout-box__rim > .callout-box__rim-spot {
+  visibility: visible;
+}
+
+.callout-box--type-luminous[data-akari-lit-hover] > .callout-box__sheen {
+  visibility: visible;
+}
+
+[data-akari-vt-capturing] .callout-box__halo,
+[data-akari-vt-capturing] .callout-box__rim,
+[data-akari-vt-capturing] .callout-box__sheen,
+:root[data-akari-light-settling='flight'] .callout-box__halo,
+:root[data-akari-light-settling='flight'] .callout-box__rim,
+:root[data-akari-light-settling='flight'] .callout-box__sheen,
+:root[data-akari-light-settling='hold'] .callout-box__halo,
+:root[data-akari-light-settling='hold'] .callout-box__rim,
+:root[data-akari-light-settling='hold'] .callout-box__sheen {
+  visibility: hidden;
+  opacity: 0;
+  will-change: auto;
+}
+
 .callout-box--type-luminous .callout-box__icon {
   inline-size: 28px;
   block-size: 28px;
@@ -245,7 +474,6 @@ function toggle(): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 60%, transparent),
     inset 0 -1px 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent);
-  transition: box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -358,13 +586,12 @@ function toggle(): void {
 .callout-box--collapsible .callout-box__body-shell {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
+  transition: grid-template-rows 260ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .callout-box--collapsed .callout-box__body-shell {
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--md-sys-motion-duration-medium-2, 300ms)
-    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  transition: grid-template-rows 180ms cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 
 .callout-box--collapsible .callout-box__body-clip {
@@ -384,18 +611,16 @@ function toggle(): void {
   opacity: 1;
   transform: translateY(0);
   transition:
-    opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00))
-      var(--md-sys-motion-duration-short-1, 50ms),
-    transform var(--md-sys-motion-spring-default-spatial, 500ms cubic-bezier(0.38, 1.21, 0.22, 1.00));
+    opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 260ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .callout-box--collapsed .callout-box__body {
   opacity: 0;
   transform: translateY(-6px);
   transition:
-    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1.00)),
-    transform var(--md-sys-motion-duration-medium-1, 250ms)
-      var(--md-sys-motion-easing-emphasized-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15));
+    opacity 120ms linear,
+    transform 180ms cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 
 .callout-box__body :deep(> :first-child) {
@@ -408,6 +633,10 @@ function toggle(): void {
 
 @media (prefers-reduced-motion: reduce) {
   .callout-box,
+  .callout-box__halo-spot,
+  .callout-box__rim-spot,
+  .callout-box__sheen,
+  .callout-box__sheen-spot,
   .callout-box__toggle,
   .callout-box--type-luminous .callout-box__icon,
   .callout-box__chevron,
@@ -415,6 +644,21 @@ function toggle(): void {
   .callout-box__body-clip,
   .callout-box__body {
     transition: none;
+  }
+
+  .callout-box__halo-spot,
+  .callout-box__rim-spot,
+  .callout-box__sheen,
+  .callout-box__sheen-spot {
+    will-change: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .callout-box__halo,
+  .callout-box__rim,
+  .callout-box__sheen {
+    display: none;
   }
 }
 </style>

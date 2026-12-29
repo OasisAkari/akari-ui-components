@@ -299,7 +299,12 @@ describe('LinkCard', () => {
     expect(fromPreset).toContain('data-surface="luminous"')
     expect(fromPreset).toContain('link-card--surface-luminous')
     expect(fromPreset).toContain('data-akari-energy')
+    expect(fromPreset).toContain('data-akari-energy-composited')
     expect(fromPreset).toContain('data-akari-lit="custom"')
+    expect(fromPreset).toContain('data-akari-light-rig')
+    expect(fromPreset).toContain('data-akari-light-halo')
+    expect(fromPreset).toContain('data-akari-light-rim')
+    expect(fromPreset).toContain('data-akari-light-sheen')
 
     const fromProp = await renderLinkCard(
       { title: 'Plain Override', url: 'https://example.com/plain', surface: 'tonal' },

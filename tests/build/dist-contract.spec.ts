@@ -68,6 +68,32 @@ describe('dist contract & build hygiene', () => {
       'settings',
       'blog',
     ]
+    const granularSubpaths = [
+      'primitives/base.css',
+      'primitives/patterns.css',
+      'primitives/energy.css',
+      'primitives/energy-m3e.css',
+      'primitives/doc-hint.css',
+      'primitives/image-preview.css',
+      'primitives/wavy-divider.css',
+      'search/trigger.css',
+      'search/dock.css',
+      'search/dialog.css',
+      'reading/hero.css',
+      'reading/toc.css',
+      'reading/fabs.css',
+      'reading/pager.css',
+      'prose/callout.css',
+      'prose/link-card.css',
+      'prose/chat.css',
+      'prose/fold-box.css',
+      'prose/back-box.css',
+      'prose/text-focus.css',
+      'prose/manual-anchor.css',
+      'blog/post-card.css',
+      'blog/article.css',
+      'blog/cards.css',
+    ]
     expect(existsSync(resolve(DIST, 'style.css'))).toBe(true)
     expect(readFileSync(resolve(DIST, 'style.css'), 'utf8').trim().length).toBeGreaterThan(0)
 
@@ -75,6 +101,14 @@ describe('dist contract & build hygiene', () => {
       const cssPath = resolve(DIST, pkg, 'style.css')
       expect(existsSync(cssPath), `dist/${pkg}/style.css`).toBe(true)
       expect(readFileSync(cssPath, 'utf8').trim().length, `non-empty dist/${pkg}/style.css`).toBeGreaterThan(0)
+    }
+
+    for (const rel of granularSubpaths) {
+      const cssPath = resolve(DIST, rel)
+      expect(existsSync(cssPath), `dist/${rel}`).toBe(true)
+      const content = readFileSync(cssPath, 'utf8').trim()
+      expect(content.length, `non-empty dist/${rel}`).toBeGreaterThan(0)
+      expect(content, `standalone granular dist/${rel}`).not.toContain('@import "../primitives/style.css"')
     }
 
     expect(readFileSync(resolve(DIST, 'prose/style.css'), 'utf8')).toContain(
@@ -94,6 +128,19 @@ describe('dist contract & build hygiene', () => {
     expect(blogCss).toContain('@import "../primitives/style.css"')
     expect(blogCss).toContain('@import "../prose/style.css"')
     expect(blogCss).toContain('@import "../reading/style.css"')
+    for (const file of [
+      'base.css',
+      'patterns.css',
+      'energy.css',
+      'energy-m3e.css',
+      'doc-hint.css',
+      'image-preview.css',
+      'wavy-divider.css',
+    ]) {
+      expect(readFileSync(resolve(DIST, 'primitives/style.css'), 'utf8')).toContain(
+        `@import "./${file}";`,
+      )
+    }
 
     for (const bad of ['index.css', 'index2.css', 'index3.css', 'index4.css']) {
       expect(existsSync(resolve(DIST, 'assets', bad)), `unexpected dist/assets/${bad}`).toBe(false)
@@ -119,8 +166,11 @@ describe('dist contract & build hygiene', () => {
     }
   })
 
-  it('emits valid comma-separated pattern tile selectors for all 5 patterns in dist/primitives/style.css', () => {
-    const css = readFileSync(resolve(DIST, 'primitives/style.css'), 'utf8')
+  it('emits valid comma-separated pattern tile selectors for all 5 patterns in dist/primitives/patterns.css', () => {
+    const css = readFileSync(resolve(DIST, 'primitives/patterns.css'), 'utf8')
+    expect(readFileSync(resolve(DIST, 'primitives/style.css'), 'utf8')).toContain(
+      '@import "./patterns.css";',
+    )
     // Pseudo-elements are invalid inside :is(), which would silently drop the whole rule.
     expect(css).not.toMatch(/:is\([^)]*::?(?:before|after)\b/)
 

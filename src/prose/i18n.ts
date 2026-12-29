@@ -12,6 +12,10 @@ export interface CalloutMessages extends Record<string, string> {
   collapse: string
 }
 
+export interface BackBoxMessages extends Record<string, string> {
+  label: string
+}
+
 export interface LinkCardMessages extends Record<string, string> {
   readingTime: string
 }
@@ -234,4 +238,13 @@ export const CHAT_TRANSCRIPT_LOCALES: AkariLocaleBundle<ChatTranscriptMessages> 
     userLabel: 'مستخدم',
     assistantLabel: 'مساعد',
   },
+}
+
+export const BACK_BOX_LOCALES: AkariLocaleBundle<BackBoxMessages> = {
+  en: { label: 'Previous page' },
+  zh: { label: '上一页' },
+  ja: { label: '前のページ' },
+  ko: { label: '이전 페이지' },
+  fr: { label: 'Page précédente' },
+  ar: { label: 'الصفحة السابقة' },
 }

@@ -132,8 +132,41 @@ function onDownload(source: ResolvedDownloadSource): void {
     :data-type="resolvedType"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
     :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+    :data-akari-energy-composited="resolvedType === 'luminous' ? '' : undefined"
     :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
+    :data-akari-light-rig="resolvedType === 'luminous' ? '' : undefined"
   >
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="akari-download-card__halo"
+      data-akari-halo-shell
+      aria-hidden="true"
+    >
+      <span
+        class="akari-download-card__halo-spot"
+        data-akari-light-halo
+        data-akari-halo-inset="14"
+      ></span>
+    </span>
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="akari-download-card__rim"
+      aria-hidden="true"
+    >
+      <span class="akari-download-card__rim-spot" data-akari-light-rim></span>
+    </span>
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="akari-download-card__sheen"
+      data-akari-light-sheen-layer
+      aria-hidden="true"
+    >
+      <span
+        class="akari-download-card__sheen-spot"
+        data-akari-light-sheen
+        data-akari-sheen-scale="4"
+      ></span>
+    </span>
     <div class="akari-download-card__info">
       <m3e-icon class="akari-download-card__icon" name="attach_file" aria-hidden="true"></m3e-icon>
       <div class="akari-download-card__meta">
@@ -221,7 +254,7 @@ function onDownload(source: ResolvedDownloadSource): void {
   border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
 }
 
-/* Variant: luminous (borderless outward energy + cursor-driven 3D emboss) */
+/* Variant: luminous (borderless outward energy + composited direct-drive rig) */
 .akari-download-card--type-luminous {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
   --akari-energy-radius: var(--akari-ui-surface-radius, var(--md-sys-shape-corner-large, 16px));
@@ -231,6 +264,202 @@ function onDownload(source: ResolvedDownloadSource): void {
 .akari-download-card--type-luminous .akari-download-card__actions {
   position: relative;
   z-index: 1;
+}
+
+.akari-download-card__halo {
+  --_hr: var(--akari-energy-radius, 16px);
+}
+
+.akari-download-card__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-download-card--type-luminous
+  .akari-download-card__halo-spot {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+.akari-download-card__rim {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 74%, transparent) 0%,
+    color-mix(in oklab, #ffffff 20%, transparent) 42%,
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-download-card--type-luminous
+  .akari-download-card__rim {
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 16%, transparent) 0%,
+    color-mix(in oklab, #ffffff 4%, transparent) 42%,
+    color-mix(in oklab, #000000 24%, transparent) 100%
+  );
+}
+
+.akari-download-card__rim-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 54%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    var(--_lit-shift)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-bevel-shoulder) 34%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 48%,
+    color-mix(in oklab, var(--_lit-spark) 10%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+.akari-download-card__sheen {
+  position: absolute;
+  inset: 1.5px;
+  z-index: 0;
+  border-radius: calc(var(--akari-energy-radius, 16px) - 1.5px);
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.akari-download-card__sheen-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 6.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 5.2%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.0%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.1%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-download-card--type-luminous
+  .akari-download-card__sheen-spot {
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 8.0%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 6.6%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.8%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.4%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+.akari-download-card--type-luminous[data-akari-lit-active] > .akari-download-card__halo {
+  visibility: visible;
+}
+
+.akari-download-card--type-luminous[data-akari-lit-active] > .akari-download-card__rim > .akari-download-card__rim-spot {
+  visibility: visible;
+}
+
+.akari-download-card--type-luminous[data-akari-lit-hover] > .akari-download-card__sheen {
+  visibility: visible;
+}
+
+[data-akari-vt-capturing] .akari-download-card__halo,
+[data-akari-vt-capturing] .akari-download-card__rim,
+[data-akari-vt-capturing] .akari-download-card__sheen,
+:root[data-akari-light-settling='flight'] .akari-download-card__halo,
+:root[data-akari-light-settling='flight'] .akari-download-card__rim,
+:root[data-akari-light-settling='flight'] .akari-download-card__sheen,
+:root[data-akari-light-settling='hold'] .akari-download-card__halo,
+:root[data-akari-light-settling='hold'] .akari-download-card__rim,
+:root[data-akari-light-settling='hold'] .akari-download-card__sheen {
+  visibility: hidden;
+  opacity: 0;
+  will-change: auto;
 }
 
 .akari-download-card--type-luminous .akari-download-card__icon {
@@ -318,5 +547,24 @@ function onDownload(source: ResolvedDownloadSource): void {
   background: color-mix(in srgb, currentColor 14%, transparent);
   font-size: 11px;
   font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-download-card,
+  .akari-download-card__halo-spot,
+  .akari-download-card__rim-spot,
+  .akari-download-card__sheen,
+  .akari-download-card__sheen-spot {
+    transition: none;
+    will-change: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-download-card__halo,
+  .akari-download-card__rim,
+  .akari-download-card__sheen {
+    display: none;
+  }
 }
 </style>

@@ -104,11 +104,44 @@ function onLinkClick(href: string | undefined, event: Event): void {
       :variant="resolvedVariant.type === 'minimal' ? 'outlined' : 'filled'"
       :data-akari-energy="resolvedVariant.type === 'luminous' ? '' : undefined"
       :data-akari-energy-surface="resolvedVariant.type === 'luminous' ? '' : undefined"
+      :data-akari-energy-composited="resolvedVariant.type === 'luminous' ? '' : undefined"
       :data-akari-lit="resolvedVariant.type === 'luminous' ? 'custom' : undefined"
+      :data-akari-light-rig="resolvedVariant.type === 'luminous' ? '' : undefined"
       actionable
       :href="prevHref"
       @click="onLinkClick(prevHref, $event)"
     >
+      <span
+        v-if="resolvedVariant.type === 'luminous'"
+        class="akari-page-pager__halo"
+      data-akari-halo-shell
+        aria-hidden="true"
+      >
+        <span
+          class="akari-page-pager__halo-spot"
+          data-akari-light-halo
+          data-akari-halo-inset="14"
+        ></span>
+      </span>
+      <span
+        v-if="resolvedVariant.type === 'luminous'"
+        class="akari-page-pager__rim"
+        aria-hidden="true"
+      >
+        <span class="akari-page-pager__rim-spot" data-akari-light-rim></span>
+      </span>
+      <span
+        v-if="resolvedVariant.type === 'luminous'"
+        class="akari-page-pager__sheen"
+        data-akari-light-sheen-layer
+        aria-hidden="true"
+      >
+        <span
+          class="akari-page-pager__sheen-spot"
+          data-akari-light-sheen
+          data-akari-sheen-scale="4"
+        ></span>
+      </span>
       <span class="akari-page-pager__body">
         <span class="akari-page-pager__label">
           <m3e-icon name="arrow_back" aria-hidden="true"></m3e-icon>
@@ -124,11 +157,43 @@ function onLinkClick(href: string | undefined, event: Event): void {
       :variant="resolvedVariant.type === 'minimal' ? 'outlined' : 'filled'"
       :data-akari-energy="resolvedVariant.type === 'luminous' ? '' : undefined"
       :data-akari-energy-surface="resolvedVariant.type === 'luminous' ? '' : undefined"
+      :data-akari-energy-composited="resolvedVariant.type === 'luminous' ? '' : undefined"
       :data-akari-lit="resolvedVariant.type === 'luminous' ? 'custom' : undefined"
+      :data-akari-light-rig="resolvedVariant.type === 'luminous' ? '' : undefined"
       actionable
       :href="nextHref"
       @click="onLinkClick(nextHref, $event)"
     >
+      <span
+        v-if="resolvedVariant.type === 'luminous'"
+        class="akari-page-pager__halo"
+        aria-hidden="true"
+      >
+        <span
+          class="akari-page-pager__halo-spot"
+          data-akari-light-halo
+          data-akari-halo-inset="14"
+        ></span>
+      </span>
+      <span
+        v-if="resolvedVariant.type === 'luminous'"
+        class="akari-page-pager__rim"
+        aria-hidden="true"
+      >
+        <span class="akari-page-pager__rim-spot" data-akari-light-rim></span>
+      </span>
+      <span
+        v-if="resolvedVariant.type === 'luminous'"
+        class="akari-page-pager__sheen"
+        data-akari-light-sheen-layer
+        aria-hidden="true"
+      >
+        <span
+          class="akari-page-pager__sheen-spot"
+          data-akari-light-sheen
+          data-akari-sheen-scale="4"
+        ></span>
+      </span>
       <span class="akari-page-pager__body">
         <span class="akari-page-pager__label">
           {{ nextLabel || t('nextPage') }}
@@ -179,58 +244,234 @@ function onLinkClick(href: string | undefined, event: Event): void {
   border-radius: var(--md-sys-shape-corner-large-increased, 20px);
   background: transparent;
   overflow: visible;
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
-    0 4px 14px -6px color-mix(in oklab, var(--akari-energy-shift) 10%, transparent);
+  box-shadow: none;
   transition:
-    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1)),
-    box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
 }
 
 .akari-page-pager[data-type='luminous']
   .akari-page-pager__card:is(:hover, :focus-visible) {
   transform: translateY(-2px);
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 84%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
-    0 8px 22px -6px color-mix(in oklab, var(--akari-energy-shift) 18%, transparent);
 }
 
 .akari-page-pager[data-type='luminous']
   .akari-page-pager__card:active {
   transform: translateY(-1px) scale(0.99);
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
-    inset 0 -1px 1px color-mix(in oklab, var(--md-sys-color-shadow, #000) 9%, transparent),
-    0 3px 10px -4px color-mix(in oklab, var(--akari-energy-shift) 14%, transparent);
+}
+
+.akari-page-pager__halo {
+  --_hr: var(--akari-energy-radius, 20px);
+}
+
+.akari-page-pager__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    transparent 100%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-pager[data-type='luminous']
-  .akari-page-pager__card {
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 18%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
-    0 6px 18px -6px color-mix(in oklab, #000000 36%, var(--akari-energy-shift) 10%);
+  .akari-page-pager__halo-spot {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+.akari-page-pager__rim {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: var(--akari-energy-radius, 20px);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 74%, transparent) 0%,
+    color-mix(in oklab, #ffffff 20%, transparent) 42%,
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 100%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-pager[data-type='luminous']
-  .akari-page-pager__card:is(:hover, :focus-visible) {
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 26%, transparent),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 48%, transparent),
-    0 10px 24px -6px color-mix(in oklab, #000000 40%, var(--akari-energy-shift) 20%);
+  .akari-page-pager__rim {
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 16%, transparent) 0%,
+    color-mix(in oklab, #ffffff 4%, transparent) 42%,
+    color-mix(in oklab, #000000 24%, transparent) 100%
+  );
+}
+
+.akari-page-pager__rim-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 54%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    var(--_lit-shift)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-bevel-shoulder) 34%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 48%,
+    color-mix(in oklab, var(--_lit-spark) 10%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+.akari-page-pager__sheen {
+  position: absolute;
+  inset: 1.5px;
+  z-index: 0;
+  border-radius: calc(var(--akari-energy-radius, 20px) - 1.5px);
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.akari-page-pager__sheen-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 6.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 5.2%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.0%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.1%, transparent) 80%,
+    transparent 100%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-pager[data-type='luminous']
-  .akari-page-pager__card:active {
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
-    inset 0 -1px 1.5px color-mix(in oklab, #000000 50%, transparent),
-    0 3px 12px -4px color-mix(in oklab, #000000 38%, var(--akari-energy-shift) 14%);
+  .akari-page-pager__sheen-spot {
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 8.0%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 6.6%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.8%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.4%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+.akari-page-pager[data-type='luminous']
+  .akari-page-pager__card[data-akari-lit-active]
+  > .akari-page-pager__halo {
+  visibility: visible;
+}
+
+.akari-page-pager[data-type='luminous']
+  .akari-page-pager__card[data-akari-lit-active]
+  > .akari-page-pager__halo
+  > .akari-page-pager__halo-spot {
+  will-change: transform, opacity;
+}
+
+.akari-page-pager[data-type='luminous']
+  .akari-page-pager__card[data-akari-lit-active]
+  > .akari-page-pager__rim
+  > .akari-page-pager__rim-spot {
+  visibility: visible;
+  will-change: transform, opacity;
+}
+
+.akari-page-pager[data-type='luminous']
+  .akari-page-pager__card[data-akari-lit-hover]
+  > .akari-page-pager__sheen {
+  visibility: visible;
+  will-change: opacity;
+}
+
+.akari-page-pager[data-type='luminous']
+  .akari-page-pager__card[data-akari-lit-hover]
+  > .akari-page-pager__sheen
+  > .akari-page-pager__sheen-spot {
+  will-change: transform;
+}
+
+[data-akari-vt-capturing] .akari-page-pager__halo,
+[data-akari-vt-capturing] .akari-page-pager__rim,
+[data-akari-vt-capturing] .akari-page-pager__sheen,
+:root[data-akari-light-settling='flight'] .akari-page-pager__halo,
+:root[data-akari-light-settling='flight'] .akari-page-pager__rim,
+:root[data-akari-light-settling='flight'] .akari-page-pager__sheen,
+:root[data-akari-light-settling='hold'] .akari-page-pager__halo,
+:root[data-akari-light-settling='hold'] .akari-page-pager__rim,
+:root[data-akari-light-settling='hold'] .akari-page-pager__sheen {
+  visibility: hidden;
+  opacity: 0;
+  will-change: auto;
 }
 
 .akari-page-pager[data-type='luminous'] .akari-page-pager__body {
@@ -303,13 +544,26 @@ function onLinkClick(href: string | undefined, event: Event): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .akari-page-pager[data-type='luminous'] .akari-page-pager__card {
+  .akari-page-pager[data-type='luminous'] .akari-page-pager__card,
+  .akari-page-pager__halo-spot,
+  .akari-page-pager__rim-spot,
+  .akari-page-pager__sheen,
+  .akari-page-pager__sheen-spot {
     transition: none;
+    will-change: auto;
   }
 
   .akari-page-pager[data-type='luminous']
     .akari-page-pager__card:is(:hover, :focus-visible) {
     transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-page-pager__halo,
+  .akari-page-pager__rim,
+  .akari-page-pager__sheen {
+    display: none;
   }
 }
 </style>

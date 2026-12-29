@@ -16,6 +16,7 @@ import {
   isPatternName,
   randomPattern,
   resourceProgress,
+  sampleMediaAuraDataUrl,
   trickle,
   useLazyMedia,
 } from '../../src/primitives'
@@ -558,5 +559,137 @@ describe('dynamic theme-derived energy & pattern CSS contracts', () => {
     expect(navSection).toContain(":is([scheme='dark'], [data-theme='dark'], .dark)")
     expect(navSection).not.toContain('in srgb')
     expect(navSection).not.toContain('!important')
+  })
+
+  it('removes per-frame filter: blur() across energy surfaces, hero, card, and notice and exports pattern axis sizes', () => {
+    const postCardSrc = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
+    const siteNoticeSrc = readFileSync(resolve(process.cwd(), 'src/blog/SiteNotice.vue'), 'utf8')
+    const pageHeroSrc = readFileSync(resolve(process.cwd(), 'src/reading/PageHero.vue'), 'utf8')
+
+    const noFilterBlur = /(?<!backdrop-)filter:\s*blur\(/
+    expect(energyCss).not.toMatch(noFilterBlur)
+    expect(energyCss).toContain(':not([data-akari-energy-composited])')
+    expect(postCardSrc).not.toMatch(noFilterBlur)
+    expect(postCardSrc).toContain('data-akari-energy-composited')
+    expect(postCardSrc).toContain('akari-post-card__halo-spot')
+    expect(postCardSrc).toContain('akari-post-card__sheen-spot')
+    expect(postCardSrc).toContain('akari-post-card__rim-spot')
+    expect(siteNoticeSrc).not.toMatch(noFilterBlur)
+    expect(siteNoticeSrc).toContain('data-akari-energy-composited')
+    expect(siteNoticeSrc).not.toContain('circle 420px at var(--akari-light-x')
+    expect(pageHeroSrc).not.toMatch(noFilterBlur)
+    expect(pageHeroSrc).toContain('akari-page-hero__focus')
+    expect(pageHeroSrc).not.toContain('akari-page-hero__focus-tile')
+    expect(pageHeroSrc).toContain('mask-size: 400px 400px')
+
+    for (const [name, x, y] of [
+      ['dots', '18px', '18px'],
+      ['grid', '24px', '24px'],
+      ['plus', '28px', '28px'],
+      ['diagonal', '14px', '14px'],
+      ['waves', '32px', '16px'],
+    ] as const) {
+      expect(patternsCss).toContain(`--akari-pattern-size-x: ${x};`)
+      expect(patternsCss).toContain(`--akari-pattern-size-y: ${y};`)
+      expect(patternsCss).toContain(`[data-akari-pattern='${name}']`)
+    }
+    expect(patternsCss).toContain('400px 400px')
+    expect(patternsCss).toContain('mask-position:')
+    expect(patternsCss).not.toContain('circle 200px at var(--akari-light-x) var(--akari-light-y)')
+
+    const img = document.createElement('img')
+    expect(sampleMediaAuraDataUrl(img)).toBeNull()
+    Object.defineProperties(img, {
+      complete: { value: true },
+      naturalWidth: { value: 200 },
+      naturalHeight: { value: 100 },
+      src: { value: '/img/sample.png' },
+    })
+    // happy-dom provides no 2D canvas context by default -> returns null cleanly
+    expect(sampleMediaAuraDataUrl(img)).toBeNull()
+  })
+
+  it('registers non-inheriting --akari-light-sx/sy, uses zero-mask halo/rim without display toggling, and provides pre-colored pattern data URIs', () => {
+    const postCardSrc = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
+    const siteNoticeSrc = readFileSync(resolve(process.cwd(), 'src/blog/SiteNotice.vue'), 'utf8')
+    const pageHeroSrc = readFileSync(resolve(process.cwd(), 'src/reading/PageHero.vue'), 'utf8')
+    const imagePreviewSrc = readFileSync(resolve(process.cwd(), 'src/primitives/ImagePreview.vue'), 'utf8')
+    const articleSurfaceSrc = readFileSync(resolve(process.cwd(), 'src/blog/ArticleSurface.vue'), 'utf8')
+    const licenseCardSrc = readFileSync(resolve(process.cwd(), 'src/blog/LicenseCard.vue'), 'utf8')
+    const calloutBoxSrc = readFileSync(resolve(process.cwd(), 'src/prose/CalloutBox.vue'), 'utf8')
+
+    expect(energyCss).toMatch(/@property\s+--akari-light-sx\s*\{[^}]*inherits:\s*false;/)
+    expect(energyCss).toMatch(/@property\s+--akari-light-sy\s*\{[^}]*inherits:\s*false;/)
+    expect(energyCss).toContain('[data-akari-energy-surface][data-akari-energy-composited]::after')
+    expect(energyCss).toContain('radial-gradient(circle at 100% 100%')
+    expect(energyCss).toContain(
+      'transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px)',
+    )
+    expect(energyCss).not.toContain('mask-composite: intersect')
+
+    for (const [name, src, selectors] of [
+      ['PageHero.vue', pageHeroSrc, ['.akari-page-hero__halo', '.akari-page-hero__rim']],
+      ['PostCard.vue', postCardSrc, ['.akari-post-card__halo', '.akari-post-card__rim']],
+      ['SiteNotice.vue', siteNoticeSrc, ['.akari-site-notice__halo', '.akari-site-notice__rim']],
+      ['LicenseCard.vue', licenseCardSrc, ['.akari-license-card__halo', '.akari-license-card__rim']],
+      ['CalloutBox.vue', calloutBoxSrc, ['.callout-box__halo', '.callout-box__rim']],
+    ] as const) {
+      for (const sel of selectors) {
+        const escaped = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const rule = src.match(new RegExp(`${escaped}\\s*\\{[^}]*\\}`))
+        expect(rule, `${name} ${sel} rule missing`).not.toBeNull()
+        expect(rule![0], `${name} ${sel} must not use mask-composite`).not.toContain('mask-composite')
+        expect(rule![0], `${name} ${sel} must not toggle display: none`).not.toContain('display: none')
+      }
+    }
+
+    expect(energyCss).toContain('[data-akari-halo-shell]')
+    expect(energyCss).toContain('radial-gradient(circle at 100% 100%')
+    expect(energyCss).toContain(
+      'transparent 0px, transparent var(--_hr, 20px), #000 calc(var(--_hr, 20px) + 0.5px)',
+    )
+
+    for (const [name, src] of [
+      ['PageHero.vue', pageHeroSrc],
+      ['PostCard.vue', postCardSrc],
+      ['SiteNotice.vue', siteNoticeSrc],
+      ['ImagePreview.vue', imagePreviewSrc],
+      ['LicenseCard.vue', licenseCardSrc],
+      ['CalloutBox.vue', calloutBoxSrc],
+    ] as const) {
+      expect(src, `${name} must use shared data-akari-halo-shell`).toContain(
+        'data-akari-halo-shell',
+      )
+      expect(src, `${name} must not duplicate 8-gradient SDF halo mask`).not.toContain(
+        'radial-gradient(circle at 100% 100%',
+      )
+      expect(src, `${name} must not use mask-composite: intersect`).not.toContain(
+        'mask-composite: intersect',
+      )
+      expect(src, `${name} must not toggle display: block on lit hover/active`).not.toMatch(
+        /\[data-akari-lit-(?:active|hover)\][^{]*\{[^}]*display:\s*block/,
+      )
+      expect(src, `${name} must opt into data-akari-light-rig`).toContain('data-akari-light-rig')
+    }
+
+    for (const [name, src] of [
+      ['ArticleSurface.vue', articleSurfaceSrc],
+      ['LicenseCard.vue', licenseCardSrc],
+      ['CalloutBox.vue', calloutBoxSrc],
+    ] as const) {
+      expect(src, `${name} must opt into data-akari-energy-composited`).toContain(
+        'data-akari-energy-composited',
+      )
+      expect(src, `${name} must opt into data-akari-light-rig`).toContain('data-akari-light-rig')
+    }
+
+    for (const pattern of ['dots', 'grid', 'plus', 'diagonal', 'waves'] as const) {
+      expect(patternsCss).toMatch(
+        new RegExp(`^\\[data-akari-pattern='${pattern}'\\]\\s+\\[data-akari-pattern-layer\\][^{]*\\{[^}]*--akari-pattern-bg:[^}]*%231d1b20`, 'm'),
+      )
+      expect(patternsCss).toMatch(
+        new RegExp(`:is\\(\\[scheme='dark'\\],\\s*\\[data-theme='dark'\\],\\s*\\.dark\\)\\s*\\[data-akari-pattern='${pattern}'\\]\\s*\\[data-akari-pattern-layer\\][^{]*\\{[^}]*--akari-pattern-bg:[^}]*%23e6e0e9`),
+      )
+    }
   })
 })

@@ -157,8 +157,42 @@ const rootTag = computed(() => {
     :data-surface="resolvedSurface"
     :data-akari-energy="resolvedSurface === 'luminous' ? '' : undefined"
     :data-akari-energy-surface="resolvedSurface === 'luminous' ? '' : undefined"
+    :data-akari-energy-composited="resolvedSurface === 'luminous' ? '' : undefined"
     :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
+    :data-akari-light-rig="resolvedSurface === 'luminous' ? '' : undefined"
   >
+    <span
+      v-if="resolvedSurface === 'luminous'"
+      class="link-card__halo"
+      data-akari-halo-shell
+      aria-hidden="true"
+    >
+      <span
+        class="link-card__halo-spot"
+        data-akari-light-halo
+        data-akari-halo-inset="14"
+      ></span>
+    </span>
+    <span
+      v-if="resolvedSurface === 'luminous'"
+      class="link-card__rim"
+      aria-hidden="true"
+    >
+      <span class="link-card__rim-spot" data-akari-light-rim></span>
+    </span>
+    <span
+      v-if="resolvedSurface === 'luminous'"
+      class="link-card__sheen"
+      data-akari-light-sheen-layer
+      :data-akari-sheen-opacity="resolvedImage ? '0.78' : '1'"
+      aria-hidden="true"
+    >
+      <span
+        class="link-card__sheen-spot"
+        data-akari-light-sheen
+        data-akari-sheen-scale="4"
+      ></span>
+    </span>
     <div
       v-if="resolvedImage && resolvedType === 'cover'"
       class="link-card__media link-card__media--cover"
@@ -380,7 +414,7 @@ a.link-card:focus-visible {
   outline-offset: 2px;
 }
 
-/* Surface: luminous (borderless outward energy + cursor-driven 3D emboss) */
+/* Surface: luminous (borderless outward energy + composited direct-drive rig) */
 .link-card--surface-luminous {
   --akari-energy-source: var(--_link-accent);
   --akari-energy-radius: var(--link-card-radius);
@@ -399,7 +433,6 @@ a.link-card:focus-visible {
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, var(--akari-energy-base) 2%),
     0 6px 20px -10px color-mix(in oklab, var(--akari-energy-base) 6%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent)),
     0 2px 8px -6px color-mix(in oklab, var(--akari-energy-shift) 4%, transparent);
-  transition: box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .link-card--surface-luminous::after {
@@ -414,46 +447,11 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
   transform: translateY(-2px);
 }
 
-a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
-    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 3%),
-    0 16px 34px -10px color-mix(in oklab, var(--akari-energy-base) 12%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 11%, transparent)),
-    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
+.link-card__halo {
+  --_hr: var(--link-card-radius, 20px);
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
-  box-shadow:
-    inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, var(--akari-energy-shift) 6%),
-    inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
-    0 16px 36px -10px color-mix(in oklab, #000000 56%, var(--akari-energy-base) 16%),
-    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
-}
-
-.link-card--surface-luminous .link-card__media {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-rim-x: inherit;
-  --akari-light-rim-y: inherit;
-  --akari-light-rx: inherit;
-  --akari-light-ry: inherit;
-  --akari-light-soft: inherit;
-  --akari-light-edge-x: inherit;
-  --akari-light-edge-y: inherit;
-  --akari-light-alpha: inherit;
-  --akari-light-mid: inherit;
-  --akari-light-sheen: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
-}
-
-.link-card--surface-luminous[data-akari-lit-hover] .link-card__media::before {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-soft: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
+.link-card__halo-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -464,90 +462,66 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
     var(--akari-energy-spark),
     var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
-  content: '';
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
   pointer-events: none;
-  background-image: radial-gradient(
-    circle closest-side,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 28%,
-    color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.1%), transparent) 56%,
-    color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.8%), transparent) 80%,
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
     transparent 100%
   );
-  background-position: calc(var(--akari-light-x, -999px) - 320px)
-    calc(var(--akari-light-y, -999px) - 320px);
-  background-size: 640px 640px;
-  background-repeat: no-repeat;
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .link-card--surface-luminous[data-akari-lit-hover]
-  .link-card__media::before {
-  background-image: radial-gradient(
-    circle closest-side,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.8%), transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.8%), transparent) 28%,
-    color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.8%), transparent) 56%,
-    color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.1%), transparent) 80%,
-    transparent 100%
-  );
-}
-
-.link-card--surface-luminous .link-card__media::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  box-sizing: border-box;
-  padding: 1.5px;
-  border-radius: inherit;
-  pointer-events: none;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklab, #ffffff 52%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 46%,
-    color-mix(in oklab, var(--md-sys-color-shadow, #000) 12%, transparent) 100%
-  );
-  background-position: 0 0;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .link-card--surface-luminous
-  .link-card__media::after {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklab, #ffffff 20%, transparent) 0%,
-    color-mix(in oklab, var(--akari-energy-shift) 16%, transparent) 46%,
-    color-mix(in oklab, #000000 26%, transparent) 100%
+  .link-card__halo-spot {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+    transparent 100%
   );
 }
 
-.link-card--surface-luminous[data-akari-lit-active] .link-card__media::after {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-rim-x: inherit;
-  --akari-light-rim-y: inherit;
-  --akari-light-rx: inherit;
-  --akari-light-ry: inherit;
-  --akari-light-alpha: inherit;
-  --akari-light-mid: inherit;
-  --akari-light-sheen: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
+.link-card__rim {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 74%, transparent) 0%,
+    color-mix(in oklab, #ffffff 20%, transparent) 42%,
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .link-card--surface-luminous
+  .link-card__rim {
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 16%, transparent) 0%,
+    color-mix(in oklab, #ffffff 4%, transparent) 42%,
+    color-mix(in oklab, #000000 24%, transparent) 100%
+  );
+}
+
+.link-card__rim-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -568,49 +542,103 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
     #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
     var(--_lit-shift)
   );
-  background-image:
-    radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
-      color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
-      color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, #ffffff 52%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 46%,
-      color-mix(in oklab, var(--md-sys-color-shadow, #000) 12%, transparent) 100%
-    );
-  background-position:
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15),
-    0 0;
-  background-size:
-    calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3),
-    100% 100%;
-  background-repeat: no-repeat, no-repeat;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-bevel-shoulder) 34%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 48%,
+    color-mix(in oklab, var(--_lit-spark) 10%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+.link-card__sheen {
+  position: absolute;
+  inset: 1.5px;
+  z-index: 2;
+  border-radius: max(12px, calc(var(--link-card-radius, 20px) - 1.5px));
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.link-card__sheen-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 6.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 5.2%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.0%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.1%, transparent) 80%,
+    transparent 100%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
-  .link-card--surface-luminous[data-akari-lit-active]
-  .link-card__media::after {
-  background-image:
-    radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
-      color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
-      color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, #ffffff 20%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 16%, transparent) 46%,
-      color-mix(in oklab, #000000 26%, transparent) 100%
-    );
+  .link-card--surface-luminous
+  .link-card__sheen-spot {
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 8.0%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 6.6%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.8%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.4%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+.link-card--surface-luminous[data-akari-lit-active] > .link-card__halo {
+  visibility: visible;
+}
+
+.link-card--surface-luminous[data-akari-lit-active] > .link-card__rim > .link-card__rim-spot {
+  visibility: visible;
+}
+
+.link-card--surface-luminous[data-akari-lit-hover] > .link-card__sheen {
+  visibility: visible;
+}
+
+.link-card--surface-luminous .link-card__media--cover {
+  margin: 1.5px 1.5px 0;
+  inline-size: calc(100% - 3px);
+  border-radius: max(12px, calc(var(--link-card-radius) - 1.5px));
+}
+
+.link-card--surface-luminous .link-card__media--post,
+.link-card--surface-luminous .link-card__media--compact {
+  margin: 1.5px 1.5px 1.5px 0;
+  border-radius: max(12px, calc(var(--link-card-radius) - 1.5px));
 }
 
 .link-card--surface-luminous .link-card__media,
@@ -780,7 +808,7 @@ a.link-card--surface-luminous:is(:hover, :focus-visible)::after {
 
 .link-card__tags {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -901,23 +929,30 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
     aspect-ratio: 16 / 9;
     border-radius: var(--link-card-radius);
   }
+
+  .link-card--surface-luminous .link-card__media--post {
+    margin: 1.5px 1.5px 0;
+    inline-size: calc(100% - 3px);
+    border-radius: max(12px, calc(var(--link-card-radius) - 1.5px));
+  }
 }
 
-[data-akari-vt-capturing] .link-card--surface-luminous .link-card__media::before,
-[data-akari-vt-capturing] .link-card--surface-luminous .link-card__media::after {
-  display: none;
-  opacity: 0;
-}
-
-:root[data-akari-light-settling='flight'] .link-card--surface-luminous .link-card__media::before,
-:root[data-akari-light-settling='flight'] .link-card--surface-luminous .link-card__media::after,
-:root[data-akari-light-settling='hold'] .link-card--surface-luminous .link-card__media::before,
-:root[data-akari-light-settling='hold'] .link-card--surface-luminous .link-card__media::after {
+[data-akari-vt-capturing] .link-card__halo,
+[data-akari-vt-capturing] .link-card__rim,
+[data-akari-vt-capturing] .link-card__sheen,
+:root[data-akari-light-settling='flight'] .link-card__halo,
+:root[data-akari-light-settling='flight'] .link-card__rim,
+:root[data-akari-light-settling='flight'] .link-card__sheen,
+:root[data-akari-light-settling='hold'] .link-card__halo,
+:root[data-akari-light-settling='hold'] .link-card__rim,
+:root[data-akari-light-settling='hold'] .link-card__sheen {
+  visibility: hidden;
   opacity: 0;
   transition: none;
+  will-change: auto;
 }
 
-:root[data-akari-light-settling='fade'] .link-card--surface-luminous .link-card__media::after {
+:root[data-akari-light-settling='fade'] .link-card__rim {
   transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -925,8 +960,13 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
   .link-card,
   a.link-card::after,
   .link-card__footer :deep(m3e-icon),
-  :root[data-akari-light-settling='fade'] .link-card--surface-luminous .link-card__media::after {
+  .link-card__halo-spot,
+  .link-card__rim-spot,
+  .link-card__sheen,
+  .link-card__sheen-spot,
+  :root[data-akari-light-settling='fade'] .link-card__rim {
     transition: none;
+    will-change: auto;
   }
 
   a.link-card:hover,
@@ -936,8 +976,9 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
 }
 
 @media (forced-colors: active) {
-  .link-card--surface-luminous .link-card__media::before,
-  .link-card--surface-luminous .link-card__media::after {
+  .link-card__halo,
+  .link-card__rim,
+  .link-card__sheen {
     display: none;
   }
 }

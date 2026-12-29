@@ -244,14 +244,50 @@ function onCategoryClick(category: string): void {
     :data-cover-position="resolvedCoverPosition"
     :data-akari-energy="resolvedType === 'luminous' ? '' : undefined"
     :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
+    :data-akari-light-rig="resolvedType === 'luminous' ? '' : undefined"
     :style="accentStyle"
   >
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="akari-post-card__halo"
+      data-akari-halo-shell
+      aria-hidden="true"
+    >
+      <span
+        class="akari-post-card__halo-spot"
+        data-akari-light-halo
+        data-akari-halo-inset="14"
+      ></span>
+    </span>
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="akari-post-card__rim"
+      aria-hidden="true"
+    >
+      <span class="akari-post-card__rim-spot" data-akari-light-rim></span>
+    </span>
+
     <div
       :ref="setSurfaceRef"
       class="akari-post-card__surface"
       :data-akari-energy-surface="resolvedType === 'luminous' ? '' : undefined"
+      :data-akari-energy-composited="resolvedType === 'luminous' ? '' : undefined"
       aria-hidden="true"
     ></div>
+
+    <span
+      v-if="resolvedType === 'luminous'"
+      class="akari-post-card__sheen"
+      data-akari-light-sheen-layer
+      :data-akari-sheen-opacity="hasCover ? '0.72' : '1'"
+      aria-hidden="true"
+    >
+      <span
+        class="akari-post-card__sheen-spot"
+        data-akari-light-sheen
+        data-akari-sheen-scale="4"
+      ></span>
+    </span>
 
     <div v-if="hasCover" :ref="setCoverRef" class="akari-post-card__media" data-akari-media="managed">
       <img
@@ -482,7 +518,7 @@ function onCategoryClick(category: string): void {
 .akari-post-card--type-luminous {
   --akari-energy-source: var(--akari-post-card-accent);
   --akari-energy-radius: var(--akari-post-card-radius);
-  --_media-inset: var(--akari-post-card-media-inset, 0px);
+  --_media-inset: var(--akari-post-card-media-inset, 1.5px);
 }
 
 .akari-post-card--type-luminous .akari-post-card__surface {
@@ -512,12 +548,13 @@ function onCategoryClick(category: string): void {
   --akari-energy-soft-scale: 0.65;
 }
 
-.akari-post-card--type-luminous.akari-post-card--has-cover[data-akari-lit-hover]::before {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-soft: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
+/* Exact 8-gradient concentric SDF outward halo (zero mask-composite, zero filter: blur). */
+.akari-post-card__halo {
+  --_hr: var(--akari-post-card-radius, 20px);
+  --_hz: -2;
+}
+
+.akari-post-card__halo-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -528,48 +565,130 @@ function onCategoryClick(category: string): void {
     var(--akari-energy-spark),
     var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
-  content: '';
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
   pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  transform: translate3d(
+      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 14px - 52px),
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 14px - 52px),
+      0
+    )
+    scale(calc(var(--akari-light-sx, 1) * 2.8), calc(var(--akari-light-sy, 1) * 2.8));
   background: radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 3.5%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.1%), transparent) 56%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.8%), transparent) 80%,
-      transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 320px)
-      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    transparent 100%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-post-card--type-luminous.akari-post-card--has-cover[data-akari-lit-hover]::before {
+  .akari-post-card--type-luminous
+  .akari-post-card__halo-spot {
   background: radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.5%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.6%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.7%), transparent) 56%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.0%), transparent) 80%,
-      transparent 100%
-    ) calc(var(--akari-light-x, -999px) - 320px)
-      calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+    transparent 100%
+  );
 }
 
-.akari-post-card--type-luminous.akari-post-card--has-cover[data-akari-lit-active]::after {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-rim-x: inherit;
-  --akari-light-rim-y: inherit;
-  --akari-light-rx: inherit;
-  --akari-light-ry: inherit;
-  --akari-light-alpha: inherit;
-  --akari-light-mid: inherit;
-  --akari-light-sheen: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
+.akari-post-card__sheen {
+  position: absolute;
+  inset: 1.5px;
+  z-index: 1;
+  border-radius: max(12px, calc(var(--akari-post-card-radius) - 1.5px));
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.akari-post-card__sheen-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  transform: translate3d(
+      calc(var(--akari-light-x, -999px) - 80px),
+      calc(var(--akari-light-y, -999px) - 80px),
+      0
+    )
+    scale(4);
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 6.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 5.2%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.0%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.1%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--type-luminous
+  .akari-post-card__sheen-spot {
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 8.0%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 6.6%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.8%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.4%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+.akari-post-card__rim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 74%, transparent) 0%,
+    color-mix(in oklab, #ffffff 20%, transparent) 42%,
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-post-card--type-luminous
+  .akari-post-card__rim {
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 16%, transparent) 0%,
+    color-mix(in oklab, #ffffff 4%, transparent) 42%,
+    color-mix(in oklab, #000000 24%, transparent) 100%
+  );
+}
+
+.akari-post-card__rim-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -590,96 +709,51 @@ function onCategoryClick(category: string): void {
     #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
     var(--_lit-shift)
   );
-  content: '';
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  box-sizing: border-box;
-  padding: 1.5px;
-  border-radius: inherit;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
   pointer-events: none;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  transform: translate3d(
+      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - 52px),
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - 52px),
+      0
+    )
+    scale(calc(var(--akari-light-sx, 1) * 3), calc(var(--akari-light-sy, 1) * 3));
   background: radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
-      color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
-      color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
-      transparent 100%
-    ) calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
-      calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3) no-repeat;
-}
-
-.akari-post-card--type-luminous .akari-post-card__media {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-rim-x: inherit;
-  --akari-light-rim-y: inherit;
-  --akari-light-rx: inherit;
-  --akari-light-ry: inherit;
-  --akari-light-soft: inherit;
-  --akari-light-alpha: inherit;
-  --akari-light-mid: inherit;
-  --akari-light-sheen: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
-}
-
-.akari-post-card--type-luminous[data-akari-lit-hover] .akari-post-card__media::before {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-soft: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
-  --_lit-shift: color-mix(
-    in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
-  );
-  --_lit-spark: color-mix(
-    in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
-  );
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: inherit;
-  pointer-events: none;
-  background-image: radial-gradient(
-    circle closest-side,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 3.4%), transparent) 28%,
-    color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 1.9%), transparent) 56%,
-    color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.7%), transparent) 80%,
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-bevel-shoulder) 34%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 48%,
+    color-mix(in oklab, var(--_lit-spark) 10%, transparent) 74%,
     transparent 100%
   );
-  background-position: calc(var(--akari-light-x, -999px) - 320px)
-    calc(var(--akari-light-y, -999px) - 320px);
-  background-size: 640px 640px;
-  background-repeat: no-repeat;
 }
 
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-post-card--type-luminous[data-akari-lit-hover]
-  .akari-post-card__media::before {
-  background-image: radial-gradient(
-    circle closest-side,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.8%), transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.6%), transparent) 28%,
-    color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.6%), transparent) 56%,
-    color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.0%), transparent) 80%,
-    transparent 100%
-  );
+.akari-post-card--type-luminous[data-akari-lit-hover] > .akari-post-card__sheen {
+  visibility: visible;
+  will-change: opacity;
+}
+
+.akari-post-card--type-luminous[data-akari-lit-hover] > .akari-post-card__sheen > .akari-post-card__sheen-spot {
+  will-change: transform;
+}
+
+.akari-post-card--type-luminous[data-akari-lit-active] > .akari-post-card__halo {
+  visibility: visible;
+}
+
+.akari-post-card--type-luminous[data-akari-lit-active] > .akari-post-card__halo > .akari-post-card__halo-spot {
+  will-change: transform, opacity;
+}
+
+.akari-post-card--type-luminous[data-akari-lit-active] > .akari-post-card__rim > .akari-post-card__rim-spot {
+  visibility: visible;
+  will-change: transform, opacity;
 }
 
 .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after {
@@ -694,7 +768,6 @@ function onCategoryClick(category: string): void {
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -721,96 +794,12 @@ function onCategoryClick(category: string): void {
   );
 }
 
-.akari-post-card--type-luminous:not(.akari-post-card--cover-overlay)[data-akari-lit-active]
-  .akari-post-card__media::after {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-rim-x: inherit;
-  --akari-light-rim-y: inherit;
-  --akari-light-rx: inherit;
-  --akari-light-ry: inherit;
-  --akari-light-alpha: inherit;
-  --akari-light-mid: inherit;
-  --akari-light-sheen: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
-  --_lit-shift: color-mix(
-    in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
-  );
-  --_lit-spark: color-mix(
-    in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
-  );
-  --_lit-bevel-hi: color-mix(
-    in oklab,
-    #ffffff var(--akari-energy-bevel-white, 54%),
-    var(--_lit-shift)
-  );
-  --_lit-bevel-shoulder: color-mix(
-    in oklab,
-    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
-    var(--_lit-shift)
-  );
-  background-image:
-    radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
-      color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
-      color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, #ffffff 52%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 12%, transparent) 46%,
-      color-mix(in oklab, var(--md-sys-color-shadow, #000) 12%, transparent) 100%
-    );
-  background-position:
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15),
-    0 0;
-  background-size:
-    calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3),
-    100% 100%;
-  background-repeat: no-repeat, no-repeat;
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay)[data-akari-lit-active]
-  .akari-post-card__media::after {
-  background-image:
-    radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-bevel-hi) var(--akari-light-alpha, 0%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 22%,
-      color-mix(in oklab, var(--_lit-shift) var(--akari-light-mid, 0%), transparent) 48%,
-      color-mix(in oklab, var(--_lit-spark) var(--akari-light-sheen, 0%), transparent) 74%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, #ffffff 20%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 16%, transparent) 46%,
-      color-mix(in oklab, #000000 26%, transparent) 100%
-    );
-}
-
 .akari-post-card--type-luminous .akari-post-card__surface::after {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 74%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 7%, var(--akari-energy-base) 2%),
-    0 6px 20px -10px color-mix(
-      in oklab,
-      color-mix(in oklab, var(--akari-energy-base) 6%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent))
-        calc(100% * var(--akari-light-settle-gain, 1)),
-      transparent
-    ),
-    0 2px 8px -6px color-mix(in oklab, var(--akari-energy-shift) calc(4% * var(--akari-light-settle-gain, 1)), transparent);
-  transition: box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
+    0 6px 20px -10px color-mix(in oklab, var(--akari-energy-base) 6%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent)),
+    0 2px 8px -6px color-mix(in oklab, var(--akari-energy-shift) 4%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -819,13 +808,8 @@ function onCategoryClick(category: string): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 5%),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 32%, transparent),
-    0 10px 24px -12px color-mix(
-      in oklab,
-      color-mix(in oklab, #000000 46%, var(--akari-energy-base) 6%)
-        calc(100% * var(--akari-light-settle-gain, 1)),
-      transparent
-    ),
-    0 3px 10px -6px color-mix(in oklab, var(--akari-energy-shift) calc(6% * var(--akari-light-settle-gain, 1)), transparent);
+    0 10px 24px -12px color-mix(in oklab, #000000 46%, var(--akari-energy-base) 6%),
+    0 3px 10px -6px color-mix(in oklab, var(--akari-energy-shift) 6%, transparent);
 }
 
 .akari-post-card--type-luminous:is(
@@ -835,13 +819,8 @@ function onCategoryClick(category: string): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
     inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, var(--akari-energy-base) 3%),
-    0 16px 34px -10px color-mix(
-      in oklab,
-      color-mix(in oklab, var(--akari-energy-base) 12%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 11%, transparent))
-        calc(100% * var(--akari-light-settle-gain, 1)),
-      transparent
-    ),
-    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) calc(8% * var(--akari-light-settle-gain, 1)), transparent);
+    0 16px 34px -10px color-mix(in oklab, var(--akari-energy-base) 12%, color-mix(in oklab, var(--md-sys-color-shadow, #000) 11%, transparent)),
+    0 6px 16px -6px color-mix(in oklab, var(--akari-energy-shift) 8%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -852,13 +831,8 @@ function onCategoryClick(category: string): void {
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 22%, var(--akari-energy-shift) 6%),
     inset 0 -1.5px 2px color-mix(in oklab, #000000 54%, transparent),
-    0 16px 36px -10px color-mix(
-      in oklab,
-      color-mix(in oklab, #000000 56%, var(--akari-energy-base) 16%)
-        calc(100% * var(--akari-light-settle-gain, 1)),
-      transparent
-    ),
-    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) calc(12% * var(--akari-light-settle-gain, 1)), transparent);
+    0 16px 36px -10px color-mix(in oklab, #000000 56%, var(--akari-energy-base) 16%),
+    0 6px 18px -6px color-mix(in oklab, var(--akari-energy-shift) 12%, transparent);
 }
 
 .akari-post-card--clickable:hover {
@@ -961,12 +935,13 @@ function onCategoryClick(category: string): void {
 
 [data-akari-vt-capturing] .akari-post-card:not(.akari-post-card--type-luminous) .akari-post-card__surface::before,
 [data-akari-vt-capturing] .akari-post-card:not(.akari-post-card--type-luminous) .akari-post-card__surface::after,
-[data-akari-vt-capturing] .akari-post-card--type-luminous::before,
-[data-akari-vt-capturing] .akari-post-card--type-luminous::after,
-[data-akari-vt-capturing] .akari-post-card--type-luminous .akari-post-card__media::before,
+[data-akari-vt-capturing] .akari-post-card--type-luminous > .akari-post-card__halo,
+[data-akari-vt-capturing] .akari-post-card--type-luminous > .akari-post-card__sheen,
+[data-akari-vt-capturing] .akari-post-card--type-luminous > .akari-post-card__rim,
 [data-akari-vt-capturing] .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after {
-  display: none;
+  visibility: hidden;
   opacity: 0;
+  will-change: auto;
 }
 
 :root[data-akari-vt-capturing] .akari-post-card--type-luminous .akari-post-card__surface::after,
@@ -975,13 +950,13 @@ function onCategoryClick(category: string): void {
   transition: none;
 }
 
-:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous::before,
-:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous::after,
-:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous .akari-post-card__media::before,
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous > .akari-post-card__halo,
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous > .akari-post-card__sheen,
+:root[data-akari-light-settling='flight'] .akari-post-card--type-luminous > .akari-post-card__rim,
 :root[data-akari-light-settling='flight'] .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after,
-:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous::before,
-:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous::after,
-:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous .akari-post-card__media::before,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous > .akari-post-card__halo,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous > .akari-post-card__sheen,
+:root[data-akari-light-settling='hold'] .akari-post-card--type-luminous > .akari-post-card__rim,
 :root[data-akari-light-settling='hold'] .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after {
   opacity: 0;
   transition: none;
@@ -991,12 +966,6 @@ function onCategoryClick(category: string): void {
   .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay)
   .akari-post-card__media::after {
   transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
-}
-
-:root[data-akari-light-settling='fade']
-  .akari-post-card--type-luminous
-  .akari-post-card__surface::after {
-  transition: box-shadow var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
 }
 
 .akari-post-card--cover-side.akari-post-card--has-cover {
@@ -1537,9 +1506,9 @@ function onCategoryClick(category: string): void {
 }
 
 @media (forced-colors: active) {
-  .akari-post-card--type-luminous::before,
-  .akari-post-card--type-luminous::after,
-  .akari-post-card--type-luminous .akari-post-card__media::before,
+  .akari-post-card__halo,
+  .akari-post-card__sheen,
+  .akari-post-card__rim,
   .akari-post-card--type-luminous:not(.akari-post-card--cover-overlay) .akari-post-card__media::after,
   .akari-post-card--type-luminous .akari-post-card__chip::before {
     display: none;

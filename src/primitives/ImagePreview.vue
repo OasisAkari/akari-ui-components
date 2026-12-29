@@ -53,6 +53,7 @@ import {
   previewChrome,
   rotateImage,
   rotationFitScale,
+  sampleMediaAuraDataUrl,
   sampleMediaElementColor,
   scaleLabel,
   uprightRotation,
@@ -113,6 +114,8 @@ const slottedSrc = ref('')
 const slottedMetaSrc = ref('')
 const slottedAlt = ref('')
 const sampledThumbColor = ref<string | null>(null)
+const sampledAuraUrl = ref<string | null>(null)
+const auraPreblurred = ref(false)
 
 const effectiveSrc = computed(() => props.src || slottedSrc.value)
 const effectiveAlt = computed(() => props.alt || slottedAlt.value)
@@ -139,6 +142,12 @@ function cssUrl(src: string): string {
 }
 
 const auraStyle = computed<Record<string, string> | undefined>(() =>
+  resolvedType.value === 'luminous' && (sampledAuraUrl.value || effectiveSrc.value)
+    ? { backgroundImage: cssUrl(sampledAuraUrl.value || effectiveSrc.value) }
+    : undefined,
+)
+
+const modalAuraStyle = computed<Record<string, string> | undefined>(() =>
   resolvedType.value === 'luminous' && effectiveSrc.value
     ? { backgroundImage: cssUrl(effectiveSrc.value) }
     : undefined,
@@ -463,13 +472,44 @@ function checkThumbBox(image: HTMLImageElement | null): void {
   thumbZeroBox.value = false
 }
 
+let cachedCanvasFilterSupport: boolean | null = null
+
+function supportsCanvasFilter(): boolean {
+  if (cachedCanvasFilterSupport !== null) return cachedCanvasFilterSupport
+  if (typeof document === 'undefined') {
+    cachedCanvasFilterSupport = false
+    return false
+  }
+  try {
+    const ctx = document.createElement('canvas').getContext('2d')
+    cachedCanvasFilterSupport = Boolean(ctx && 'filter' in ctx)
+  } catch {
+    cachedCanvasFilterSupport = false
+  }
+  return cachedCanvasFilterSupport
+}
+
 function sampleThumbColor(image: HTMLImageElement | null): void {
-  if (!image || imageMeta.value?.color) {
-    sampledThumbColor.value = null
+  if (!image || !image.complete) {
+    if (!image || imageMeta.value?.color) sampledThumbColor.value = null
+    if (!image) {
+      sampledAuraUrl.value = null
+      auraPreblurred.value = false
+    }
     return
   }
-  if (image.complete) {
+  if (imageMeta.value?.color) {
+    sampledThumbColor.value = null
+  } else {
     sampledThumbColor.value = sampleMediaElementColor(image)
+  }
+  if (resolvedType.value === 'luminous') {
+    const url = sampleMediaAuraDataUrl(image, 48)
+    sampledAuraUrl.value = url
+    auraPreblurred.value = Boolean(url && supportsCanvasFilter())
+  } else {
+    sampledAuraUrl.value = null
+    auraPreblurred.value = false
   }
 }
 
@@ -510,6 +550,8 @@ function settleThumb(): void {
     thumbElement = image
     thumbSource = source
     sampledThumbColor.value = null
+    sampledAuraUrl.value = null
+    auraPreblurred.value = false
     if (image) {
       image.addEventListener('load', onThumbSettled)
       image.addEventListener('error', onThumbSettled)
@@ -750,6 +792,8 @@ watch(
     pictureLoaded.value = false
     fluidWidth.value = null
     sampledThumbColor.value = null
+    sampledAuraUrl.value = null
+    auraPreblurred.value = false
     void nextTick(settleThumb)
   },
 )
@@ -799,6 +843,7 @@ onBeforeUnmount(() => {
       :aria-busy="mounted && !thumbLoaded ? 'true' : undefined"
       :data-state="thumbState"
       :data-akari-lit="resolvedType === 'luminous' ? 'custom' : undefined"
+      :data-akari-light-rig="resolvedType === 'luminous' ? '' : undefined"
       :style="thumbStyle"
       @click="onTriggerClick"
     >
@@ -806,9 +851,23 @@ onBeforeUnmount(() => {
         v-if="resolvedType === 'luminous' && effectiveSrc"
         class="akari-image-preview__aura"
         :class="{ 'is-ready': thumbLoaded }"
+        :data-aura-lowres="sampledAuraUrl ? '' : undefined"
+        :data-aura-preblurred="auraPreblurred ? '' : undefined"
         :style="auraStyle"
         aria-hidden="true"
       ></span>
+      <span
+        v-if="resolvedType === 'luminous'"
+        class="akari-image-preview__halo"
+      data-akari-halo-shell
+        aria-hidden="true"
+      >
+        <span
+          class="akari-image-preview__halo-spot"
+          data-akari-light-halo
+          data-akari-halo-inset="14"
+        ></span>
+      </span>
       <slot>
         <img
           v-if="effectiveSrc"
@@ -822,8 +881,26 @@ onBeforeUnmount(() => {
       <span
         v-if="resolvedType === 'luminous'"
         class="akari-image-preview__sheen"
+        data-akari-light-sheen-layer
         aria-hidden="true"
-      ></span>
+      >
+        <span
+          class="akari-image-preview__sheen-spot"
+          data-akari-light-sheen
+          data-akari-sheen-scale="4"
+        ></span>
+      </span>
+      <span
+        v-if="resolvedType === 'luminous'"
+        class="akari-image-preview__rim"
+        aria-hidden="true"
+      >
+        <span
+          class="akari-image-preview__rim-spot"
+          data-akari-light-rim
+          data-akari-rim-opacity="0.9"
+        ></span>
+      </span>
       <Transition name="akari-media-fade">
         <span
           v-if="mounted && !thumbLoaded"
@@ -867,7 +944,7 @@ onBeforeUnmount(() => {
               v-if="resolvedType === 'luminous' && effectiveSrc"
               class="akari-image-preview__modal-aura"
               :class="{ 'is-ready': pictureLoaded && ready && !leaving }"
-              :style="auraStyle"
+              :style="modalAuraStyle"
               aria-hidden="true"
             ></span>
             <img
@@ -1151,7 +1228,6 @@ onBeforeUnmount(() => {
   opacity: 0;
   filter: blur(15px) saturate(1.15);
   transform: translate3d(0, 4px, 0) scale(0.985);
-  will-change: opacity, transform;
   transition:
     opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
@@ -1166,6 +1242,7 @@ onBeforeUnmount(() => {
   .akari-image-preview__aura.is-ready {
   opacity: calc(0.28 * var(--akari-light-settle-gain, 1));
   transform: translate3d(0, 6px, 0) scale(1.005);
+  will-change: opacity, transform;
 }
 
 .akari-image-preview[data-type='luminous']
@@ -1173,6 +1250,7 @@ onBeforeUnmount(() => {
   .akari-image-preview__aura.is-ready {
   opacity: calc(0.11 * var(--akari-light-settle-gain, 1));
   transform: translate3d(0, 2px, 0) scale(0.98);
+  will-change: opacity, transform;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-image-preview__aura {
@@ -1200,18 +1278,25 @@ onBeforeUnmount(() => {
   transform: translate3d(0, 2px, 0) scale(0.98);
 }
 
-/* Outward contour-following rim aura (luminous trigger). */
-.akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger[data-akari-lit-active]::before {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-rim-x: inherit;
-  --akari-light-rim-y: inherit;
-  --akari-light-rx: inherit;
-  --akari-light-ry: inherit;
-  --akari-light-opacity: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
+.akari-image-preview__aura[data-aura-lowres] {
+  inset: -6px;
+  filter: blur(4px) saturate(1.12);
+}
+
+.akari-image-preview__aura[data-aura-preblurred],
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-image-preview__aura[data-aura-preblurred] {
+  inset: -6px;
+  filter: none;
+}
+
+/* Exact 8-gradient concentric SDF outward halo (zero mask-composite, zero filter: blur). */
+.akari-image-preview__halo {
+  --_hr: var(--akari-ui-image-radius, var(--md-sys-shape-corner-large, 16px));
+  --_hz: -2;
+}
+
+.akari-image-preview__halo-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -1222,66 +1307,65 @@ onBeforeUnmount(() => {
     var(--akari-energy-spark),
     var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
-  content: '';
   position: absolute;
-  inset: -3px;
-  z-index: -2;
-  border-radius: inherit;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
   pointer-events: none;
-  opacity: var(--akari-light-opacity, 0);
-  filter: blur(6px);
-  background: radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-shift) 22%, transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) 18%, transparent) 22%,
-      color-mix(in oklab, var(--_lit-spark) 11%, transparent) 50%,
-      color-mix(in oklab, var(--akari-energy-base) 4%, transparent) 76%,
-      transparent 100%
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  transform: translate3d(
+      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 14px - 52px),
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 14px - 52px),
+      0
     )
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 3px - var(--akari-light-rx, 136px) * 1.05)
-    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 3px - var(--akari-light-ry, 136px) * 1.05) /
-    calc(var(--akari-light-rx, 136px) * 2.1)
-    calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
+    scale(calc(var(--akari-light-sx, 1) * 2.8), calc(var(--akari-light-sy, 1) * 2.8));
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 22%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 18%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 11%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 4%, transparent) 76%,
+    transparent 100%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger[data-akari-lit-active]::before {
+  .akari-image-preview__halo-spot {
   background: radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-shift) 26%, transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) 21%, transparent) 22%,
-      color-mix(in oklab, var(--_lit-spark) 13%, transparent) 50%,
-      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
-      transparent 100%
-    )
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 3px - var(--akari-light-rx, 136px) * 1.05)
-    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 3px - var(--akari-light-ry, 136px) * 1.05) /
-    calc(var(--akari-light-rx, 136px) * 2.1)
-    calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 26%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 21%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 13%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    transparent 100%
+  );
 }
 
 .akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger:focus-visible:not([data-akari-lit-active])::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  z-index: -2;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0.55;
-  filter: blur(5px);
-  background: radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--akari-energy-shift) 27%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-spark) 14%, transparent) 46%,
-      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 74%,
-      transparent 100%
-    )
-    50% -82px / 168px 168px no-repeat;
+  .akari-image-preview__trigger[data-akari-lit-active]
+  > .akari-image-preview__halo {
+  visibility: visible;
 }
 
-/* Zero-blur cursor-following translucent surface sheen. */
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:focus-visible:not([data-akari-lit-active])
+  > .akari-image-preview__halo {
+  visibility: visible;
+}
+
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger:focus-visible:not([data-akari-lit-active])
+  > .akari-image-preview__halo
+  > .akari-image-preview__halo-spot {
+  opacity: 0.55;
+  transform: translate3d(calc(50% - 52px), -52px, 0) scale(1.7, 1.7);
+}
+
+/* Compositor-only cursor-following translucent surface sheen. */
 .akari-image-preview__sheen {
   position: absolute;
   inset: 0;
@@ -1289,16 +1373,12 @@ onBeforeUnmount(() => {
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  will-change: opacity;
 }
 
-.akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger[data-akari-lit-hover]
-  .akari-image-preview__sheen {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-soft: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
+.akari-image-preview__sheen-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -1309,35 +1389,125 @@ onBeforeUnmount(() => {
     var(--akari-energy-spark),
     var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
-  background: radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.2%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 4.2%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 2.4%), transparent) 56%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 0.9%), transparent) 80%,
-      transparent 100%
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  transform: translate3d(
+      calc(var(--akari-light-x, -999px) - 80px),
+      calc(var(--akari-light-y, -999px) - 80px),
+      0
     )
-    calc(var(--akari-light-x, -999px) - 320px)
-    calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
+    scale(4);
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 5.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 4.2%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 2.4%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 0.9%, transparent) 80%,
+    transparent 100%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger[data-akari-lit-hover]
-  .akari-image-preview__sheen {
+  .akari-image-preview__sheen-spot {
   background: radial-gradient(
-      circle closest-side,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 6.8%), transparent) 0%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-soft, 0) * 5.6%), transparent) 28%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-soft, 0) * 3.2%), transparent) 56%,
-      color-mix(in oklab, var(--akari-energy-base) calc(var(--akari-light-soft, 0) * 1.2%), transparent) 80%,
-      transparent 100%
-    )
-    calc(var(--akari-light-x, -999px) - 320px)
-    calc(var(--akari-light-y, -999px) - 320px) / 640px 640px no-repeat;
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 6.8%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 5.6%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.2%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.2%, transparent) 80%,
+    transparent 100%
+  );
 }
 
-/* 1.5px optical 3D glass bevel + edge-snapped luminous rim sweep. */
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-hover]
+  > .akari-image-preview__sheen {
+  visibility: visible;
+}
+
+/* Compositor-only 1.5px edge-snapped luminous rim sweep. */
+.akari-image-preview__rim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 1.5px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: calc(var(--akari-light-opacity, 1) * 0.9);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.akari-image-preview__rim-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 54%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    var(--_lit-shift)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  transform: translate3d(
+      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - 52px),
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - 52px),
+      0
+    )
+    scale(calc(var(--akari-light-sx, 1) * 3), calc(var(--akari-light-sy, 1) * 3));
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-bevel-shoulder) 34%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 48%,
+    color-mix(in oklab, var(--_lit-spark) 10%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+.akari-image-preview[data-type='luminous']
+  .akari-image-preview__trigger[data-akari-lit-active]
+  > .akari-image-preview__rim
+  > .akari-image-preview__rim-spot {
+  visibility: visible;
+}
+
+/* Static 1.5px optical 3D glass bevel. */
 .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after {
   content: '';
   position: absolute;
@@ -1350,7 +1520,6 @@ onBeforeUnmount(() => {
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -1372,84 +1541,6 @@ onBeforeUnmount(() => {
     color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 44%,
     color-mix(in oklab, #000000 28%, transparent) 100%
   );
-}
-
-.akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger[data-akari-lit-active]::after {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
-  --akari-light-rim-x: inherit;
-  --akari-light-rim-y: inherit;
-  --akari-light-rx: inherit;
-  --akari-light-ry: inherit;
-  --akari-light-alpha: inherit;
-  --akari-light-mid: inherit;
-  --akari-light-sheen: inherit;
-  --akari-light-bleed: inherit;
-  --akari-light-bleed-mix: inherit;
-  --_lit-shift: color-mix(
-    in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
-  );
-  --_lit-spark: color-mix(
-    in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
-  );
-  --_lit-bevel-hi: color-mix(
-    in oklab,
-    #ffffff var(--akari-energy-bevel-white, 54%),
-    var(--_lit-shift)
-  );
-  --_lit-bevel-shoulder: color-mix(
-    in oklab,
-    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
-    var(--_lit-shift)
-  );
-  background:
-    radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 0%,
-      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.8), transparent) 22%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-mid, 0%) * 0.9), transparent) 48%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-sheen, 0%) * 0.9), transparent) 74%,
-      transparent 100%
-    )
-      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
-      calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
-      no-repeat,
-    linear-gradient(
-      175deg,
-      color-mix(in oklab, #ffffff 56%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 14%, transparent) 44%,
-      color-mix(in oklab, var(--md-sys-color-shadow, #000) 14%, transparent) 100%
-    );
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark)
-  .akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger[data-akari-lit-active]::after {
-  background:
-    radial-gradient(
-      ellipse closest-side,
-      color-mix(in oklab, var(--_lit-bevel-hi) calc(var(--akari-light-alpha, 0%) * 0.9), transparent) 0%,
-      color-mix(in oklab, var(--_lit-bevel-shoulder) calc(var(--akari-light-alpha, 0%) * 0.8), transparent) 22%,
-      color-mix(in oklab, var(--_lit-shift) calc(var(--akari-light-mid, 0%) * 0.9), transparent) 48%,
-      color-mix(in oklab, var(--_lit-spark) calc(var(--akari-light-sheen, 0%) * 0.9), transparent) 74%,
-      transparent 100%
-    )
-      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - var(--akari-light-rx, 136px) * 1.15)
-      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - var(--akari-light-ry, 136px) * 1.15) /
-      calc(var(--akari-light-rx, 136px) * 2.3) calc(var(--akari-light-ry, 136px) * 2.3)
-      no-repeat,
-    linear-gradient(
-      175deg,
-      color-mix(in oklab, #ffffff 22%, transparent) 0%,
-      color-mix(in oklab, var(--akari-energy-shift) 18%, transparent) 44%,
-      color-mix(in oklab, #000000 28%, transparent) 100%
-    );
 }
 
 .akari-image-preview__hint {
@@ -1815,7 +1906,8 @@ onBeforeUnmount(() => {
     0 0 20px -8px color-mix(in oklab, var(--akari-energy-shift) 24%, transparent);
 }
 
-[data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::before,
+[data-akari-vt-capturing] .akari-image-preview__halo,
+[data-akari-vt-capturing] .akari-image-preview__rim,
 [data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after,
 [data-akari-vt-capturing] .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen,
 [data-akari-vt-capturing] .akari-image-preview__aura,
@@ -1824,9 +1916,8 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-:root[data-akari-light-settling='flight']
-  .akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger::before,
+:root[data-akari-light-settling='flight'] .akari-image-preview__halo,
+:root[data-akari-light-settling='flight'] .akari-image-preview__rim,
 :root[data-akari-light-settling='flight']
   .akari-image-preview[data-type='luminous']
   .akari-image-preview__trigger::after,
@@ -1835,9 +1926,8 @@ onBeforeUnmount(() => {
   .akari-image-preview__sheen,
 :root[data-akari-light-settling='flight'] .akari-image-preview__aura,
 :root[data-akari-light-settling='flight'] .akari-image-preview__modal-aura,
-:root[data-akari-light-settling='hold']
-  .akari-image-preview[data-type='luminous']
-  .akari-image-preview__trigger::before,
+:root[data-akari-light-settling='hold'] .akari-image-preview__halo,
+:root[data-akari-light-settling='hold'] .akari-image-preview__rim,
 :root[data-akari-light-settling='hold']
   .akari-image-preview[data-type='luminous']
   .akari-image-preview__trigger::after,
@@ -1912,7 +2002,8 @@ onBeforeUnmount(() => {
 }
 
 @media (forced-colors: active) {
-  .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::before,
+  .akari-image-preview__halo,
+  .akari-image-preview__rim,
   .akari-image-preview[data-type='luminous'] .akari-image-preview__trigger::after,
   .akari-image-preview[data-type='luminous'] .akari-image-preview__sheen,
   .akari-image-preview__aura,

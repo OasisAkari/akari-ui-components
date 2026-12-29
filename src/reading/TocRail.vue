@@ -88,6 +88,8 @@ let followScroll = true
 let cancelSettle: (() => void) | undefined
 let resizeObserver: ResizeObserver | undefined
 let contentObserver: ResizeObserver | undefined
+let contentUpdateTimer: ReturnType<typeof setTimeout> | undefined
+let cachedAppBarHeight = 64
 
 const effectiveSelector = computed(
   () => props.contentSelector?.trim() || uiContext.value.contentSelector || 'main',
@@ -138,16 +140,21 @@ function readHeadings(): void {
   headings.value = read.headings
 }
 
-function readingLine(): number {
+function syncAppBarHeight(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return 64 + READING_LINE_OFFSET
+    cachedAppBarHeight = 64
+    return
   }
   const appBar = Number.parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue(
       '--akari-ui-app-bar-height',
     ),
   )
-  return (Number.isFinite(appBar) ? appBar : 64) + READING_LINE_OFFSET
+  cachedAppBarHeight = Number.isFinite(appBar) ? appBar : 64
+}
+
+function readingLine(): number {
+  return cachedAppBarHeight + READING_LINE_OFFSET
 }
 
 function findActive(): number {
@@ -168,8 +175,35 @@ function scheduleUpdate(): void {
   }
 }
 
+function scheduleContentUpdate(): void {
+  if (contentUpdateTimer !== undefined) {
+    clearTimeout(contentUpdateTimer)
+  }
+  contentUpdateTimer = setTimeout(() => {
+    contentUpdateTimer = undefined
+    scheduleUpdate()
+  }, 120)
+}
+
+function onWindowResize(): void {
+  syncAppBarHeight()
+  scheduleUpdate()
+}
+
 function setItemElement(element: unknown, index: number): void {
   if (element instanceof HTMLAnchorElement) itemElements[index] = element
+}
+
+function offsetTopInTrack(element: HTMLElement): number {
+  const track = trackEl.value
+  if (!track) return element.offsetTop
+  let top = element.offsetTop
+  let parent = element.offsetParent as HTMLElement | null
+  while (parent && parent !== track && track.contains(parent)) {
+    top += parent.offsetTop
+    parent = parent.offsetParent as HTMLElement | null
+  }
+  return top
 }
 
 function measure(): void {
@@ -180,7 +214,7 @@ function measure(): void {
   const overflowItem = items[MAX_VISIBLE_ITEMS]
   const nextCap =
     items.length > MAX_VISIBLE_ITEMS && overflowItem
-      ? overflowItem.offsetTop
+      ? offsetTopInTrack(overflowItem)
       : null
   if (cap.value !== nextCap) {
     cap.value = nextCap
@@ -201,7 +235,7 @@ function measure(): void {
   }
 
   const item = items[activeIndex.value]
-  const nextTop = item ? item.offsetTop : 0
+  const nextTop = item ? offsetTopInTrack(item) : 0
   const nextHeight = item ? item.offsetHeight : 0
   if (
     Math.abs(indicator.value.top - nextTop) >= 0.5 ||
@@ -229,7 +263,7 @@ function centerActive(smooth: boolean): void {
   if (container.scrollHeight <= container.clientHeight) return
 
   container.scrollTo({
-    top: item.offsetTop - (container.clientHeight - item.offsetHeight) / 2,
+    top: offsetTopInTrack(item) - (container.clientHeight - item.offsetHeight) / 2,
     behavior: smooth ? 'smooth' : 'auto',
   })
 }
@@ -280,7 +314,12 @@ async function refresh(): Promise<void> {
     cancelAnimationFrame(animateFrame)
     animateFrame = 0
   }
+  if (contentUpdateTimer !== undefined) {
+    clearTimeout(contentUpdateTimer)
+    contentUpdateTimer = undefined
+  }
   indicatorAnimated.value = false
+  syncAppBarHeight()
   readHeadings()
   itemElements = []
   activeIndex.value = headingElements.length ? findActive() : 0
@@ -311,11 +350,11 @@ function observeItems(): void {
   }
 
   // Headings move when the article reflows (fonts, images, components
-  // upgrading) without the window scrolling.
+  // upgrading) without the window scrolling. Debounce height animation ticks.
   contentObserver?.disconnect()
   const content = findContentRoot()
   if (content) {
-    contentObserver = new ResizeObserver(() => scheduleUpdate())
+    contentObserver = new ResizeObserver(() => scheduleContentUpdate())
     contentObserver.observe(content)
   }
 }
@@ -354,7 +393,7 @@ watch(
 
 onMounted(() => {
   window.addEventListener('scroll', scheduleUpdate, { passive: true })
-  window.addEventListener('resize', scheduleUpdate)
+  window.addEventListener('resize', onWindowResize)
   document.fonts?.addEventListener('loadingdone', scheduleMeasure)
   if (props.enabled) void refresh()
 })
@@ -362,9 +401,13 @@ onMounted(() => {
 onUnmounted(() => {
   refreshToken += 1
   window.removeEventListener('scroll', scheduleUpdate)
-  window.removeEventListener('resize', scheduleUpdate)
+  window.removeEventListener('resize', onWindowResize)
   document.fonts?.removeEventListener('loadingdone', scheduleMeasure)
   cancelSettle?.()
+  if (contentUpdateTimer !== undefined) {
+    clearTimeout(contentUpdateTimer)
+    contentUpdateTimer = undefined
+  }
   if (frame) cancelAnimationFrame(frame)
   if (measureFrame) cancelAnimationFrame(measureFrame)
   if (animateFrame) cancelAnimationFrame(animateFrame)
@@ -624,9 +667,12 @@ defineExpose({
 @media (max-width: 959.98px) {
   .akari-toc {
     width: 0;
+    height: 0;
+    max-height: 0;
     opacity: 0;
     overflow-clip-margin: 0px;
     visibility: hidden;
+    pointer-events: none;
   }
 }
 

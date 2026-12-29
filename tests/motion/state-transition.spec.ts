@@ -266,9 +266,9 @@ describe('useSharedAnchor & view-transition driver', () => {
     // Root cross-fade must follow ~0.88 * spatial (440ms), not premature 200ms effects default.
     expect(styleText).toContain('::view-transition-old(root), ::view-transition-new(root)')
     expect(styleText).toContain('animation-duration: 440ms')
-    expect(styleText).toContain('@keyframes akari-vt-radius-akari-vt-surface')
-    expect(styleText).toContain('border-radius: 20px')
-    expect(styleText).toContain('border-radius: 28px')
+    // Small radius delta (20px -> 28px, <= 12px) keeps compositor-only static border-radius.
+    expect(styleText).not.toContain('@keyframes akari-vt-radius-akari-vt-surface')
+    expect(styleText).toContain('::view-transition-image-pair(akari-vt-surface) { overflow: clip; border-radius: 28px; }')
     expect(styleText).toContain('::view-transition-old(akari-vt-content)')
     expect(styleText).toContain('akari-vt-fade-out')
     expect(styleText).toContain('akari-vt-fade-in')
@@ -436,8 +436,8 @@ describe('useSharedAnchor & view-transition driver', () => {
                 }
               },
               style: {
-                borderTopLeftRadius: '19px',
-                borderTopRightRadius: '19px',
+                borderTopLeftRadius: '4px',
+                borderTopRightRadius: '4px',
                 borderBottomRightRadius: '0px',
                 borderBottomLeftRadius: '0px',
               },
@@ -515,7 +515,8 @@ describe('useSharedAnchor & view-transition driver', () => {
     await nextTick()
 
     const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
-    expect(styleText).toContain('border-radius: 19px 19px 0px 0px')
+    expect(styleText).toContain('@keyframes akari-vt-radius-akari-vt-cover')
+    expect(styleText).toContain('border-radius: 4px 4px 0px 0px')
     expect(styleText).toContain('border-radius: 28px 28px 0px 0px')
     expect(styleText).not.toContain('clip-path:')
     expect(styleText).toContain('@keyframes akari-vt-travel-in-akari-vt-subtitle')
@@ -617,6 +618,130 @@ describe('useSharedAnchor & view-transition driver', () => {
     expect(styleText).toMatch(/::view-transition-group\(akari-vt-subtitle\)\s*\{\s*z-index:\s*40;/)
     expect(styleText).toMatch(/::view-transition-group\(akari-vt-title\)\s*\{\s*z-index:\s*50;/)
     expect(styleText).toMatch(/::view-transition-group\(akari-vt-categories\)\s*\{\s*z-index:\s*50;/)
+
+    resolveFinished()
+    await runPromise
+  })
+
+  it('filters VT anchors with includeSlots, injects style only once inside callback, and prunes unrelated image decode waits', async () => {
+    const registry = createSharedAnchorRegistry()
+    const expanded = ref(false)
+    let resolveFinished!: () => void
+    const finishedPromise = new Promise<void>((r) => {
+      resolveFinished = r
+    })
+    let styleCountBeforeCallback = -1
+    let styleCountDuringCallback = -1
+    const unrelatedDecode = vi.fn(() => new Promise<void>(() => {}))
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        styleCountBeforeCallback = document.head.querySelectorAll('style[data-akari-state-vt]').length
+        const updateCallbackDone = Promise.resolve().then(async () => {
+          await callback()
+          styleCountDuringCallback = document.head.querySelectorAll('style[data-akari-state-vt]').length
+        })
+        return {
+          ready: Promise.resolve(),
+          updateCallbackDone,
+          finished: finishedPromise,
+          skipTransition: vi.fn(),
+        }
+      }),
+    })
+
+    const Outgoing = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'perf-1', slot: 'surface', kind: 'box' })
+        const cover = useSharedAnchor({ id: 'perf-1', slot: 'cover', kind: 'media' })
+        const title = useSharedAnchor({ id: 'perf-1', slot: 'title', kind: 'text' })
+        const meta = useSharedAnchor({ id: 'perf-1', slot: 'meta', kind: 'text' })
+        return () =>
+          h('div', [
+            h('div', { ref: (el) => { surface.anchorRef.value = el as HTMLElement | null } }),
+            h('div', { ref: (el) => { cover.anchorRef.value = el as HTMLElement | null } }),
+            h('span', { ref: (el) => { title.anchorRef.value = el as HTMLElement | null } }, 'Title'),
+            h('span', { ref: (el) => { meta.anchorRef.value = el as HTMLElement | null } }, 'Meta'),
+          ])
+      },
+    })
+
+    const Incoming = defineComponent({
+      setup() {
+        const surface = useSharedAnchor({ id: 'perf-1', slot: 'surface', kind: 'box' })
+        const cover = useSharedAnchor({ id: 'perf-1', slot: 'cover', kind: 'media' })
+        const title = useSharedAnchor({ id: 'perf-1', slot: 'title', kind: 'text' })
+        const content = useSharedAnchor({ id: 'perf-1', slot: 'content', kind: 'content' })
+        const heroPlate = useSharedAnchor({ id: 'perf-1', slot: 'hero-plate', kind: 'box' })
+        const subtitle = useSharedAnchor({ id: 'perf-1', slot: 'subtitle', kind: 'content' })
+        const categories = useSharedAnchor({ id: 'perf-1', slot: 'categories', kind: 'text' })
+        const meta = useSharedAnchor({ id: 'perf-1', slot: 'meta', kind: 'text' })
+        const updated = useSharedAnchor({ id: 'perf-1', slot: 'updated', kind: 'content' })
+        return () =>
+          h('div', [
+            h('div', { ref: (el) => { surface.anchorRef.value = el as HTMLElement | null } }),
+            h('div', { ref: (el) => { heroPlate.anchorRef.value = el as HTMLElement | null } }),
+            h('div', { ref: (el) => { cover.anchorRef.value = el as HTMLElement | null } }),
+            h('h1', { ref: (el) => { title.anchorRef.value = el as HTMLElement | null } }, 'Title'),
+            h('p', { ref: (el) => { subtitle.anchorRef.value = el as HTMLElement | null } }, 'Sub'),
+            h('div', { ref: (el) => { categories.anchorRef.value = el as HTMLElement | null } }, 'Cat'),
+            h('span', { ref: (el) => { meta.anchorRef.value = el as HTMLElement | null } }, 'Meta'),
+            h('span', { ref: (el) => { updated.anchorRef.value = el as HTMLElement | null } }, 'Upd'),
+            h('div', { ref: (el) => { content.anchorRef.value = el as HTMLElement | null } }, [
+              h('img', {
+                src: '/offscreen.png',
+                ref: (el) => {
+                  if (el) {
+                    Object.defineProperty(el, 'complete', { value: false, configurable: true })
+                    Object.defineProperty(el, 'decode', { value: unrelatedDecode, configurable: true })
+                  }
+                },
+              }),
+            ]),
+          ])
+      },
+    })
+
+    let transitionApi!: ReturnType<typeof useStateTransition>
+    mountApp(
+      defineComponent({
+        setup() {
+          provideSharedAnchors(registry)
+          transitionApi = useStateTransition({ registry })
+          return () => (expanded.value ? h(Incoming) : h(Outgoing))
+        },
+      }),
+    )
+
+    await nextTick()
+    const runPromise = transitionApi.run({
+      driver: 'view-transition',
+      sharedId: 'perf-1',
+      includeSlots: ['surface', 'cover', 'title'],
+      curve: { type: 'bezier', points: [0.2, 0, 0, 1], durationMs: 500 },
+      mutate: () => {
+        expanded.value = true
+      },
+    })
+
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(styleCountBeforeCallback).toBe(0)
+    expect(styleCountDuringCallback).toBe(1)
+    expect(unrelatedDecode).not.toHaveBeenCalled()
+
+    const styleText = document.head.querySelector('style[data-akari-state-vt]')?.textContent ?? ''
+    expect(styleText).toContain('akari-vt-surface')
+    expect(styleText).toContain('akari-vt-cover')
+    expect(styleText).toContain('akari-vt-title')
+    for (const excluded of ['content', 'hero-plate', 'subtitle', 'categories', 'meta', 'updated']) {
+      expect(styleText).not.toContain(`akari-vt-${excluded}`)
+    }
 
     resolveFinished()
     await runPromise

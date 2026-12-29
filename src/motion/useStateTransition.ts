@@ -31,6 +31,7 @@ export interface RunStateTransitionOptions {
   effectsCurve?: MotionCurve
   sharedId?: string
   sharedIds?: readonly string[]
+  includeSlots?: readonly string[]
   targets?: () => StateTransitionTarget[]
   focusTarget?: () => HTMLElement | null
   scope?: HTMLElement | null
@@ -48,6 +49,7 @@ export interface StateTransitionDefaults {
   driver?: StateTransitionDriver
   curve?: MotionCurve
   effectsCurve?: MotionCurve
+  includeSlots?: readonly string[]
   registry?: SharedAnchorRegistry
   host?: Element | null
   lightSettle?: boolean | LightSettleOptions
@@ -292,6 +294,7 @@ function findCommonAncestorRoot(elements: readonly HTMLElement[]): HTMLElement[]
 function collectPendingSettles(
   scope?: HTMLElement | null,
   roots?: readonly HTMLElement[],
+  anchorElements?: readonly HTMLElement[],
 ): Array<Promise<unknown>> {
   if (typeof document === 'undefined') return []
   const scanRoots =
@@ -314,6 +317,50 @@ function collectPendingSettles(
         pending.push(img.decode().catch(() => {}))
       }
     }
+  }
+
+  if (anchorElements && anchorElements.length > 0) {
+    const rootSet = new Set<Element>(scanRoots)
+    const anchorSet = new Set<Element>(anchorElements)
+    const anchorAncestors = new Set<Element>()
+
+    for (const anchor of anchorElements) {
+      if (!anchor.isConnected) continue
+      let current: Element | null = anchor
+      while (current && !anchorAncestors.has(current)) {
+        anchorAncestors.add(current)
+        if (rootSet.has(current)) break
+        current = current.parentElement
+      }
+    }
+
+    const walkPruned = (node: Element): void => {
+      inspect(node)
+      if (anchorSet.has(node)) {
+        const descendants = node.querySelectorAll('*')
+        for (let i = 0; i < descendants.length; i += 1) {
+          const desc = descendants[i]
+          if (desc) inspect(desc)
+        }
+        return
+      }
+      if (!anchorAncestors.has(node)) return
+      const children = node.children
+      for (let i = 0; i < children.length; i += 1) {
+        const child = children[i]
+        if (!child) continue
+        if (anchorAncestors.has(child) || child.tagName.includes('-')) {
+          walkPruned(child)
+        }
+      }
+    }
+
+    for (let r = 0; r < scanRoots.length; r += 1) {
+      const root = scanRoots[r]
+      if (root) walkPruned(root)
+    }
+
+    return pending
   }
 
   for (let r = 0; r < scanRoots.length; r += 1) {
@@ -408,10 +455,20 @@ function resolveSharedIds(options: RunStateTransitionOptions): string[] {
   return options.sharedId ? [options.sharedId] : []
 }
 
+function resolveAllowedSlots(
+  options: RunStateTransitionOptions,
+  defaults: StateTransitionDefaults,
+): Set<string> | null {
+  const list = options.includeSlots ?? defaults.includeSlots
+  if (!list || list.length === 0) return null
+  return new Set(list)
+}
+
 function captureTargets(
   options: RunStateTransitionOptions,
   registry: SharedAnchorRegistry,
   sharedIds: readonly string[],
+  allowedSlots: ReadonlySet<string> | null,
 ): FlipSnapshot[] {
   const seen = new Set<HTMLElement>()
   const snapshots: FlipSnapshot[] = []
@@ -434,12 +491,14 @@ function captureTargets(
 
   if (options.targets) {
     for (const target of options.targets()) {
+      if (allowedSlots && !allowedSlots.has(target.slot)) continue
       add(target.element, '__targets__', target.slot, target.slot, target.kind ?? 'box')
     }
   }
   for (let groupIdx = 0; groupIdx < sharedIds.length; groupIdx += 1) {
     const id = sharedIds[groupIdx]!
     for (const entry of registry.getById(id)) {
+      if (allowedSlots && !allowedSlots.has(entry.slot)) continue
       const key = multi ? `g${groupIdx}:${entry.slot}` : entry.slot
       add(entry.element, id, entry.slot, key, entry.kind)
     }
@@ -550,6 +609,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
     }
 
     const sharedIds = resolveSharedIds(options)
+    const allowedSlots = resolveAllowedSlots(options, defaults)
     const isMulti = sharedIds.length > 1
     const startVt = getStartViewTransition(options.scope)
     const shouldUseVt =
@@ -580,6 +640,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
           const entries = registry.getById(groupId)
           const localUsed = new Set<string>()
           for (const entry of entries) {
+            if (allowedSlots && !allowedSlots.has(entry.slot)) continue
             const baseName = sanitizeVtName(prefix ? `${prefix}-${entry.slot}` : entry.slot)
             let name = baseName
             let suffix = 1
@@ -635,6 +696,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
       assignAllNames('from')
 
       let styleEl: HTMLStyleElement | null = null
+      let cleanupState: ActiveVtCleanup | null = null
       const injectVtStyle = () => {
         styleEl?.remove()
         if (!document.head) return
@@ -732,12 +794,24 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
             const toCorners = meta.toMetrics?.cornersPx ?? meta.fromMetrics?.cornersPx ?? [0, 0, 0, 0]
             const fromRadius = formatBorderRadiusFromCorners(fromCorners)
             const toRadius = formatBorderRadiusFromCorners(toCorners)
-            rules.push(
-              `@keyframes akari-vt-radius-${name} { from { border-radius: ${fromRadius}; } to { border-radius: ${toRadius}; } }`,
+            const maxCornerDelta = Math.max(
+              Math.abs(fromCorners[0] - toCorners[0]),
+              Math.abs(fromCorners[1] - toCorners[1]),
+              Math.abs(fromCorners[2] - toCorners[2]),
+              Math.abs(fromCorners[3] - toCorners[3]),
             )
-            rules.push(
-              `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; animation: akari-vt-radius-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
-            )
+            if (maxCornerDelta > 12) {
+              rules.push(
+                `@keyframes akari-vt-radius-${name} { from { border-radius: ${fromRadius}; } to { border-radius: ${toRadius}; } }`,
+              )
+              rules.push(
+                `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; animation: akari-vt-radius-${name} ${spatial.durationMs}ms ${spatial.cssEasing} both; }`,
+              )
+            } else {
+              rules.push(
+                `::view-transition-image-pair(${name}) { overflow: clip; border-radius: ${toRadius}; }`,
+              )
+            }
             rules.push(
               `::view-transition-old(${name}), ::view-transition-new(${name}) { inline-size: 100%; block-size: 100%; ${meta.kind === 'media' ? 'object-fit: cover; ' : ''}border-radius: inherit; animation-duration: ${blendDurationMs}ms; animation-timing-function: ${effects.cssEasing}; }`,
             )
@@ -754,9 +828,8 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         styleEl.setAttribute('data-akari-state-vt', '')
         styleEl.textContent = rules.join('\n')
         document.head.appendChild(styleEl)
+        if (cleanupState) cleanupState.styleEl = styleEl
       }
-
-      injectVtStyle()
 
       const transition = startVt(async () => {
         // Clear outgoing names before DOM swaps so entering duplicates never collide.
@@ -769,23 +842,34 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
         }
         await options.mutate()
         await nextTick()
-        const activeRoots =
-          !options.scope && sharedIds.length > 0
-            ? findCommonAncestorRoot(
-                sharedIds.flatMap((id) => registry.getById(id).map((e) => e.element)),
+        const incomingEntries =
+          sharedIds.length > 0
+            ? sharedIds.flatMap((id) =>
+                registry
+                  .getById(id)
+                  .filter((entry) => !allowedSlots || allowedSlots.has(entry.slot)),
               )
+            : []
+        const activeElements = incomingEntries.map((entry) => entry.element)
+        const activeRoots =
+          !options.scope && activeElements.length > 0
+            ? findCommonAncestorRoot(activeElements)
             : undefined
-        const pendingSettles = collectPendingSettles(options.scope, activeRoots)
+        const pendingSettles = collectPendingSettles(
+          options.scope,
+          activeRoots,
+          incomingEntries.filter((entry) => entry.kind !== 'content').map((entry) => entry.element),
+        )
         if (pendingSettles.length > 0) {
           await settlePending(pendingSettles, options.scope, false)
         }
         if (sharedIds.length > 0) {
           assignAllNames('to')
-          injectVtStyle()
         }
+        injectVtStyle()
       })
 
-      const cleanupState: ActiveVtCleanup = {
+      cleanupState = {
         transition,
         restoreNames,
         styleEl,
@@ -816,7 +900,7 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-akari-vt-capturing', '')
     }
-    const firstSnapshots = captureTargets(options, registry, sharedIds)
+    const firstSnapshots = captureTargets(options, registry, sharedIds, allowedSlots)
     for (const snap of firstSnapshots) {
       snap.element.setAttribute('data-akari-vt-target', '')
     }
@@ -829,18 +913,28 @@ export function useStateTransition(defaults: StateTransitionDefaults = {}) {
 
     await options.mutate()
     await nextTick()
-    const flipRoots =
-      !options.scope && sharedIds.length > 0
-        ? findCommonAncestorRoot(
-            sharedIds.flatMap((id) => registry.getById(id).map((e) => e.element)),
+    const flipEntries =
+      sharedIds.length > 0
+        ? sharedIds.flatMap((id) =>
+            registry
+              .getById(id)
+              .filter((entry) => !allowedSlots || allowedSlots.has(entry.slot)),
           )
+        : []
+    const flipRoots =
+      !options.scope && flipEntries.length > 0
+        ? findCommonAncestorRoot(flipEntries.map((entry) => entry.element))
         : undefined
-    const pendingFlipSettles = collectPendingSettles(options.scope, flipRoots)
+    const pendingFlipSettles = collectPendingSettles(
+      options.scope,
+      flipRoots,
+      flipEntries.filter((entry) => entry.kind !== 'content').map((entry) => entry.element),
+    )
     if (pendingFlipSettles.length > 0) {
       await settlePending(pendingFlipSettles, options.scope, false)
     }
 
-    const lastSnapshots = captureTargets(options, registry, sharedIds)
+    const lastSnapshots = captureTargets(options, registry, sharedIds, allowedSlots)
     for (const snap of firstSnapshots) {
       snap.element.removeAttribute('data-akari-vt-target')
     }

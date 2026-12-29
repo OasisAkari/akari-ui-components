@@ -1852,45 +1852,6 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   .akari-search-dialog__aura-stage {
   --_hf: calc(var(--_aura-pad) / 2 + 6px);
   overflow: hidden;
-  -webkit-mask-image:
-    linear-gradient(
-      to right,
-      transparent 0px,
-      rgb(0 0 0 / 0.01) calc(var(--_hf) * 0.14),
-      rgb(0 0 0 / 0.045) calc(var(--_hf) * 0.28),
-      rgb(0 0 0 / 0.14) calc(var(--_hf) * 0.44),
-      rgb(0 0 0 / 0.32) calc(var(--_hf) * 0.60),
-      rgb(0 0 0 / 0.58) calc(var(--_hf) * 0.76),
-      rgb(0 0 0 / 0.86) calc(var(--_hf) * 0.90),
-      #000 var(--_hf),
-      #000 calc(100% - var(--_hf)),
-      rgb(0 0 0 / 0.86) calc(100% - var(--_hf) * 0.90),
-      rgb(0 0 0 / 0.58) calc(100% - var(--_hf) * 0.76),
-      rgb(0 0 0 / 0.32) calc(100% - var(--_hf) * 0.60),
-      rgb(0 0 0 / 0.14) calc(100% - var(--_hf) * 0.44),
-      rgb(0 0 0 / 0.045) calc(100% - var(--_hf) * 0.28),
-      rgb(0 0 0 / 0.01) calc(100% - var(--_hf) * 0.14),
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      transparent 0px,
-      rgb(0 0 0 / 0.01) calc(var(--_hf) * 0.14),
-      rgb(0 0 0 / 0.045) calc(var(--_hf) * 0.28),
-      rgb(0 0 0 / 0.14) calc(var(--_hf) * 0.44),
-      rgb(0 0 0 / 0.32) calc(var(--_hf) * 0.60),
-      rgb(0 0 0 / 0.58) calc(var(--_hf) * 0.76),
-      rgb(0 0 0 / 0.86) calc(var(--_hf) * 0.90),
-      #000 var(--_hf),
-      #000 calc(100% - var(--_hf)),
-      rgb(0 0 0 / 0.86) calc(100% - var(--_hf) * 0.90),
-      rgb(0 0 0 / 0.58) calc(100% - var(--_hf) * 0.76),
-      rgb(0 0 0 / 0.32) calc(100% - var(--_hf) * 0.60),
-      rgb(0 0 0 / 0.14) calc(100% - var(--_hf) * 0.44),
-      rgb(0 0 0 / 0.045) calc(100% - var(--_hf) * 0.28),
-      rgb(0 0 0 / 0.01) calc(100% - var(--_hf) * 0.14),
-      transparent 100%
-    );
   mask-image:
     linear-gradient(
       to right,
@@ -1930,7 +1891,6 @@ function parts(text: string | undefined, result: AkariSearchResult) {
       rgb(0 0 0 / 0.01) calc(100% - var(--_hf) * 0.14),
       transparent 100%
     );
-  -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
 
@@ -1938,38 +1898,6 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   .akari-search-dialog__aura-stage,
 .akari-search-dialog[data-surface='luminous'][data-flow-running][data-layout='top-sheet']
   .akari-search-dialog__aura-stage {
-  -webkit-mask-image:
-    linear-gradient(
-      to right,
-      transparent 0px,
-      rgb(0 0 0 / 0.01) calc(var(--_hf) * 0.14),
-      rgb(0 0 0 / 0.045) calc(var(--_hf) * 0.28),
-      rgb(0 0 0 / 0.14) calc(var(--_hf) * 0.44),
-      rgb(0 0 0 / 0.32) calc(var(--_hf) * 0.60),
-      rgb(0 0 0 / 0.58) calc(var(--_hf) * 0.76),
-      rgb(0 0 0 / 0.86) calc(var(--_hf) * 0.90),
-      #000 var(--_hf),
-      #000 calc(100% - var(--_hf)),
-      rgb(0 0 0 / 0.86) calc(100% - var(--_hf) * 0.90),
-      rgb(0 0 0 / 0.58) calc(100% - var(--_hf) * 0.76),
-      rgb(0 0 0 / 0.32) calc(100% - var(--_hf) * 0.60),
-      rgb(0 0 0 / 0.14) calc(100% - var(--_hf) * 0.44),
-      rgb(0 0 0 / 0.045) calc(100% - var(--_hf) * 0.28),
-      rgb(0 0 0 / 0.01) calc(100% - var(--_hf) * 0.14),
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      #000 0px,
-      #000 calc(100% - var(--_hf)),
-      rgb(0 0 0 / 0.86) calc(100% - var(--_hf) * 0.90),
-      rgb(0 0 0 / 0.58) calc(100% - var(--_hf) * 0.76),
-      rgb(0 0 0 / 0.32) calc(100% - var(--_hf) * 0.60),
-      rgb(0 0 0 / 0.14) calc(100% - var(--_hf) * 0.44),
-      rgb(0 0 0 / 0.045) calc(100% - var(--_hf) * 0.28),
-      rgb(0 0 0 / 0.01) calc(100% - var(--_hf) * 0.14),
-      transparent 100%
-    );
   mask-image:
     linear-gradient(
       to right,
@@ -2113,13 +2041,9 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: var(--_aura-dot-tile);
   mask-image: var(--_aura-dot-tile);
-  -webkit-mask-position: 0 0;
   mask-position: 0 0;
-  -webkit-mask-size: 12px 12px;
   mask-size: 12px 12px;
-  -webkit-mask-repeat: repeat;
   mask-repeat: repeat;
 }
 
@@ -2574,42 +2498,6 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image:
-    radial-gradient(
-      circle 50cqh at 100% 50%,
-      transparent 0,
-      transparent calc(50cqh - 18.75px),
-      #000 calc(50cqh - 18px),
-      rgb(0 0 0 / 0.68) calc(50cqh - 14px),
-      rgb(0 0 0 / 0.30) calc(50cqh - 9px),
-      rgb(0 0 0 / 0.08) calc(50cqh - 4px),
-      transparent 50cqh
-    ),
-    linear-gradient(
-      to bottom,
-      transparent 0,
-      rgb(0 0 0 / 0.08) 4px,
-      rgb(0 0 0 / 0.30) 9px,
-      rgb(0 0 0 / 0.68) 14px,
-      #000 18px,
-      transparent 18.75px,
-      transparent calc(100% - 18.75px),
-      #000 calc(100% - 18px),
-      rgb(0 0 0 / 0.68) calc(100% - 14px),
-      rgb(0 0 0 / 0.30) calc(100% - 9px),
-      rgb(0 0 0 / 0.08) calc(100% - 4px),
-      transparent 100%
-    ),
-    radial-gradient(
-      circle 50cqh at 0% 50%,
-      transparent 0,
-      transparent calc(50cqh - 18.75px),
-      #000 calc(50cqh - 18px),
-      rgb(0 0 0 / 0.68) calc(50cqh - 14px),
-      rgb(0 0 0 / 0.30) calc(50cqh - 9px),
-      rgb(0 0 0 / 0.08) calc(50cqh - 4px),
-      transparent 50cqh
-    );
   mask-image:
     radial-gradient(
       circle 50cqh at 100% 50%,
@@ -2646,11 +2534,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
       rgb(0 0 0 / 0.08) calc(50cqh - 4px),
       transparent 50cqh
     );
-  -webkit-mask-position: left top, 50cqh top, right top;
   mask-position: left top, 50cqh top, right top;
-  -webkit-mask-size: 50cqh 100%, calc(100% - 100cqh) 100%, 50cqh 100%;
   mask-size: 50cqh 100%, calc(100% - 100cqh) 100%, 50cqh 100%;
-  -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
 
@@ -2718,6 +2603,12 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 .akari-search-dialog[data-surface='luminous']:not([data-layout='fullscreen'])
+  .akari-search-dialog__bar-wrap:is(:hover, :focus-visible)[data-akari-lit-hover]
+  .akari-search-dialog__bar-field-glow {
+  will-change: transform;
+}
+
+.akari-search-dialog[data-surface='luminous']:not([data-layout='fullscreen'])
   .akari-search-dialog__bar-wrap[data-akari-lit-hover]
   .akari-search-dialog__bar-field-glow {
   left: 18px;
@@ -2733,7 +2624,6 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     ),
     0
   );
-  will-change: transform;
 }
 
 .akari-search-dialog[data-surface='luminous']:not([data-layout='fullscreen'])
@@ -2771,7 +2661,6 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
   mask-composite: exclude;
   transition: opacity 220ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -2836,6 +2725,12 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 .akari-search-dialog[data-surface='luminous']:not([data-layout='fullscreen'])
+  .akari-search-dialog__bar-wrap:is(:hover, :focus-visible)[data-akari-lit-hover]
+  .akari-search-dialog__bar-ring-glow {
+  will-change: transform;
+}
+
+.akari-search-dialog[data-surface='luminous']:not([data-layout='fullscreen'])
   .akari-search-dialog__bar-wrap[data-akari-lit-hover]
   .akari-search-dialog__bar-ring-glow {
   left: 0;
@@ -2851,7 +2746,6 @@ function parts(text: string | undefined, result: AkariSearchResult) {
     ),
     0
   );
-  will-change: transform;
 }
 
 .akari-search-dialog[data-surface='luminous']:not([data-layout='fullscreen'])

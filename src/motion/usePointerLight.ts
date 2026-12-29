@@ -51,8 +51,105 @@ export const DEFAULT_RIM_SLOW_SPEED_PX_S = 500
 /** Pointer speed (px/s) at or above which edge rim sweeps use the full fade-out buffer. */
 export const DEFAULT_RIM_FAST_SPEED_PX_S = 1200
 
-const RECT_CACHE_MAX_AGE_MS = 200
+const RECT_CACHE_MAX_AGE_MS = 10000
 const COLOR_CACHE_MAX_AGE_MS = 2000
+const SOFT_WRITE_INTERVAL_MS = 15
+const FAST_SWEEP_SPEED_PX_S = 450
+const FAST_FRAME_MIN_INTERVAL_MS = 14
+const MAX_CONCURRENT_DECAYING_TRAILS = 3
+const LIGHT_RIG_ATTRIBUTE = 'data-akari-light-rig'
+
+interface LightRig {
+  haloSpot: HTMLElement | null
+  haloOpacityScale: number
+  haloInset: number
+  rimSpot: HTMLElement | null
+  rimOpacityScale: number
+  sheenLayer: HTMLElement | null
+  sheenSpot: HTMLElement | null
+  sheenScale: number
+  sheenOpacityScale: number
+  focus: HTMLElement | null
+}
+
+function parseScaleAttr(el: HTMLElement | null, attr: string, fallback: number): number {
+  if (!el) return fallback
+  const raw = el.getAttribute(attr)
+  if (!raw) return fallback
+  const n = Number.parseFloat(raw)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function queryOwnedRigNode(root: HTMLElement, attr: string): HTMLElement | null {
+  for (const el of root.querySelectorAll<HTMLElement>(`[${attr}]`)) {
+    if (el.closest(`[${LIGHT_RIG_ATTRIBUTE}]`) === root) {
+      return el
+    }
+  }
+  return null
+}
+
+const SOFT_ONLY_M3E_TAGS = new Set([
+  'M3E-BUTTON',
+  'M3E-ICON-BUTTON',
+  'M3E-SEGMENTED-BUTTON',
+  'M3E-CHIP',
+  'M3E-FILTER-CHIP',
+  'M3E-ASSIST-CHIP',
+  'M3E-INPUT-CHIP',
+  'M3E-SUGGESTION-CHIP',
+])
+
+function isSoftOnlyElement(element: HTMLElement): boolean {
+  if (element.getAttribute('data-akari-lit-mode') === 'soft') return true
+  if (SOFT_ONLY_M3E_TAGS.has(element.tagName)) return true
+  if (element.tagName === 'M3E-CARD' && !element.hasAttribute('data-akari-energy-surface')) {
+    return true
+  }
+  return false
+}
+
+const CLASS_TOKEN_RE = /\.([a-zA-Z_-][a-zA-Z0-9_-]*)/g
+
+/**
+ * Extracts class names that appear in ancestor positions of a compound selector
+ * (before a descendant/child combinator or inside `:is(...)`/`:where(...)`) so
+ * `MutationObserver` can ignore unrelated class toggles without missing
+ * structural selector matches.
+ */
+function extractAncestorClasses(selector: string): Set<string> {
+  const classes = new Set<string>()
+  for (const rawPart of selector.split(',')) {
+    const part = rawPart.trim()
+    // Strip trailing simple selector segment only when a combinator precedes it outside parens.
+    let depth = 0
+    let lastCombinator = -1
+    for (let i = 0; i < part.length; i += 1) {
+      const ch = part[i]
+      if (ch === '(') depth += 1
+      else if (ch === ')') depth = Math.max(0, depth - 1)
+      else if (depth === 0 && (ch === ' ' || ch === '>' || ch === '+' || ch === '~')) {
+        lastCombinator = i
+      }
+    }
+    if (lastCombinator === -1) continue
+    const prefix = part.slice(0, lastCombinator)
+    CLASS_TOKEN_RE.lastIndex = 0
+    let match: RegExpExecArray | null
+    while ((match = CLASS_TOKEN_RE.exec(prefix)) !== null) {
+      if (match[1]) classes.add(match[1])
+    }
+  }
+  return classes
+}
+
+function classStringContainsAny(raw: string | null | undefined, targets: Set<string>): boolean {
+  if (!raw || targets.size === 0) return false
+  for (const token of raw.split(/\s+/)) {
+    if (token && targets.has(token)) return true
+  }
+  return false
+}
 
 export interface OklabColor {
   L: number
@@ -232,6 +329,8 @@ interface WrittenLight {
   rimY?: number
   rx?: number
   ry?: number
+  sx?: number
+  sy?: number
   soft?: number
   ex?: number
   ey?: number
@@ -241,6 +340,14 @@ interface WrittenLight {
   opacity?: number
   bleed?: string
   bleedMix?: number
+  lastSoftWriteAt?: number
+  rimTransform?: string
+  rimOpacity?: string
+  haloTransform?: string
+  haloOpacity?: string
+  sheenTransform?: string
+  sheenOpacity?: string
+  focusMaskPos?: string
 }
 
 interface RimState {
@@ -270,6 +377,7 @@ export function usePointerLight(
   options?: PointerLightOptions,
 ): void {
   const selector = options?.selector ?? DEFAULT_LIT_SELECTOR
+  const ancestorClasses = extractAncestorClasses(selector)
   const hoverAttribute = options?.hoverAttribute ?? POINTER_HOVER_ATTRIBUTE
   const proximityPx = Math.max(0, options?.proximityPx ?? DEFAULT_LIGHT_PROXIMITY_PX)
   const softRadiusPx = Math.max(0, options?.softRadiusPx ?? DEFAULT_SOFT_RADIUS_PX)
@@ -309,6 +417,7 @@ export function usePointerLight(
   let attached: HTMLElement | null = null
   let lastHoverState: boolean | null = null
   const tracked = new Set<HTMLElement>()
+  const nearViewport = new Set<HTMLElement>()
   const rectCache = new Map<HTMLElement, DOMRect>()
   const colorCache = new Map<HTMLElement, { color: OklabColor | null; readAt: number }>()
   const litSet = new Set<HTMLElement>()
@@ -316,11 +425,129 @@ export function usePointerLight(
   const rimStates = new Map<HTMLElement, RimState>()
   const decaySnapshots = new Map<HTMLElement, DecaySnapshot>()
   const lastWritten = new WeakMap<HTMLElement, WrittenLight>()
+  const rigCache = new WeakMap<HTMLElement, LightRig>()
   let rectsDirty = true
   let lastRectReadAt = 0
+  let lastApplyAt = 0
+  let lastTrailStepAt = 0
+  let rebuildScheduled = false
+  let rebuildDeferred = false
+
+  function resolveRig(element: HTMLElement): LightRig | null {
+    if (!element.hasAttribute(LIGHT_RIG_ATTRIBUTE)) return null
+    const cached = rigCache.get(element)
+    if (
+      cached &&
+      (!cached.haloSpot || cached.haloSpot.isConnected) &&
+      (!cached.rimSpot || cached.rimSpot.isConnected) &&
+      (!cached.sheenLayer || cached.sheenLayer.isConnected) &&
+      (!cached.sheenSpot || cached.sheenSpot.isConnected) &&
+      (!cached.focus || cached.focus.isConnected)
+    ) {
+      return cached
+    }
+    const haloSpot = queryOwnedRigNode(element, 'data-akari-light-halo')
+    const rimSpot = queryOwnedRigNode(element, 'data-akari-light-rim')
+    const sheenLayer = queryOwnedRigNode(element, 'data-akari-light-sheen-layer')
+    const sheenSpot = queryOwnedRigNode(element, 'data-akari-light-sheen')
+    const focus = queryOwnedRigNode(element, 'data-akari-light-focus')
+    const rig: LightRig = {
+      haloSpot,
+      haloOpacityScale: parseScaleAttr(haloSpot, 'data-akari-halo-opacity', 1),
+      haloInset: parseScaleAttr(haloSpot, 'data-akari-halo-inset', 14),
+      rimSpot,
+      rimOpacityScale: parseScaleAttr(rimSpot, 'data-akari-rim-opacity', 1),
+      sheenLayer,
+      sheenSpot,
+      sheenScale: parseScaleAttr(sheenSpot, 'data-akari-sheen-scale', 4),
+      sheenOpacityScale: parseScaleAttr(sheenLayer, 'data-akari-sheen-opacity', 1),
+      focus,
+    }
+    rigCache.set(element, rig)
+    return rig
+  }
+
+  function writeRigBleed(
+    rig: LightRig,
+    bleed: string | undefined,
+    bleedMix: number,
+  ): void {
+    const mixValue = bleedMix > 0 ? `${bleedMix}%` : '0%'
+    for (const spot of [rig.rimSpot, rig.haloSpot, rig.sheenSpot]) {
+      if (!spot) continue
+      if (bleedMix > 0 && bleed) {
+        spot.style.setProperty('--akari-light-bleed', bleed)
+      }
+      spot.style.setProperty('--akari-light-bleed-mix', mixValue)
+    }
+  }
+  let lastRootDark = false
   let mutationObserver: MutationObserver | null = null
   let rootObserver: MutationObserver | null = null
   let resizeObserver: ResizeObserver | null = null
+  let resizeDebounceTimer: ReturnType<typeof setTimeout> | undefined
+  let intersectionObserver: IntersectionObserver | null = null
+
+  function isInScope(element: HTMLElement): boolean {
+    return (
+      element === attached ||
+      (element.parentElement?.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) ?? null) === attached
+    )
+  }
+
+  function ensureIntersectionObserver(): IntersectionObserver | null {
+    if (intersectionObserver) return intersectionObserver
+    if (typeof IntersectionObserver !== 'function') return null
+    const margin = Math.max(240, maxReach + 32)
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const target = entry.target
+          if (!(target instanceof HTMLElement)) continue
+          if (!tracked.has(target)) {
+            nearViewport.delete(target)
+            intersectionObserver?.unobserve(target)
+            continue
+          }
+          if (entry.isIntersecting) {
+            if (!nearViewport.has(target)) {
+              nearViewport.add(target)
+              rectsDirty = true
+            }
+          } else {
+            nearViewport.delete(target)
+            rectCache.delete(target)
+          }
+        }
+      },
+      { rootMargin: `${margin}px` },
+    )
+    return intersectionObserver
+  }
+
+  function scheduleRebuild(): void {
+    if (isLightSuppressed()) {
+      rebuildDeferred = true
+      return
+    }
+    if (rebuildScheduled) return
+    rebuildScheduled = true
+    const run = () => {
+      if (!rebuildScheduled) return
+      rebuildScheduled = false
+      if (!attached) return
+      if (isLightSuppressed()) {
+        rebuildDeferred = true
+        return
+      }
+      rebuildTracked()
+    }
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(run)
+    } else {
+      void Promise.resolve().then(run)
+    }
+  }
 
   function markRectsDirty(): void {
     rectsDirty = true
@@ -363,25 +590,68 @@ export function usePointerLight(
   function resetRimIntensity(element: HTMLElement): void {
     rimStates.delete(element)
     element.removeAttribute(LIT_ACTIVE_ATTRIBUTE)
-    element.style.setProperty('--akari-light-alpha', '0%')
-    element.style.setProperty('--akari-light-mid', '0%')
-    element.style.setProperty('--akari-light-sheen', '0%')
-    element.style.setProperty('--akari-light-opacity', '0')
     const prev = lastWritten.get(element)
+    const rig = resolveRig(element)
+    if (rig) {
+      if (rig.rimSpot && prev?.rimOpacity !== '0') {
+        rig.rimSpot.style.opacity = '0'
+      }
+      if (rig.haloSpot && prev?.haloOpacity !== '0') {
+        rig.haloSpot.style.opacity = '0'
+      }
+      if (prev) {
+        lastWritten.set(element, {
+          ...prev,
+          alpha: 0,
+          mid: 0,
+          sheen: 0,
+          opacity: 0,
+          rimOpacity: '0',
+          haloOpacity: '0',
+        })
+      }
+      return
+    }
+    const wroteRim =
+      prev !== undefined
+        ? prev.alpha !== undefined || prev.opacity !== undefined || !isSoftOnlyElement(element)
+        : !isSoftOnlyElement(element)
+    if (wroteRim) {
+      element.style.setProperty('--akari-light-alpha', '0%')
+      element.style.setProperty('--akari-light-mid', '0%')
+      element.style.setProperty('--akari-light-sheen', '0%')
+      element.style.setProperty('--akari-light-opacity', '0')
+    }
     if (prev) {
       lastWritten.set(element, {
         ...prev,
-        alpha: 0,
-        mid: 0,
-        sheen: 0,
-        opacity: 0,
+        ...(wroteRim
+          ? {
+              alpha: 0,
+              mid: 0,
+              sheen: 0,
+              opacity: 0,
+            }
+          : {}),
       })
     }
   }
 
   function resetLightIntensity(element: HTMLElement): void {
+    const prev = lastWritten.get(element)
     resetRimIntensity(element)
     element.removeAttribute(LIT_HOVER_ATTRIBUTE)
+    const rig = resolveRig(element)
+    if (rig) {
+      if (rig.sheenLayer && prev?.sheenOpacity !== '0') {
+        rig.sheenLayer.style.opacity = '0'
+      }
+      if ((prev?.bleedMix ?? 0) !== 0) {
+        writeRigBleed(rig, undefined, 0)
+      }
+      lastWritten.delete(element)
+      return
+    }
     element.style.setProperty('--akari-light-soft', '0')
     element.style.setProperty('--akari-light-bleed-mix', '0%')
     lastWritten.delete(element)
@@ -397,22 +667,74 @@ export function usePointerLight(
   function resetPointerVelocity(): void {
     prevPointer = null
     pointerSpeed = 0
+    lastApplyAt = 0
+    lastTrailStepAt = 0
   }
 
   function writeRim(element: HTMLElement, state: RimState): void {
     const prev = lastWritten.get(element) ?? {}
-    const style = element.style
     const alpha = Math.round(state.value * 38)
     const mid = Math.round(state.value * 24)
     const sheen = Math.round(state.value * 100) / 10
     const opacity = Math.round(state.value * 100) / 100
-    const rimX = Math.round(state.rimX * 2) / 2
-    const rimY = Math.round(state.rimY * 2) / 2
+    const rimX = Math.round(state.rimX)
+    const rimY = Math.round(state.rimY)
+    const sx = Math.round((state.rx / 136) * 1000) / 1000
+    const sy = Math.round((state.ry / 136) * 1000) / 1000
 
+    const rig = resolveRig(element)
+    if (rig) {
+      let rimTransform = prev.rimTransform
+      let rimOpacity = prev.rimOpacity
+      let haloTransform = prev.haloTransform
+      let haloOpacity = prev.haloOpacity
+
+      if (rig.rimSpot) {
+        rimTransform = `translate3d(${rimX - 52}px,${rimY - 52}px,0) scale(${Math.round(sx * 3000) / 1000},${Math.round(sy * 3000) / 1000})`
+        rimOpacity = String(Math.round(opacity * rig.rimOpacityScale * 1000) / 1000)
+        if (prev.rimTransform !== rimTransform) rig.rimSpot.style.transform = rimTransform
+        if (prev.rimOpacity !== rimOpacity) rig.rimSpot.style.opacity = rimOpacity
+      }
+
+      if (rig.haloSpot) {
+        haloTransform = `translate3d(${rimX + rig.haloInset - 52}px,${rimY + rig.haloInset - 52}px,0) scale(${Math.round(sx * 2800) / 1000},${Math.round(sy * 2800) / 1000})`
+        haloOpacity = String(Math.round(opacity * rig.haloOpacityScale * 1000) / 1000)
+        if (prev.haloTransform !== haloTransform) rig.haloSpot.style.transform = haloTransform
+        if (prev.haloOpacity !== haloOpacity) rig.haloSpot.style.opacity = haloOpacity
+      }
+
+      if (!element.hasAttribute(LIT_ACTIVE_ATTRIBUTE)) {
+        element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
+      }
+      lastWritten.set(element, {
+        ...prev,
+        rimX,
+        rimY,
+        rx: state.rx,
+        ry: state.ry,
+        sx,
+        sy,
+        ex: state.ex,
+        ey: state.ey,
+        alpha,
+        mid,
+        sheen,
+        opacity,
+        rimTransform,
+        rimOpacity,
+        haloTransform,
+        haloOpacity,
+      })
+      return
+    }
+
+    const style = element.style
     if (prev.rimX !== rimX) style.setProperty('--akari-light-rim-x', `${rimX}px`)
     if (prev.rimY !== rimY) style.setProperty('--akari-light-rim-y', `${rimY}px`)
     if (prev.rx !== state.rx) style.setProperty('--akari-light-rx', `${state.rx}px`)
     if (prev.ry !== state.ry) style.setProperty('--akari-light-ry', `${state.ry}px`)
+    if (prev.sx !== sx) style.setProperty('--akari-light-sx', `${sx}`)
+    if (prev.sy !== sy) style.setProperty('--akari-light-sy', `${sy}`)
     if (prev.ex !== state.ex) style.setProperty('--akari-light-edge-x', `${state.ex}px`)
     if (prev.ey !== state.ey) style.setProperty('--akari-light-edge-y', `${state.ey}px`)
     if (prev.alpha !== alpha) style.setProperty('--akari-light-alpha', `${alpha}%`)
@@ -429,6 +751,8 @@ export function usePointerLight(
       rimY,
       rx: state.rx,
       ry: state.ry,
+      sx,
+      sy,
       ex: state.ex,
       ey: state.ey,
       alpha,
@@ -535,6 +859,17 @@ export function usePointerLight(
         : typeof performance !== 'undefined'
           ? performance.now()
           : Date.now()
+    if (
+      lastTrailStepAt > 0 &&
+      now - lastTrailStepAt > 0 &&
+      now - lastTrailStepAt < FAST_FRAME_MIN_INTERVAL_MS
+    ) {
+      if (typeof requestAnimationFrame === 'function') {
+        rimTrailFrame = requestAnimationFrame(stepRimTrails)
+      }
+      return
+    }
+    lastTrailStepAt = now
     let hasActiveTrails = false
     for (const [element, state] of Array.from(rimStates.entries())) {
       if (!element.isConnected || !tracked.has(element)) {
@@ -648,7 +983,14 @@ export function usePointerLight(
   }
 
   function syncLightSettleState(): void {
+    const vtCapturing =
+      typeof document !== 'undefined' &&
+      document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)
     const phase = getLightSettlePhase()
+    if (!vtCapturing && phase !== 'flight' && rebuildDeferred) {
+      rebuildDeferred = false
+      if (attached) rebuildTracked()
+    }
     if (isLightSuppressed()) {
       if (phase === 'flight' || phase === 'hold') {
         wasLightSettling = true
@@ -719,6 +1061,8 @@ export function usePointerLight(
 
   function clearLit(): void {
     cancelRimTrails()
+    lastApplyAt = 0
+    lastTrailStepAt = 0
     const active = new Set<HTMLElement>([...hoveredSet, ...litSet, ...rimStates.keys()])
     for (const element of active) {
       resetLightIntensity(element)
@@ -750,6 +1094,31 @@ export function usePointerLight(
       const sheen = Math.round(snap.sheen * factor * 10) / 10
       const opacity = Math.round(snap.opacity * factor * 100) / 100
       const bleedMix = Math.round(snap.bleedMix * factor)
+
+      const rig = resolveRig(element)
+      if (rig) {
+        const rimOpacity = String(Math.round(opacity * rig.rimOpacityScale * 1000) / 1000)
+        const haloOpacity = String(Math.round(opacity * rig.haloOpacityScale * 1000) / 1000)
+        const sheenOpacity = String(Math.round(soft * rig.sheenOpacityScale * 1000) / 1000)
+        if (rig.rimSpot) rig.rimSpot.style.opacity = rimOpacity
+        if (rig.haloSpot) rig.haloSpot.style.opacity = haloOpacity
+        if (rig.sheenLayer) rig.sheenLayer.style.opacity = sheenOpacity
+        if (snap.bleedMix > 0) writeRigBleed(rig, undefined, bleedMix)
+        const prev = lastWritten.get(element) ?? {}
+        lastWritten.set(element, {
+          ...prev,
+          soft,
+          alpha,
+          mid,
+          sheen,
+          opacity,
+          bleedMix,
+          rimOpacity,
+          haloOpacity,
+          sheenOpacity,
+        })
+        continue
+      }
 
       element.style.setProperty('--akari-light-soft', `${soft}`)
       element.style.setProperty('--akari-light-alpha', `${alpha}%`)
@@ -796,24 +1165,31 @@ export function usePointerLight(
 
   function rebuildTracked(): void {
     const nextTracked = new Set<HTMLElement>()
-    const inScope = (element: HTMLElement): boolean =>
-      element === attached ||
-      (element.parentElement?.closest(`[${LIGHT_SCOPE_ATTRIBUTE}]`) ?? null) === attached
 
     if (attached) {
       if (attached.matches(selector)) {
         nextTracked.add(attached)
       }
       for (const element of attached.querySelectorAll<HTMLElement>(selector)) {
-        if (inScope(element)) {
+        if (isInScope(element)) {
           nextTracked.add(element)
         }
       }
     }
 
+    const io = attached ? ensureIntersectionObserver() : null
+    let changed = false
+
     const previous = new Set<HTMLElement>([...tracked, ...litSet, ...hoveredSet])
     for (const element of previous) {
       if (!nextTracked.has(element)) {
+        if (tracked.delete(element)) {
+          changed = true
+          io?.unobserve(element)
+        }
+        nearViewport.delete(element)
+        rectCache.delete(element)
+        colorCache.delete(element)
         cancelDecayFor(element)
         litSet.delete(element)
         hoveredSet.delete(element)
@@ -821,22 +1197,38 @@ export function usePointerLight(
       }
     }
 
-    tracked.clear()
     for (const element of nextTracked) {
-      tracked.add(element)
+      if (!tracked.has(element)) {
+        tracked.add(element)
+        changed = true
+        if (io) {
+          nearViewport.add(element)
+          io.observe(element)
+        }
+      }
     }
-    rectCache.clear()
-    colorCache.clear()
-    rectsDirty = true
+
+    if (changed) {
+      rectsDirty = true
+    }
   }
 
   function detachObservers(): void {
+    rebuildScheduled = false
+    rebuildDeferred = false
     mutationObserver?.disconnect()
     mutationObserver = null
     rootObserver?.disconnect()
     rootObserver = null
     resizeObserver?.disconnect()
     resizeObserver = null
+    if (resizeDebounceTimer !== undefined) {
+      clearTimeout(resizeDebounceTimer)
+      resizeDebounceTimer = undefined
+    }
+    intersectionObserver?.disconnect()
+    intersectionObserver = null
+    nearViewport.clear()
   }
 
   function nodeAffectsTracked(node: Node): boolean {
@@ -861,8 +1253,38 @@ export function usePointerLight(
     return false
   }
 
+  function attributeMutationAffectsTracked(record: MutationRecord): boolean {
+    const attr = record.attributeName
+    if (
+      attr === 'data-akari-energy' ||
+      attr === 'data-akari-energy-m3e' ||
+      attr === LIGHT_SCOPE_ATTRIBUTE
+    ) {
+      return true
+    }
+    if (!(record.target instanceof HTMLElement)) return false
+    const el = record.target
+    const wasTracked = tracked.has(el)
+    const nowTracked = el.matches(selector) && isInScope(el)
+    if (wasTracked !== nowTracked) return true
+    if (attr === 'class' && ancestorClasses.size > 0) {
+      if (classStringContainsAny(record.oldValue, ancestorClasses)) return true
+      for (const cls of ancestorClasses) {
+        if (el.classList.contains(cls)) return true
+      }
+    }
+    return false
+  }
+
   function attachObservers(element: HTMLElement): void {
     detachObservers()
+    const io = ensureIntersectionObserver()
+    if (io) {
+      for (const trackedEl of tracked) {
+        nearViewport.add(trackedEl)
+        io.observe(trackedEl)
+      }
+    }
     if (typeof MutationObserver !== 'undefined') {
       const simpleAttr = /^\[([a-zA-Z0-9_-]+)\]$/.exec(selector.trim())?.[1]
       const watchClass = selector.includes('.')
@@ -871,6 +1293,7 @@ export function usePointerLight(
         : [
             ...(watchClass ? ['class'] : []),
             'data-akari-lit',
+            'data-akari-lit-mode',
             'data-akari-energy',
             'data-akari-energy-m3e',
             'disabled',
@@ -878,21 +1301,28 @@ export function usePointerLight(
             LIGHT_SCOPE_ATTRIBUTE,
           ]
       mutationObserver = new MutationObserver((records) => {
+        if (isLightSuppressed()) {
+          rebuildDeferred = true
+          return
+        }
         for (const record of records) {
           if (record.type === 'attributes') {
-            rebuildTracked()
-            return
+            if (attributeMutationAffectsTracked(record)) {
+              scheduleRebuild()
+              return
+            }
+            continue
           }
           if (record.type === 'childList') {
             for (const added of record.addedNodes) {
               if (nodeAffectsTracked(added)) {
-                rebuildTracked()
+                scheduleRebuild()
                 return
               }
             }
             for (const removed of record.removedNodes) {
               if (nodeAffectsTracked(removed)) {
-                rebuildTracked()
+                scheduleRebuild()
                 return
               }
             }
@@ -904,8 +1334,10 @@ export function usePointerLight(
         childList: true,
         attributes: true,
         attributeFilter,
+        attributeOldValue: watchClass,
       })
       if (typeof document !== 'undefined') {
+        lastRootDark = document.documentElement.classList.contains('dark')
         rootObserver = new MutationObserver((records) => {
           let colorDirty = false
           let settleDirty = false
@@ -913,6 +1345,12 @@ export function usePointerLight(
             const attr = record.attributeName
             if (attr === VT_CAPTURING_ATTRIBUTE || attr === LIGHT_SETTLE_ATTRIBUTE) {
               settleDirty = true
+            } else if (attr === 'class') {
+              const isDark = document.documentElement.classList.contains('dark')
+              if (isDark !== lastRootDark) {
+                lastRootDark = isDark
+                colorDirty = true
+              }
             } else {
               colorDirty = true
             }
@@ -935,17 +1373,41 @@ export function usePointerLight(
       }
     }
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => {
-        markRectsDirty()
+      let lastRootWidth = element.clientWidth
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        const nextWidth =
+          entry?.borderBoxSize?.[0]?.inlineSize ??
+          entry?.contentRect?.width ??
+          element.clientWidth
+        if (Math.abs(nextWidth - lastRootWidth) > 0.5) {
+          lastRootWidth = nextWidth
+          if (resizeDebounceTimer !== undefined) {
+            clearTimeout(resizeDebounceTimer)
+            resizeDebounceTimer = undefined
+          }
+          markRectsDirty()
+          return
+        }
+        if (resizeDebounceTimer !== undefined) {
+          clearTimeout(resizeDebounceTimer)
+        }
+        resizeDebounceTimer = setTimeout(() => {
+          resizeDebounceTimer = undefined
+          markRectsDirty()
+        }, 100)
       })
       resizeObserver.observe(element)
     }
   }
 
   function refreshRects(now: number): void {
-    for (const element of tracked) {
+    const activeSet = intersectionObserver ? nearViewport : tracked
+    for (const element of activeSet) {
       if (!element.isConnected) {
         tracked.delete(element)
+        nearViewport.delete(element)
+        intersectionObserver?.unobserve(element)
         rectCache.delete(element)
         const wasLit = litSet.delete(element)
         const wasHovered = hoveredSet.delete(element)
@@ -966,29 +1428,60 @@ export function usePointerLight(
     const { target, x, y } = pointer
     const gain = settleGain
 
-    const ancestors = new Map<HTMLElement, number>()
-    let rank = 0
-    for (
-      let element = target.closest<HTMLElement>(selector);
-      element;
-      element = element.parentElement?.closest<HTMLElement>(selector) ?? null
-    ) {
-      if (!ancestors.has(element)) {
-        ancestors.set(element, rank)
-        rank += 1
-      }
-      if (!tracked.has(element)) {
-        tracked.add(element)
-        rectsDirty = true
-      }
-    }
-
     const now =
       typeof frameNow === 'number' && Number.isFinite(frameNow)
         ? frameNow
         : typeof performance !== 'undefined'
           ? performance.now()
           : Date.now()
+
+    if (
+      pointerSpeed > FAST_SWEEP_SPEED_PX_S &&
+      gain >= 1 &&
+      lastApplyAt > 0 &&
+      now - lastApplyAt > 0 &&
+      now - lastApplyAt < FAST_FRAME_MIN_INTERVAL_MS
+    ) {
+      if (typeof requestAnimationFrame === 'function') {
+        frame = requestAnimationFrame(apply)
+      }
+      return
+    }
+    lastApplyAt = now
+
+    if (rebuildScheduled || rebuildDeferred) {
+      rebuildScheduled = false
+      rebuildDeferred = false
+      if (attached) rebuildTracked()
+    }
+
+    const ancestors = new Map<HTMLElement, number>()
+    let rank = 0
+    let walkNode: HTMLElement | null =
+      target instanceof HTMLElement ? target : target.parentElement
+    while (walkNode) {
+      if (
+        tracked.has(walkNode) ||
+        ((tracked.size === 0 || walkNode.hasAttribute('data-akari-lit')) &&
+          walkNode.matches(selector))
+      ) {
+        if (!ancestors.has(walkNode)) {
+          ancestors.set(walkNode, rank)
+          rank += 1
+        }
+        if (!tracked.has(walkNode)) {
+          tracked.add(walkNode)
+          if (intersectionObserver) {
+            nearViewport.add(walkNode)
+            intersectionObserver.observe(walkNode)
+          }
+          rectsDirty = true
+        }
+      }
+      if (walkNode === attached) break
+      walkNode = walkNode.parentElement
+    }
+
     if (rectsDirty || now - lastRectReadAt > RECT_CACHE_MAX_AGE_MS) {
       refreshRects(now)
     }
@@ -1040,6 +1533,7 @@ export function usePointerLight(
       rawEdge: number
       soft: number
       emit: number
+      softOnly: boolean
       color: OklabColor | null
     }
 
@@ -1047,11 +1541,15 @@ export function usePointerLight(
     let totalEdge = 0
 
     // Pass 1: Evaluate world-space soft field and perimeter rim candidates.
-    for (const element of tracked) {
+    const evalSet = intersectionObserver
+      ? new Set<HTMLElement>([...nearViewport, ...ancestors.keys()])
+      : tracked
+    for (const element of evalSet) {
       let box = rectCache.get(element)
       if (!box) {
         if (!element.isConnected) {
           tracked.delete(element)
+          nearViewport.delete(element)
           continue
         }
         box = element.getBoundingClientRect()
@@ -1082,8 +1580,8 @@ export function usePointerLight(
 
       const rawLx = x - box.left
       const rawLy = y - box.top
-      const lx = Math.round(rawLx * 2) / 2
-      const ly = Math.round(rawLy * 2) / 2
+      const lx = Math.round(rawLx)
+      const ly = Math.round(rawLy)
 
       // World-space continuous soft glow field (no ancestor attenuation or flux split).
       let soft: number
@@ -1112,7 +1610,8 @@ export function usePointerLight(
         Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) +
         Math.min(Math.max(qx, qy), 0) -
         rCorner
-      const inDepth = outDist > 0 ? 0 : Math.max(0, -sdf)
+      const roundedOutDist = sdf > 0 ? sdf : 0
+      const inDepth = sdf < 0 ? -sdf : 0
 
       // Keep projected edge-x/y populated for contour-snapped callers.
       const rNav = Math.min(68, W * 0.46, H * 0.46)
@@ -1123,11 +1622,11 @@ export function usePointerLight(
       const vLen = Math.hypot(vx, vy)
 
       let rawEdge = 0
-      if (outDist <= outerReach) {
+      if (roundedOutDist <= outerReach) {
         const norm =
-          outDist > 0
+          roundedOutDist > 0
             ? outerReach > 0
-              ? outDist / outerReach
+              ? roundedOutDist / outerReach
               : 1
             : innerReach > 0
               ? inDepth / innerReach
@@ -1139,21 +1638,26 @@ export function usePointerLight(
       }
 
       if (soft <= 0.004 && rawEdge <= 0.004) {
-        const prev = lastWritten.get(element) ?? {}
-        if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
-        if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
-        lastWritten.set(element, { ...prev, x: lx, y: ly })
+        if (isAncestor && softRadiusPx === 0 && proximityPx === 0) {
+          const prev = lastWritten.get(element) ?? {}
+          if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
+          if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
+          lastWritten.set(element, { ...prev, x: lx, y: ly })
+        }
         continue
       }
 
+      const softOnly = isSoftOnlyElement(element)
       const bleedReach = Math.min(112, Math.max(48, Math.round(minAxis * 1.25)))
       let emit = 0
-      if (outDist === 0) {
-        emit = 1
-      } else if (outDist < bleedReach) {
-        const bu = outDist / bleedReach
-        const bc = 1 - bu * bu
-        emit = bc * bc
+      if (!softOnly) {
+        if (outDist === 0) {
+          emit = 1
+        } else if (outDist < bleedReach) {
+          const bu = outDist / bleedReach
+          const bc = 1 - bu * bu
+          emit = bc * bc
+        }
       }
 
       candidates.push({
@@ -1173,10 +1677,33 @@ export function usePointerLight(
         rawEdge,
         soft,
         emit,
-        color: resolveCandidateColor(element, now),
+        softOnly,
+        color:
+          softOnly && !element.style.getPropertyValue('--akari-energy-source')
+            ? null
+            : resolveCandidateColor(element, now),
       })
-      if (rawEdge > 0.004) {
-        totalEdge += rawEdge
+    }
+
+    // Pass 1b: Exclude ancestor containers from stealing rim flux from active descendants.
+    const ancestorActive = new Set<HTMLElement>()
+    for (const outer of candidates) {
+      if (outer.softOnly || outer.rawEdge <= 0.004) continue
+      for (const inner of candidates) {
+        if (inner === outer || inner.softOnly || inner.rawEdge <= 0.004) continue
+        if (outer.element.contains(inner.element)) {
+          ancestorActive.add(outer.element)
+          break
+        }
+      }
+    }
+    for (const candidate of candidates) {
+      if (
+        !candidate.softOnly &&
+        candidate.rawEdge > 0.004 &&
+        !ancestorActive.has(candidate.element)
+      ) {
+        totalEdge += candidate.rawEdge
       }
     }
 
@@ -1234,66 +1761,182 @@ export function usePointerLight(
     }
 
     for (const candidate of candidates) {
-      const { element, lx, ly, rawLx, rawLy, W, H, rx, ry, rCorner, vx, vy, vLen, rawEdge } =
+      const { element, lx, ly, rawLx, rawLy, W, H, rx, ry, rCorner, vx, vy, vLen, rawEdge, softOnly } =
         candidate
       const soft = Math.round(candidate.soft * gain * 100) / 100
       const prev = lastWritten.get(element) ?? {}
       const style = element.style
+      const edgeEased = rawEdge * (softOnly || ancestorActive.has(element) ? 1 : edgeScale) * gain
 
-      if (prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
-      if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
+      if (softOnly) {
+        handledRim.add(element)
+        const wasHovered = hoveredSet.has(element)
+        let nextX = prev.x
+        let nextY = prev.y
+        let nextSoft = prev.soft
+        let nextSoftWriteAt = prev.lastSoftWriteAt
 
-      const edgeEased = rawEdge * edgeScale * gain
-
-      // Blend adjacent surfaces' distinct OKLab colors across narrow gaps with zero extra CSS layers.
-      let bleedMix = 0
-      let bleed = prev.bleed
-      const selfColor = candidate.color
-      if (selfColor && candidates.length > 1 && (soft > 0.004 || edgeEased > 0.004)) {
-        let wOther = 0
-        let lSum = 0
-        let aSum = 0
-        let bSum = 0
-        for (const other of candidates) {
-          if (other === candidate || other.emit <= 0.005 || !other.color) continue
-          const diff = Math.hypot(
-            other.color.L - selfColor.L,
-            other.color.a - selfColor.a,
-            other.color.b - selfColor.b,
-          )
-          if (diff < 0.015) continue
-          wOther += other.emit
-          lSum += other.emit * other.color.L
-          aSum += other.emit * other.color.a
-          bSum += other.emit * other.color.b
+        if (soft > 0.004) {
+          const skipSteady =
+            wasHovered &&
+            gain >= 1 &&
+            prev.lastSoftWriteAt !== undefined &&
+            (now - prev.lastSoftWriteAt < SOFT_WRITE_INTERVAL_MS ||
+              (Math.abs(lx - (prev.x ?? -9999)) < 2 &&
+                Math.abs(ly - (prev.y ?? -9999)) < 2 &&
+                Math.abs(soft - (prev.soft ?? -1)) < 0.03))
+          if (!skipSteady) {
+            if (prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
+            if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
+            if (prev.soft !== soft) style.setProperty('--akari-light-soft', `${soft}`)
+            nextX = lx
+            nextY = ly
+            nextSoft = soft
+            nextSoftWriteAt = now
+          }
+          if (!wasHovered) {
+            element.setAttribute(LIT_HOVER_ATTRIBUTE, '')
+          }
+          nextHovered.add(element)
+        } else if (wasHovered) {
+          element.removeAttribute(LIT_HOVER_ATTRIBUTE)
+          style.setProperty('--akari-light-soft', '0')
+          nextSoft = 0
+          nextSoftWriteAt = undefined
         }
-        if (wOther > 0.005) {
-          const ratio = wOther / (Math.max(0.15, candidate.emit) + wOther)
-          bleedMix = Math.round(Math.min(54, ratio * 96) * gain)
-          if (bleedMix > 0) {
-            const lAvg = Math.round((lSum / wOther) * 1000) / 1000
-            const aAvg = Math.round((aSum / wOther) * 1000) / 1000
-            const bAvg = Math.round((bSum / wOther) * 1000) / 1000
-            bleed = `oklab(${lAvg} ${aAvg} ${bAvg})`
+
+        const isActive = edgeEased > 0.004
+        if (isActive) {
+          if (!element.hasAttribute(LIT_ACTIVE_ATTRIBUTE)) {
+            element.setAttribute(LIT_ACTIVE_ATTRIBUTE, '')
+          }
+          nextLit.add(element)
+        } else if (litSet.has(element) || element.hasAttribute(LIT_ACTIVE_ATTRIBUTE)) {
+          element.removeAttribute(LIT_ACTIVE_ATTRIBUTE)
+        }
+
+        lastWritten.set(element, {
+          ...prev,
+          x: nextX,
+          y: nextY,
+          soft: soft > 0.004 ? nextSoft : 0,
+          lastSoftWriteAt: nextSoftWriteAt,
+        })
+        continue
+      }
+
+      const rig = resolveRig(element)
+      let sheenTransform = prev.sheenTransform
+      let sheenOpacity = prev.sheenOpacity
+      let focusMaskPos = prev.focusMaskPos
+      let bleedMix = prev.bleedMix ?? 0
+      let bleed = prev.bleed
+
+      // Skip OKLab bleed calculation and writes during fast sweeps so gradient textures stay cached.
+      const allowBleedUpdate = pointerSpeed <= FAST_SWEEP_SPEED_PX_S
+      if (allowBleedUpdate) {
+        bleedMix = 0
+        const selfColor = candidate.color
+        if (selfColor && candidates.length > 1 && (soft > 0.004 || edgeEased > 0.004)) {
+          let wOther = 0
+          let lSum = 0
+          let aSum = 0
+          let bSum = 0
+          for (const other of candidates) {
+            if (other === candidate || other.emit <= 0.005 || !other.color) continue
+            const diff = Math.hypot(
+              other.color.L - selfColor.L,
+              other.color.a - selfColor.a,
+              other.color.b - selfColor.b,
+            )
+            if (diff < 0.015) continue
+            wOther += other.emit
+            lSum += other.emit * other.color.L
+            aSum += other.emit * other.color.a
+            bSum += other.emit * other.color.b
+          }
+          if (wOther > 0.005) {
+            const ratio = wOther / (Math.max(0.15, candidate.emit) + wOther)
+            const rawBleedMix = Math.min(54, ratio * 96) * gain
+            bleedMix =
+              rawBleedMix >= 2 ? Math.min(54, Math.max(4, Math.round(rawBleedMix / 4) * 4)) : 0
+            if (bleedMix > 0) {
+              const lAvg = Math.round((lSum / wOther) * 100) / 100
+              const aAvg = Math.round((aSum / wOther) * 100) / 100
+              const bAvg = Math.round((bSum / wOther) * 100) / 100
+              bleed = `oklab(${lAvg} ${aAvg} ${bAvg})`
+            }
           }
         }
       }
-      if (bleedMix > 0 && bleed) {
-        if (prev.bleed !== bleed) style.setProperty('--akari-light-bleed', bleed)
-        if (prev.bleedMix !== bleedMix) style.setProperty('--akari-light-bleed-mix', `${bleedMix}%`)
-      } else if ((prev.bleedMix ?? 0) !== 0) {
-        style.setProperty('--akari-light-bleed-mix', '0%')
-      }
 
-      if (soft > 0.004) {
-        if (prev.soft !== soft) style.setProperty('--akari-light-soft', `${soft}`)
-        if (!hoveredSet.has(element)) {
-          element.setAttribute(LIT_HOVER_ATTRIBUTE, '')
+      if (rig) {
+        if (allowBleedUpdate) {
+          if (bleedMix > 0 && bleed) {
+            if (prev.bleed !== bleed || prev.bleedMix !== bleedMix) {
+              writeRigBleed(rig, bleed, bleedMix)
+            }
+          } else if ((prev.bleedMix ?? 0) !== 0) {
+            writeRigBleed(rig, undefined, 0)
+          }
         }
-        nextHovered.add(element)
-      } else if (hoveredSet.has(element)) {
-        element.removeAttribute(LIT_HOVER_ATTRIBUTE)
-        style.setProperty('--akari-light-soft', '0')
+
+        if (soft > 0.004) {
+          if (rig.sheenSpot) {
+            sheenTransform = `translate3d(${lx - 80}px,${ly - 80}px,0) scale(${rig.sheenScale})`
+            if (prev.sheenTransform !== sheenTransform) {
+              rig.sheenSpot.style.transform = sheenTransform
+            }
+          }
+          if (rig.sheenLayer) {
+            sheenOpacity = String(Math.round(soft * rig.sheenOpacityScale * 1000) / 1000)
+            if (prev.sheenOpacity !== sheenOpacity) {
+              rig.sheenLayer.style.opacity = sheenOpacity
+            }
+          }
+          if (rig.focus) {
+            focusMaskPos = `${lx - 200}px ${ly - 200}px`
+            if (prev.focusMaskPos !== focusMaskPos) {
+              rig.focus.style.maskPosition = focusMaskPos
+              rig.focus.style.webkitMaskPosition = focusMaskPos
+            }
+          }
+          if (!hoveredSet.has(element)) {
+            element.setAttribute(LIT_HOVER_ATTRIBUTE, '')
+          }
+          nextHovered.add(element)
+        } else if (hoveredSet.has(element)) {
+          element.removeAttribute(LIT_HOVER_ATTRIBUTE)
+          sheenOpacity = '0'
+          if (rig.sheenLayer && prev.sheenOpacity !== '0') {
+            rig.sheenLayer.style.opacity = '0'
+          }
+        }
+      } else {
+        if (prev.x !== lx) style.setProperty('--akari-light-x', `${lx}px`)
+        if (prev.y !== ly) style.setProperty('--akari-light-y', `${ly}px`)
+
+        if (allowBleedUpdate) {
+          if (bleedMix > 0 && bleed) {
+            if (prev.bleed !== bleed) style.setProperty('--akari-light-bleed', bleed)
+            if (prev.bleedMix !== bleedMix) {
+              style.setProperty('--akari-light-bleed-mix', `${bleedMix}%`)
+            }
+          } else if ((prev.bleedMix ?? 0) !== 0) {
+            style.setProperty('--akari-light-bleed-mix', '0%')
+          }
+        }
+
+        if (soft > 0.004) {
+          if (prev.soft !== soft) style.setProperty('--akari-light-soft', `${soft}`)
+          if (!hoveredSet.has(element)) {
+            element.setAttribute(LIT_HOVER_ATTRIBUTE, '')
+          }
+          nextHovered.add(element)
+        } else if (hoveredSet.has(element)) {
+          element.removeAttribute(LIT_HOVER_ATTRIBUTE)
+          style.setProperty('--akari-light-soft', '0')
+        }
       }
 
       lastWritten.set(element, {
@@ -1303,14 +1946,17 @@ export function usePointerLight(
         soft: soft > 0.004 ? soft : 0,
         bleed,
         bleedMix,
+        sheenTransform,
+        sheenOpacity,
+        focusMaskPos,
       })
 
       const nx = vLen > 1e-4 ? vx / vLen : 0
       const ny = vLen > 1e-4 ? vy / vLen : -1
       const cxCard = Math.min(Math.max(rawLx, rCorner), W - rCorner)
       const cyCard = Math.min(Math.max(rawLy, rCorner), H - rCorner)
-      const ex = Math.round((cxCard + nx * rCorner) * 2) / 2
-      const ey = Math.round((cyCard + ny * rCorner) * 2) / 2
+      const ex = Math.round(cxCard + nx * rCorner)
+      const ey = Math.round(cyCard + ny * rCorner)
       const active = applyRimTransition(
         element,
         edgeEased > 0.004 ? edgeEased : 0,
@@ -1329,18 +1975,19 @@ export function usePointerLight(
     for (const element of litSet) {
       if (handledRim.has(element)) continue
       const state = rimStates.get(element)
-      const box = rectCache.get(element)
-      if (box) {
-        const prev = lastWritten.get(element) ?? {}
-        const lx = Math.round((x - box.left) * 2) / 2
-        const ly = Math.round((y - box.top) * 2) / 2
-        if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
-        if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
-        lastWritten.set(element, { ...prev, x: lx, y: ly })
-      }
       if (!state) {
         resetRimIntensity(element)
         continue
+      }
+      const box = rectCache.get(element)
+      const rig = resolveRig(element)
+      if (box && !rig) {
+        const prev = lastWritten.get(element) ?? {}
+        const lx = Math.round(x - box.left)
+        const ly = Math.round(y - box.top)
+        if (prev.x !== lx) element.style.setProperty('--akari-light-x', `${lx}px`)
+        if (prev.y !== ly) element.style.setProperty('--akari-light-y', `${ly}px`)
+        lastWritten.set(element, { ...prev, x: lx, y: ly })
       }
       const active = applyRimTransition(
         element,
@@ -1357,14 +2004,47 @@ export function usePointerLight(
       }
     }
 
+    let decaying: Array<{ element: HTMLElement; value: number }> | null = null
+    for (const [el, st] of rimStates) {
+      if (st.target <= 0.004 && st.trailFast > 0) {
+        if (!decaying) decaying = []
+        decaying.push({ element: el, value: st.value })
+      }
+    }
+    if (decaying && decaying.length > MAX_CONCURRENT_DECAYING_TRAILS) {
+      decaying.sort((a, b) => a.value - b.value)
+      const excess = decaying.length - MAX_CONCURRENT_DECAYING_TRAILS
+      for (let i = 0; i < excess; i += 1) {
+        const victim = decaying[i]!.element
+        resetRimIntensity(victim)
+        nextLit.delete(victim)
+      }
+    }
+
     for (const element of hoveredSet) {
       if (!nextHovered.has(element)) {
         if (nextLit.has(element)) {
           element.removeAttribute(LIT_HOVER_ATTRIBUTE)
-          element.style.setProperty('--akari-light-soft', '0')
-          element.style.setProperty('--akari-light-bleed-mix', '0%')
+          const rig = resolveRig(element)
           const prev = lastWritten.get(element) ?? {}
-          lastWritten.set(element, { ...prev, soft: 0, bleedMix: 0 })
+          if (rig) {
+            if (rig.sheenLayer && prev.sheenOpacity !== '0') {
+              rig.sheenLayer.style.opacity = '0'
+            }
+            if ((prev.bleedMix ?? 0) !== 0 && pointerSpeed <= FAST_SWEEP_SPEED_PX_S) {
+              writeRigBleed(rig, undefined, 0)
+            }
+            lastWritten.set(element, {
+              ...prev,
+              soft: 0,
+              sheenOpacity: '0',
+              bleedMix: pointerSpeed <= FAST_SWEEP_SPEED_PX_S ? 0 : prev.bleedMix,
+            })
+          } else {
+            element.style.setProperty('--akari-light-soft', '0')
+            element.style.setProperty('--akari-light-bleed-mix', '0%')
+            lastWritten.set(element, { ...prev, soft: 0, bleedMix: 0 })
+          }
         } else {
           resetLightIntensity(element)
         }

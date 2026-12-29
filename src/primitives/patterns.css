@@ -21,30 +21,110 @@
 [data-akari-pattern='dots'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='18'%20height='18'%3E%3Ccircle%20cx='9'%20cy='9'%20r='1.25'/%3E%3C/svg%3E");
   --akari-pattern-size: 18px;
+  --akari-pattern-size-x: 18px;
+  --akari-pattern-size-y: 18px;
+}
+
+[data-akari-pattern='dots'] [data-akari-pattern-layer],
+[data-akari-pattern='dots'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='18'%20height='18'%3E%3Ccircle%20cx='9'%20cy='9'%20r='1.25'%20fill='%231d1b20'/%3E%3C/svg%3E");
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='dots']
+  [data-akari-pattern-layer],
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='dots']
+  [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='18'%20height='18'%3E%3Ccircle%20cx='9'%20cy='9'%20r='1.25'%20fill='%23e6e0e9'/%3E%3C/svg%3E");
 }
 
 [data-akari-pattern='grid'] [data-akari-pattern-layer],
 [data-akari-pattern='grid'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%20fill='none'%20stroke='black'%3E%3Cpath%20d='M0%20.5H24M.5%200V24'/%3E%3C/svg%3E");
   --akari-pattern-size: 24px;
+  --akari-pattern-size-x: 24px;
+  --akari-pattern-size-y: 24px;
+}
+
+[data-akari-pattern='grid'] [data-akari-pattern-layer],
+[data-akari-pattern='grid'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%20fill='none'%20stroke='%231d1b20'%3E%3Cpath%20d='M0%20.5H24M.5%200V24'/%3E%3C/svg%3E");
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='grid']
+  [data-akari-pattern-layer],
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='grid']
+  [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%20fill='none'%20stroke='%23e6e0e9'%3E%3Cpath%20d='M0%20.5H24M.5%200V24'/%3E%3C/svg%3E");
 }
 
 [data-akari-pattern='plus'] [data-akari-pattern-layer],
 [data-akari-pattern='plus'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='28'%20height='28'%20fill='none'%20stroke='black'%20stroke-linecap='round'%3E%3Cpath%20d='M14%2010v8M10%2014h8'/%3E%3C/svg%3E");
   --akari-pattern-size: 28px;
+  --akari-pattern-size-x: 28px;
+  --akari-pattern-size-y: 28px;
+}
+
+[data-akari-pattern='plus'] [data-akari-pattern-layer],
+[data-akari-pattern='plus'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='28'%20height='28'%20fill='none'%20stroke='%231d1b20'%20stroke-linecap='round'%3E%3Cpath%20d='M14%2010v8M10%2014h8'/%3E%3C/svg%3E");
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='plus']
+  [data-akari-pattern-layer],
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='plus']
+  [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='28'%20height='28'%20fill='none'%20stroke='%23e6e0e9'%20stroke-linecap='round'%3E%3Cpath%20d='M14%2010v8M10%2014h8'/%3E%3C/svg%3E");
 }
 
 [data-akari-pattern='diagonal'] [data-akari-pattern-layer],
 [data-akari-pattern='diagonal'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='14'%20height='14'%20fill='none'%20stroke='black'%3E%3Cpath%20d='M-1%2015%2015-1M-1%201l2-2M13%2015l2-2'/%3E%3C/svg%3E");
   --akari-pattern-size: 14px;
+  --akari-pattern-size-x: 14px;
+  --akari-pattern-size-y: 14px;
+}
+
+[data-akari-pattern='diagonal'] [data-akari-pattern-layer],
+[data-akari-pattern='diagonal'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='14'%20height='14'%20fill='none'%20stroke='%231d1b20'%3E%3Cpath%20d='M-1%2015%2015-1M-1%201l2-2M13%2015l2-2'/%3E%3C/svg%3E");
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='diagonal']
+  [data-akari-pattern-layer],
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='diagonal']
+  [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='14'%20height='14'%20fill='none'%20stroke='%23e6e0e9'%3E%3Cpath%20d='M-1%2015%2015-1M-1%201l2-2M13%2015l2-2'/%3E%3C/svg%3E");
 }
 
 [data-akari-pattern='waves'] [data-akari-pattern-layer],
 [data-akari-pattern='waves'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-pattern-tile: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='16'%20fill='none'%20stroke='black'%20stroke-linecap='round'%3E%3Cpath%20d='M0%208q4-5%208%200t8%200%208%200%208%200'/%3E%3C/svg%3E");
   --akari-pattern-size: 32px 16px;
+  --akari-pattern-size-x: 32px;
+  --akari-pattern-size-y: 16px;
+}
+
+[data-akari-pattern='waves'] [data-akari-pattern-layer],
+[data-akari-pattern='waves'] [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='16'%20fill='none'%20stroke='%231d1b20'%20stroke-linecap='round'%3E%3Cpath%20d='M0%208q4-5%208%200t8%200%208%200%208%200'/%3E%3C/svg%3E");
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='waves']
+  [data-akari-pattern-layer],
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-pattern='waves']
+  [data-akari-lit]:not([data-akari-lit='custom'])::before {
+  --akari-pattern-bg: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='16'%20fill='none'%20stroke='%23e6e0e9'%20stroke-linecap='round'%3E%3Cpath%20d='M0%208q4-5%208%200t8%200%208%200%208%200'/%3E%3C/svg%3E");
 }
 
 /* The strength of the light on a pattern, eased as it comes and goes. */
@@ -89,36 +169,20 @@
   pointer-events: none;
 }
 
-/* The pattern layer: tile masked by corner falloff and pointer spotlight. */
+/* The pattern layer: static corner falloff at rest; fixed 400×400 mask-position spotlight on hover. */
 [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom'])::before {
   --akari-spot: 0;
-  background-color: var(--md-sys-color-on-surface, #1d1b20);
-  -webkit-mask-image:
-    var(--akari-pattern-tile),
-    var(--_corner),
-    var(--_spot);
-  mask-image:
-    var(--akari-pattern-tile),
-    var(--_corner),
-    var(--_spot);
-  -webkit-mask-size: var(--akari-pattern-size), 100% 100%, 100% 100%;
-  mask-size: var(--akari-pattern-size), 100% 100%, 100% 100%;
-  -webkit-mask-repeat: repeat, no-repeat, no-repeat;
-  mask-repeat: repeat, no-repeat, no-repeat;
-  -webkit-mask-composite: source-in, source-over, source-over;
-  mask-composite: intersect, add, add;
+  background-image: var(--akari-pattern-bg, var(--akari-pattern-tile));
+  background-size: var(--akari-pattern-size);
+  background-repeat: repeat;
+  mask-image: var(--_corner);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mask-position: 0 0;
   --_corner: radial-gradient(
     circle at 100% 0%,
     rgb(0 0 0 / 0.06),
     transparent 70%
-  );
-  --_spot: radial-gradient(
-    circle 200px at var(--akari-light-x) var(--akari-light-y),
-    rgb(0 0 0 / calc(var(--akari-pattern-spot) * var(--akari-spot))) 0%,
-    rgb(0 0 0 / calc(var(--akari-pattern-spot) * 0.7 * var(--akari-spot))) 25%,
-    rgb(0 0 0 / calc(var(--akari-pattern-spot) * 0.35 * var(--akari-spot))) 55%,
-    rgb(0 0 0 / calc(var(--akari-pattern-spot) * 0.1 * var(--akari-spot))) 80%,
-    transparent 100%
   );
   transition: --akari-spot var(--md-sys-motion-duration-medium-2, 300ms)
     var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
@@ -182,6 +246,23 @@
 /* Lit only under a mouse or pen (`data-akari-hover`, set by `usePointerLight`). */
 :root[data-akari-hover] [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom']):hover::before {
   --akari-spot: 1;
+  --_spot: radial-gradient(
+    circle closest-side,
+    rgb(0 0 0 / var(--akari-pattern-spot)) 0%,
+    rgb(0 0 0 / calc(var(--akari-pattern-spot) * 0.7)) 25%,
+    rgb(0 0 0 / calc(var(--akari-pattern-spot) * 0.35)) 55%,
+    rgb(0 0 0 / calc(var(--akari-pattern-spot) * 0.1)) 80%,
+    transparent 100%
+  );
+  mask-image:
+    var(--_corner),
+    var(--_spot);
+  mask-size: 100% 100%, 400px 400px;
+  mask-repeat: no-repeat, no-repeat;
+  mask-position:
+    0 0,
+    calc(var(--akari-light-x) - 200px) calc(var(--akari-light-y) - 200px);
+  mask-composite: add;
 }
 
 :root[data-akari-hover] [data-akari-pattern] [data-akari-lit]:not([data-akari-lit='custom']):hover::after {

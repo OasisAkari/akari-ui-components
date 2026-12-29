@@ -732,6 +732,11 @@ describe('DownloadCard', () => {
     const lumCard = luminousMount.container.querySelector('.akari-download-card') as HTMLElement
     expect(lumCard.getAttribute('data-type')).toBe('luminous')
     expect(lumCard.hasAttribute('data-akari-energy')).toBe(true)
+    expect(lumCard.hasAttribute('data-akari-energy-composited')).toBe(true)
     expect(lumCard.getAttribute('data-akari-lit')).toBe('custom')
+    expect(lumCard.hasAttribute('data-akari-light-rig')).toBe(true)
+    expect(lumCard.querySelector('[data-akari-light-halo]')).not.toBeNull()
+    expect(lumCard.querySelector('[data-akari-light-rim]')).not.toBeNull()
+    expect(lumCard.querySelector('[data-akari-light-sheen]')).not.toBeNull()
   })
 })

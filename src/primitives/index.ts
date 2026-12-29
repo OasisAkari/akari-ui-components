@@ -4,6 +4,9 @@ import './energy.css'
 import './energy-m3e.css'
 
 export {
+  default as AkariLogo,
+} from './AkariLogo.vue'
+export {
   default as DocHint,
   type DocHintExpandDirection,
   type DocHintKind,

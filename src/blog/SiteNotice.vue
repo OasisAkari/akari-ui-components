@@ -389,7 +389,9 @@ onBeforeUnmount(() => clearRotationTimer(false))
     :data-paused="isPaused ? '' : undefined"
     :data-akari-energy="resolvedType === 'aurora' ? '' : undefined"
     :data-akari-energy-surface="resolvedType === 'aurora' ? 'aurora' : undefined"
+    :data-akari-energy-composited="resolvedType === 'aurora' ? '' : undefined"
     :data-akari-lit="resolvedType === 'aurora' ? 'custom' : undefined"
+    :data-akari-light-rig="resolvedType === 'aurora' ? '' : undefined"
     :data-akari-pattern="effectivePattern ?? undefined"
     role="region"
     :aria-label="t('regionLabel')"
@@ -401,6 +403,37 @@ onBeforeUnmount(() => clearRotationTimer(false))
     @focusin="onFocusIn"
     @focusout="onFocusOut"
   >
+    <span
+      v-if="resolvedType === 'aurora'"
+      class="akari-site-notice__halo"
+      data-akari-halo-shell
+      aria-hidden="true"
+    >
+      <span
+        class="akari-site-notice__halo-spot"
+        data-akari-light-halo
+        data-akari-halo-inset="14"
+      ></span>
+    </span>
+    <span
+      v-if="resolvedType === 'aurora'"
+      class="akari-site-notice__rim"
+      aria-hidden="true"
+    >
+      <span class="akari-site-notice__rim-spot" data-akari-light-rim></span>
+    </span>
+    <span
+      v-if="resolvedType === 'aurora'"
+      class="akari-site-notice__sheen"
+      data-akari-light-sheen-layer
+      aria-hidden="true"
+    >
+      <span
+        class="akari-site-notice__sheen-spot"
+        data-akari-light-sheen
+        data-akari-sheen-scale="4.125"
+      ></span>
+    </span>
     <span class="akari-site-notice__glow" aria-hidden="true"></span>
     <span
       v-if="effectivePattern"
@@ -705,23 +738,32 @@ onBeforeUnmount(() => clearRotationTimer(false))
 /* Variant: aurora (borderless outward aurora energy + cursor 3D emboss) */
 .akari-site-notice--type-aurora {
   --akari-energy-source: var(--_notice-accent);
-  --akari-energy-radius: var(--md-sys-shape-corner-extra-large, 24px);
+  --akari-site-notice-radius: var(--md-sys-shape-corner-extra-large, 24px);
+  --akari-energy-radius: var(--akari-site-notice-radius);
   gap: 14px;
   padding: 14px 16px 14px 18px;
-  border-radius: var(--md-sys-shape-corner-extra-large, 24px);
+  border-radius: var(--akari-site-notice-radius);
   overflow: visible;
 }
 
 .akari-site-notice--type-aurora .akari-site-notice__glow,
 .akari-site-notice--type-aurora .akari-site-notice__pattern {
-  border-radius: inherit;
+  inset: 1.5px;
+  z-index: 0;
+  border-radius: calc(var(--akari-site-notice-radius, 24px) - 1.5px);
 }
 
+.akari-site-notice--type-aurora .akari-site-notice__emblem,
+.akari-site-notice--type-aurora .akari-site-notice__morph,
+.akari-site-notice--type-aurora .akari-site-notice__trailing {
+  position: relative;
+  z-index: 1;
+}
+
+/* Static ambient glow under aurora; compositor __sheen handles cursor tracking with zero repaints */
 .akari-site-notice--type-aurora .akari-site-notice__glow {
-  --akari-light-x: inherit;
-  --akari-light-y: inherit;
   background: radial-gradient(
-    circle 420px at var(--akari-light-x, 16%) var(--akari-light-y, 50%),
+    circle 420px at 16% 50%,
     color-mix(in oklab, var(--akari-energy-shift) 8%, transparent) 0%,
     color-mix(in oklab, var(--akari-energy-shift) 6.5%, transparent) 28%,
     color-mix(in oklab, var(--akari-energy-spark) 3.5%, transparent) 56%,
@@ -729,10 +771,230 @@ onBeforeUnmount(() => clearRotationTimer(false))
     transparent 100%
   );
   opacity: 0.45;
+  transition: opacity var(--md-sys-motion-spring-default-effects, 220ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 :root[data-akari-hover] .akari-site-notice--type-aurora:hover .akari-site-notice__glow {
   opacity: 0.85;
+}
+
+/* Exact 8-gradient concentric SDF outward halo (zero mask-composite, zero filter: blur). */
+.akari-site-notice__halo {
+  --_hr: var(--akari-site-notice-radius, 24px);
+}
+
+.akari-site-notice__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  transform: translate3d(
+      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 14px - 52px),
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 14px - 52px),
+      0
+    )
+    scale(calc(var(--akari-light-sx, 1) * 2.8), calc(var(--akari-light-sy, 1) * 2.8));
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-site-notice--type-aurora
+  .akari-site-notice__halo-spot {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-shift) 35%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-spark) 18%, transparent) 50%,
+    color-mix(in oklab, var(--akari-energy-base) 6%, transparent) 76%,
+    transparent 100%
+  );
+}
+
+.akari-site-notice__sheen {
+  position: absolute;
+  inset: 1.5px;
+  z-index: 0;
+  border-radius: calc(var(--akari-site-notice-radius, 24px) - 1.5px);
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.akari-site-notice__sheen-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  transform: translate3d(
+      calc(var(--akari-light-x, -999px) - 80px),
+      calc(var(--akari-light-y, -999px) - 80px),
+      0
+    )
+    scale(4.125);
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 7.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 6.0%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 3.5%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.3%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-site-notice--type-aurora
+  .akari-site-notice__sheen-spot {
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, var(--_lit-shift) 9.2%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-shift) 7.6%, transparent) 28%,
+    color-mix(in oklab, var(--_lit-spark) 4.4%, transparent) 56%,
+    color-mix(in oklab, var(--akari-energy-base) 1.6%, transparent) 80%,
+    transparent 100%
+  );
+}
+
+.akari-site-notice__rim {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 74%, transparent) 0%,
+    color-mix(in oklab, #ffffff 20%, transparent) 42%,
+    color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-site-notice--type-aurora
+  .akari-site-notice__rim {
+  background: linear-gradient(
+    175deg,
+    color-mix(in oklab, #ffffff 16%, transparent) 0%,
+    color-mix(in oklab, #ffffff 4%, transparent) 42%,
+    color-mix(in oklab, #000000 24%, transparent) 100%
+  );
+}
+
+.akari-site-notice__rim-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 54%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    var(--_lit-shift)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  transform: translate3d(
+      calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) - 52px),
+      calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) - 52px),
+      0
+    )
+    scale(calc(var(--akari-light-sx, 1) * 3), calc(var(--akari-light-sy, 1) * 3));
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-bevel-shoulder) 34%, transparent) 22%,
+    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 48%,
+    color-mix(in oklab, var(--_lit-spark) 10%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+.akari-site-notice--type-aurora[data-akari-lit-hover] > .akari-site-notice__sheen {
+  visibility: visible;
+}
+
+.akari-site-notice--type-aurora[data-akari-lit-active] > .akari-site-notice__halo {
+  visibility: visible;
+}
+
+.akari-site-notice--type-aurora[data-akari-lit-active] > .akari-site-notice__rim > .akari-site-notice__rim-spot {
+  visibility: visible;
+}
+
+[data-akari-vt-capturing] .akari-site-notice--type-aurora > .akari-site-notice__halo,
+[data-akari-vt-capturing] .akari-site-notice--type-aurora > .akari-site-notice__sheen,
+[data-akari-vt-capturing] .akari-site-notice--type-aurora > .akari-site-notice__rim {
+  visibility: hidden;
+  opacity: 0;
+  will-change: auto;
+}
+
+:root[data-akari-light-settling='flight'] .akari-site-notice--type-aurora > .akari-site-notice__halo,
+:root[data-akari-light-settling='flight'] .akari-site-notice--type-aurora > .akari-site-notice__sheen,
+:root[data-akari-light-settling='flight'] .akari-site-notice--type-aurora > .akari-site-notice__rim,
+:root[data-akari-light-settling='hold'] .akari-site-notice--type-aurora > .akari-site-notice__halo,
+:root[data-akari-light-settling='hold'] .akari-site-notice--type-aurora > .akari-site-notice__sheen,
+:root[data-akari-light-settling='hold'] .akari-site-notice--type-aurora > .akari-site-notice__rim {
+  opacity: 0;
+  transition: none;
 }
 
 .akari-site-notice--type-aurora .akari-site-notice__emblem {
@@ -811,22 +1073,18 @@ onBeforeUnmount(() => clearRotationTimer(false))
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: var(--_notice-accent);
+  background-image: var(--akari-pattern-bg, var(--akari-pattern-tile));
+  background-size: var(--akari-pattern-size);
+  background-repeat: repeat;
   opacity: 0.085;
-  -webkit-mask-image: var(--akari-pattern-tile), radial-gradient(circle at 100% 50%, #000, transparent 68%);
-  mask-image: var(--akari-pattern-tile), radial-gradient(circle at 100% 50%, #000, transparent 68%);
-  -webkit-mask-size: var(--akari-pattern-size), 100% 100%;
-  mask-size: var(--akari-pattern-size), 100% 100%;
-  -webkit-mask-repeat: repeat, no-repeat;
-  mask-repeat: repeat, no-repeat;
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
+  mask-image: radial-gradient(circle at 100% 50%, #000, transparent 68%);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
 }
 
 :dir(rtl) .akari-site-notice__pattern,
 [dir='rtl'] .akari-site-notice__pattern {
-  -webkit-mask-image: var(--akari-pattern-tile), radial-gradient(circle at 0% 50%, #000, transparent 68%);
-  mask-image: var(--akari-pattern-tile), radial-gradient(circle at 0% 50%, #000, transparent 68%);
+  mask-image: radial-gradient(circle at 0% 50%, #000, transparent 68%);
 }
 
 /* Squircle icon emblem */
@@ -1171,6 +1429,14 @@ onBeforeUnmount(() => clearRotationTimer(false))
   .akari-site-notice__dot-fill,
   .akari-site-notice__progress-bar {
     transform: scaleX(1);
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-site-notice__halo,
+  .akari-site-notice__sheen,
+  .akari-site-notice__rim {
+    display: none;
   }
 }
 </style>

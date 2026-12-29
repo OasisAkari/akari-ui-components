@@ -166,6 +166,18 @@
   initial-value: 136px;
 }
 
+@property --akari-light-sx {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --akari-light-sy {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
 @property --akari-energy-probe {
   syntax: '<color>';
   inherits: true;
@@ -541,14 +553,14 @@
   );
 }
 
-/* Layer 1 (`::before`, z-index -2): Contour-following outward rim glow. */
+/* Layer 1 (`::before`, z-index -2): Zero-blur feathered contour-following outward rim glow. */
 [data-akari-energy-surface]::before {
   content: none;
 }
 
 :is(
-  [data-akari-energy-surface][data-akari-lit-active],
-  [data-akari-lit-active] > [data-akari-energy-surface]
+  [data-akari-energy-surface]:not([data-akari-energy-composited])[data-akari-lit-active],
+  [data-akari-lit-active] > [data-akari-energy-surface]:not([data-akari-energy-composited])
 )::before {
   --akari-light-x: inherit;
   --akari-light-y: inherit;
@@ -571,12 +583,31 @@
   );
   content: '';
   position: absolute;
-  inset: -2.5px;
+  --_hr: var(--_energy-radius, 20px);
+  --_hs: 14px;
+  --_hc: calc(var(--_hr) + var(--_hs));
+  inset: calc(-1 * var(--_hs));
   z-index: -2;
-  border-radius: inherit;
+  border-radius: var(--_hc);
   pointer-events: none;
   opacity: var(--akari-light-opacity, 0);
-  filter: blur(7px);
+  mask-image:
+    radial-gradient(circle at 100% 100%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 0% 100%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 100% 0%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 0% 0%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    linear-gradient(to top, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to bottom, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to left, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to right, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs));
+  mask-size:
+    var(--_hc) var(--_hc), var(--_hc) var(--_hc), var(--_hc) var(--_hc), var(--_hc) var(--_hc),
+    max(0px, calc(100% - var(--_hc) * 2)) var(--_hs), max(0px, calc(100% - var(--_hc) * 2)) var(--_hs),
+    var(--_hs) max(0px, calc(100% - var(--_hc) * 2)), var(--_hs) max(0px, calc(100% - var(--_hc) * 2));
+  mask-position:
+    0 0, 100% 0, 0 100%, 100% 100%,
+    var(--_hc) 0, var(--_hc) 100%, 0 var(--_hc), 100% var(--_hc);
+  mask-repeat: no-repeat;
   background: radial-gradient(
       ellipse closest-side,
       color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
@@ -585,18 +616,16 @@
       color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
       transparent 100%
     )
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 2.5px - var(--akari-light-rx, 136px))
-    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 2.5px - var(--akari-light-ry, 136px)) /
-    calc(var(--akari-light-rx, 136px) * 2)
-    calc(var(--akari-light-ry, 136px) * 2) no-repeat;
+    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 14px - var(--akari-light-rx, 136px) * 1.075)
+    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 14px - var(--akari-light-ry, 136px) * 1.075) /
+    calc(var(--akari-light-rx, 136px) * 2.15)
+    calc(var(--akari-light-ry, 136px) * 2.15) no-repeat;
 }
 
 :is(
-  [data-akari-energy-surface='aurora'][data-akari-lit-active],
-  [data-akari-lit-active] > [data-akari-energy-surface='aurora']
+  [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])[data-akari-lit-active],
+  [data-akari-lit-active] > [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])
 )::before {
-  inset: -3px;
-  filter: blur(7.5px);
   background: radial-gradient(
       ellipse closest-side,
       color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
@@ -605,16 +634,16 @@
       color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
       transparent 100%
     )
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 3px - var(--akari-light-rx, 136px) * 1.05)
-    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 3px - var(--akari-light-ry, 136px) * 1.05) /
-    calc(var(--akari-light-rx, 136px) * 2.1)
-    calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
+    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 14px - var(--akari-light-rx, 136px) * 1.125)
+    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 14px - var(--akari-light-ry, 136px) * 1.125) /
+    calc(var(--akari-light-rx, 136px) * 2.25)
+    calc(var(--akari-light-ry, 136px) * 2.25) no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is(
-    [data-akari-energy-surface][data-akari-lit-active],
-    [data-akari-lit-active] > [data-akari-energy-surface]
+    [data-akari-energy-surface]:not([data-akari-energy-composited])[data-akari-lit-active],
+    [data-akari-lit-active] > [data-akari-energy-surface]:not([data-akari-energy-composited])
   )::before {
   background: radial-gradient(
       ellipse closest-side,
@@ -624,16 +653,16 @@
       color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
       transparent 100%
     )
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 2.5px - var(--akari-light-rx, 136px))
-    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 2.5px - var(--akari-light-ry, 136px)) /
-    calc(var(--akari-light-rx, 136px) * 2)
-    calc(var(--akari-light-ry, 136px) * 2) no-repeat;
+    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 14px - var(--akari-light-rx, 136px) * 1.075)
+    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 14px - var(--akari-light-ry, 136px) * 1.075) /
+    calc(var(--akari-light-rx, 136px) * 2.15)
+    calc(var(--akari-light-ry, 136px) * 2.15) no-repeat;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is(
-    [data-akari-energy-surface='aurora'][data-akari-lit-active],
-    [data-akari-lit-active] > [data-akari-energy-surface='aurora']
+    [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])[data-akari-lit-active],
+    [data-akari-lit-active] > [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])
   )::before {
   background: radial-gradient(
       ellipse closest-side,
@@ -643,25 +672,44 @@
       color-mix(in oklab, var(--akari-energy-base) 6%, transparent) 76%,
       transparent 100%
     )
-    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 3px - var(--akari-light-rx, 136px) * 1.05)
-    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 3px - var(--akari-light-ry, 136px) * 1.05) /
-    calc(var(--akari-light-rx, 136px) * 2.1)
-    calc(var(--akari-light-ry, 136px) * 2.1) no-repeat;
+    calc(var(--akari-light-rim-x, var(--akari-light-x, -999px)) + 14px - var(--akari-light-rx, 136px) * 1.125)
+    calc(var(--akari-light-rim-y, var(--akari-light-y, -999px)) + 14px - var(--akari-light-ry, 136px) * 1.125) /
+    calc(var(--akari-light-rx, 136px) * 2.25)
+    calc(var(--akari-light-ry, 136px) * 2.25) no-repeat;
 }
 
 /* Keyboard focus fallback when no pointer event has excited the surface. */
 :is(
-  [data-akari-energy-surface]:focus-visible,
-  [data-akari-energy-surface]:has(:focus-visible)
+  [data-akari-energy-surface]:not([data-akari-energy-composited]):focus-visible,
+  [data-akari-energy-surface]:not([data-akari-energy-composited]):has(:focus-visible)
 ):not([data-akari-lit-active])::before {
   content: '';
   position: absolute;
-  inset: -2px;
+  --_hr: var(--_energy-radius, 20px);
+  --_hs: 10px;
+  --_hc: calc(var(--_hr) + var(--_hs));
+  inset: calc(-1 * var(--_hs));
   z-index: -2;
-  border-radius: inherit;
+  border-radius: var(--_hc);
   pointer-events: none;
   opacity: 0.55;
-  filter: blur(5px);
+  mask-image:
+    radial-gradient(circle at 100% 100%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 0% 100%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 100% 0%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 0% 0%, transparent 0px, transparent var(--_hr), #000 calc(var(--_hr) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr) + var(--_hs) * 0.82), transparent var(--_hc)),
+    linear-gradient(to top, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to bottom, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to left, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to right, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs));
+  mask-size:
+    var(--_hc) var(--_hc), var(--_hc) var(--_hc), var(--_hc) var(--_hc), var(--_hc) var(--_hc),
+    max(0px, calc(100% - var(--_hc) * 2)) var(--_hs), max(0px, calc(100% - var(--_hc) * 2)) var(--_hs),
+    var(--_hs) max(0px, calc(100% - var(--_hc) * 2)), var(--_hs) max(0px, calc(100% - var(--_hc) * 2));
+  mask-position:
+    0 0, 100% 0, 0 100%, 100% 100%,
+    var(--_hc) 0, var(--_hc) 100%, 0 var(--_hc), 100% var(--_hc);
+  mask-repeat: no-repeat;
   background: radial-gradient(
       circle closest-side,
       color-mix(in oklab, var(--akari-energy-shift) 27%, transparent) 0%,
@@ -669,7 +717,7 @@
       color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 74%,
       transparent 100%
     )
-    50% -82px / 168px 168px no-repeat;
+    50% -74px / 176px 176px no-repeat;
 }
 
 /* Quiet tier: suppress outward blurred halo completely for zero blur cost. */
@@ -811,8 +859,8 @@
         var(--md-sys-color-shadow, #000) 7%,
         var(--akari-energy-base) 2%
       ),
-    -6px -3px 20px -12px color-mix(in oklab, var(--akari-energy-base) calc(10% * var(--akari-light-settle-gain, 1)), transparent),
-    6px 8px 22px -12px color-mix(in oklab, var(--akari-energy-shift) calc(11% * var(--akari-light-settle-gain, 1)), transparent);
+    -6px -3px 20px -12px color-mix(in oklab, var(--akari-energy-base) 10%, transparent),
+    6px 8px 22px -12px color-mix(in oklab, var(--akari-energy-shift) 11%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) [data-akari-energy-surface]::after {
@@ -864,14 +912,92 @@
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 5%),
     inset 0 -1px 1.5px color-mix(in oklab, #000000 26%, transparent),
-    -6px -3px 22px -12px color-mix(in oklab, var(--akari-energy-base) calc(14% * var(--akari-light-settle-gain, 1)), transparent),
-    6px 8px 24px -12px color-mix(in oklab, var(--akari-energy-shift) calc(15% * var(--akari-light-settle-gain, 1)), transparent);
+    -6px -3px 22px -12px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    6px 8px 24px -12px color-mix(in oklab, var(--akari-energy-shift) 15%, transparent);
+}
+
+/*
+ * Composited rigs keep the 1.5px border-box transparent so the zero-mask
+ * `__rim` layer positioned behind `::after` shows cleanly around the perimeter.
+ */
+[data-akari-energy-surface][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+      ellipse 70% 65% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 3%, transparent) 0%,
+      transparent 65%
+    ) padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box;
+}
+
+[data-akari-energy-surface='aurora'][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+      ellipse 70% 68% at 10% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 5%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 68% 66% at 92% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 5%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-energy-surface][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+      ellipse 70% 65% at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 0%,
+      transparent 65%
+    ) padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-energy-surface='aurora'][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+      ellipse 70% 68% at 10% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 7%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    radial-gradient(
+      ellipse 68% 66% at 92% 100%,
+      color-mix(in oklab, var(--akari-energy-shift) 7%, transparent) 0%,
+      transparent 66%
+    ) padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box;
+}
+
+/* Keep quiet composited washes pixel-sized so full-article height toggles do not rescale gradients. */
+[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+      ellipse 520px 320px at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 3%, transparent) 0%,
+      transparent 65%
+    ) padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-energy-surface='quiet'][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+      ellipse 520px 320px at 8% 0%,
+      color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 0%,
+      transparent 65%
+    ) padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box;
 }
 
 /* Soft cursor hover surface glow across interior and edges (zero blur cost). */
 :is(
-  [data-akari-energy-surface][data-akari-lit-hover],
-  [data-akari-lit-hover] > [data-akari-energy-surface]
+  [data-akari-energy-surface]:not([data-akari-energy-composited])[data-akari-lit-hover],
+  [data-akari-lit-hover] > [data-akari-energy-surface]:not([data-akari-energy-composited])
 )::after {
   background:
     radial-gradient(
@@ -898,8 +1024,8 @@
 }
 
 :is(
-  [data-akari-energy-surface='aurora'][data-akari-lit-hover],
-  [data-akari-lit-hover] > [data-akari-energy-surface='aurora']
+  [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])[data-akari-lit-hover],
+  [data-akari-lit-hover] > [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])
 )::after {
   background:
     radial-gradient(
@@ -932,8 +1058,8 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is(
-    [data-akari-energy-surface][data-akari-lit-hover],
-    [data-akari-lit-hover] > [data-akari-energy-surface]
+    [data-akari-energy-surface]:not([data-akari-energy-composited])[data-akari-lit-hover],
+    [data-akari-lit-hover] > [data-akari-energy-surface]:not([data-akari-energy-composited])
   )::after {
   background:
     radial-gradient(
@@ -961,8 +1087,8 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is(
-    [data-akari-energy-surface='aurora'][data-akari-lit-hover],
-    [data-akari-lit-hover] > [data-akari-energy-surface='aurora']
+    [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])[data-akari-lit-hover],
+    [data-akari-lit-hover] > [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])
   )::after {
   background:
     radial-gradient(
@@ -995,8 +1121,8 @@
 
 /* Active edge: coordinated soft surface glow + crisp 1.5px rim sweep. */
 :is(
-  [data-akari-energy-surface][data-akari-lit-active],
-  [data-akari-lit-active] > [data-akari-energy-surface]
+  [data-akari-energy-surface]:not([data-akari-energy-composited])[data-akari-lit-active],
+  [data-akari-lit-active] > [data-akari-energy-surface]:not([data-akari-energy-composited])
 )::after {
   background:
     radial-gradient(
@@ -1034,8 +1160,8 @@
 }
 
 :is(
-  [data-akari-energy-surface='aurora'][data-akari-lit-active],
-  [data-akari-lit-active] > [data-akari-energy-surface='aurora']
+  [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])[data-akari-lit-active],
+  [data-akari-lit-active] > [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])
 )::after {
   background:
     radial-gradient(
@@ -1079,8 +1205,8 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is(
-    [data-akari-energy-surface][data-akari-lit-active],
-    [data-akari-lit-active] > [data-akari-energy-surface]
+    [data-akari-energy-surface]:not([data-akari-energy-composited])[data-akari-lit-active],
+    [data-akari-lit-active] > [data-akari-energy-surface]:not([data-akari-energy-composited])
   )::after {
   background:
     radial-gradient(
@@ -1119,8 +1245,8 @@
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   :is(
-    [data-akari-energy-surface='aurora'][data-akari-lit-active],
-    [data-akari-lit-active] > [data-akari-energy-surface='aurora']
+    [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])[data-akari-lit-active],
+    [data-akari-lit-active] > [data-akari-energy-surface='aurora']:not([data-akari-energy-composited])
   )::after {
   background:
     radial-gradient(
@@ -1162,6 +1288,40 @@
     ) border-box;
 }
 
+/*
+ * Shared exact 8-gradient concentric SDF outward halo geometry & mask.
+ * Components attach `data-akari-halo-shell` and supply `--_hr` (and optional
+ * `--_hs` / `--_hz`) instead of duplicating this 6 kB mask block per SFC.
+ */
+[data-akari-halo-shell] {
+  --_hs: 14px;
+  --_hc: calc(var(--_hr, 20px) + var(--_hs));
+  position: absolute;
+  inset: calc(-1 * var(--_hs));
+  z-index: var(--_hz, -3);
+  border-radius: var(--_hc);
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  mask-image:
+    radial-gradient(circle at 100% 100%, transparent 0px, transparent var(--_hr, 20px), #000 calc(var(--_hr, 20px) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr, 20px) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr, 20px) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr, 20px) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr, 20px) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 0% 100%, transparent 0px, transparent var(--_hr, 20px), #000 calc(var(--_hr, 20px) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr, 20px) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr, 20px) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr, 20px) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr, 20px) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 100% 0%, transparent 0px, transparent var(--_hr, 20px), #000 calc(var(--_hr, 20px) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr, 20px) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr, 20px) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr, 20px) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr, 20px) + var(--_hs) * 0.82), transparent var(--_hc)),
+    radial-gradient(circle at 0% 0%, transparent 0px, transparent var(--_hr, 20px), #000 calc(var(--_hr, 20px) + 0.5px), rgb(0 0 0 / 0.72) calc(var(--_hr, 20px) + var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hr, 20px) + var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hr, 20px) + var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hr, 20px) + var(--_hs) * 0.82), transparent var(--_hc)),
+    linear-gradient(to top, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to bottom, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to left, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs)),
+    linear-gradient(to right, #000 0px, rgb(0 0 0 / 0.72) calc(var(--_hs) * 0.18), rgb(0 0 0 / 0.36) calc(var(--_hs) * 0.39), rgb(0 0 0 / 0.12) calc(var(--_hs) * 0.64), rgb(0 0 0 / 0.025) calc(var(--_hs) * 0.82), transparent var(--_hs));
+  mask-size:
+    var(--_hc) var(--_hc), var(--_hc) var(--_hc), var(--_hc) var(--_hc), var(--_hc) var(--_hc),
+    max(0px, calc(100% - var(--_hc) * 2)) var(--_hs), max(0px, calc(100% - var(--_hc) * 2)) var(--_hs),
+    var(--_hs) max(0px, calc(100% - var(--_hc) * 2)), var(--_hs) max(0px, calc(100% - var(--_hc) * 2));
+  mask-position:
+    0 0, 100% 0, 0 100%, 100% 100%,
+    var(--_hc) 0, var(--_hc) 100%, 0 var(--_hc), 100% var(--_hc);
+  mask-repeat: no-repeat;
+}
+
 /* Suppress outward rim ribbon during View Transition snapshots. */
 [data-akari-vt-capturing] [data-akari-energy-surface]::before {
   display: none;
@@ -1189,17 +1349,12 @@
   transition: none;
 }
 
-:root[data-akari-light-settling='fade'] [data-akari-energy-surface='aurora']::after {
-  transition: box-shadow var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
   :root[data-akari-light-settling='fade']
     :is(
       [data-akari-energy-surface]:focus-visible,
       [data-akari-energy-surface]:has(:focus-visible)
-    ):not([data-akari-lit-active])::before,
-  :root[data-akari-light-settling='fade'] [data-akari-energy-surface='aurora']::after {
+    ):not([data-akari-lit-active])::before {
     transition: none;
   }
 }

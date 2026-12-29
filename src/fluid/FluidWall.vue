@@ -2777,7 +2777,14 @@ async function bootstrap(): Promise<void> {
     }
   });
   intersectionObserver.observe(host);
-  pageObserver = new ResizeObserver(checkVinePopEdges);
+  let lastPageWidth = document.documentElement.clientWidth;
+  pageObserver = new ResizeObserver(() => {
+    if (overlay.value !== "vine" || !vinePopout.value) return;
+    const nextWidth = document.documentElement.clientWidth;
+    if (nextWidth === lastPageWidth) return;
+    lastPageWidth = nextWidth;
+    checkVinePopEdges();
+  });
   pageObserver.observe(document.documentElement);
   // Text reflows and late fonts move what is written on the wall without
   // resizing the wall itself.
@@ -3715,13 +3722,9 @@ onBeforeUnmount(() => {
 .akari-fluid-wall__texture-press {
   position: absolute;
   inset: 0;
-  -webkit-mask-image: var(--_overlay);
   mask-image: var(--_overlay);
-  -webkit-mask-size: var(--_overlay-size, 100% 100%);
   mask-size: var(--_overlay-size, 100% 100%);
-  -webkit-mask-position: center;
   mask-position: center;
-  -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
 

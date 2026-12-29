@@ -261,7 +261,7 @@ describe('PageHero', () => {
     expect(html).toContain('data-scheme="dark"')
     expect(html).toContain('data-akari-pattern="dots"')
     expect(html).toMatch(/class="akari-page-hero__text"[^>]*data-akari-lit="custom"/)
-    expect(html).toMatch(/class="akari-page-hero__media"[^>]*data-akari-lit="custom"/)
+    expect(html).not.toMatch(/class="akari-page-hero__media"[^>]*data-akari-lit=/)
     expect(html).toContain('data-akari-pattern-layer')
     expect(html).toContain('src="/base/l.png"')
     expect(html).toContain('src="/base/d.png"')
@@ -657,7 +657,9 @@ describe('PageHero', () => {
     expect(withColor).toContain('mock-fluid-backdrop')
     expect(withColor).toContain('--akari-media-color:#006874')
     expect(withColor).toMatch(/akari-page-hero__text-plate[\s\S]*akari-page-hero__pattern[\s\S]*data-akari-pattern-layer/)
-    expect(withColor).toMatch(/akari-page-hero__media[\s\S]*akari-page-hero__pattern[\s\S]*data-akari-pattern-layer/)
+    const mediaSection = withColor.slice(withColor.indexOf('akari-page-hero__media'))
+    expect(mediaSection).not.toContain('akari-page-hero__pattern')
+    expect(mediaSection).not.toContain('akari-page-hero__focus')
     expect(withColor).toContain('akari-page-hero__light')
     expect(captured.at(-1)).toMatchObject({ surface: 'backdrop', color: '#006874', grid: 0 })
 
@@ -716,8 +718,19 @@ describe('PageHero', () => {
     expect(source).toContain('calc(12% * var(--akari-light-settle-gain, 1))')
     expect(source).toContain('calc(13% * var(--akari-light-settle-gain, 1))')
     expect(source).toContain(
-      "[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__media::before",
+      "[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__halo",
     )
+    expect(source).toContain(
+      "[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__rim",
+    )
+    expect(source).toContain(
+      "[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__light",
+    )
+    expect(source).toContain('akari-page-hero__focus')
+    expect(source).not.toContain('akari-page-hero__focus-tile')
+    expect(source).toContain('mask-size: 400px 400px')
+    expect(source).toContain('var(--akari-pattern-bg, var(--akari-pattern-tile))')
+    expect(source).not.toContain('filter: blur(')
     expect(source).toContain(":root[data-akari-vt-capturing] .akari-page-hero[data-type='aurora'] .akari-page-hero__media")
     expect(source).toContain(":root[data-akari-light-settling='flight']")
     expect(source).toContain(":root[data-akari-light-settling='hold']")
@@ -747,7 +760,30 @@ describe('PagePager', () => {
     )
     expect(html).toContain('data-type="luminous"')
     expect(html).toContain('data-akari-energy')
+    expect(html).toContain('data-akari-energy-composited')
     expect(html).toContain('data-akari-lit="custom"')
+    expect(html).toContain('data-akari-light-rig')
+    expect(html).toContain('data-akari-light-halo')
+    expect(html).toContain('data-akari-light-rim')
+    expect(html).toContain('data-akari-light-sheen')
+
+    const source = readFileSync(resolve(process.cwd(), 'src/reading/PagePager.vue'), 'utf-8')
+    const rimBlock = source.match(/\.akari-page-pager__rim\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(rimBlock).toContain('border-radius: var(--akari-energy-radius, 20px)')
+    expect(rimBlock).not.toContain('border-radius: inherit')
+
+    const luminousCardBlock =
+      source.match(/\.akari-page-pager\[data-type='luminous'\]\s+\.akari-page-pager__card\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(luminousCardBlock).toContain('box-shadow: none;')
+    expect(source).not.toMatch(
+      /:is\(\[scheme='dark'\],\s*\[data-theme='dark'\],\s*\.dark\)\s*\.akari-page-pager\[data-type='luminous'\]\s*\.akari-page-pager__card\s*\{[^}]*inset/,
+    )
+
+    const luminousCss = source.slice(source.indexOf(".akari-page-pager[data-type='luminous']"))
+    expect(luminousCss).toContain('in oklab')
+    expect(luminousCss).not.toContain('in srgb')
+    expect(luminousCss).not.toContain('!important')
+    expect(luminousCss).not.toMatch(/:is\([^)]*::(?:before|after)/)
   })
   it('supports SSR, minimal variant, safe URL filtering, custom labels, and 6-locale fallback', async () => {
     expect(Object.keys(READING_LOCALES)).toEqual(['en', 'zh', 'ja', 'ko', 'fr', 'ar'])
@@ -939,15 +975,21 @@ describe('TocRail', () => {
     expect(indicatorLuminous?.style.top).toBe('12px')
     expect(indicatorLuminous?.style.height).toBe('36px')
 
-    Object.defineProperty(links[0]!, 'offsetTop', { value: 18, configurable: true })
-    Object.defineProperty(links[0]!, 'offsetHeight', { value: 40, configurable: true })
+    // Accumulates offsetTop through offsetParent (.akari-toc__list inside .akari-toc__track).
+    const track = host.querySelector<HTMLElement>('.akari-toc__track')!
+    const list = host.querySelector<HTMLElement>('.akari-toc__list')!
+    Object.defineProperty(list, 'offsetTop', { value: 16, configurable: true })
+    Object.defineProperty(list, 'offsetParent', { value: track, configurable: true })
+    Object.defineProperty(links[0]!, 'offsetTop', { value: 0, configurable: true })
+    Object.defineProperty(links[0]!, 'offsetParent', { value: list, configurable: true })
+    Object.defineProperty(links[0]!, 'offsetHeight', { value: 44, configurable: true })
 
     mode.value = 'indicator'
     await nextTick()
     await nextTick()
     const indicatorStd = host.querySelector<HTMLElement>('.akari-toc__indicator')
-    expect(indicatorStd?.style.top).toBe('18px')
-    expect(indicatorStd?.style.height).toBe('40px')
+    expect(indicatorStd?.style.top).toBe('16px')
+    expect(indicatorStd?.style.height).toBe('44px')
 
     app.unmount()
   })
@@ -1070,10 +1112,90 @@ describe('TocRail', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/reading/TocRail.vue'), 'utf-8')
     expect(source).toMatch(/\.akari-toc\s*\{[\s\S]*?overflow-clip-margin:\s*20px;/)
     expect(source).toMatch(
-      /@media \(max-width: 959\.98px\)\s*\{\s*\.akari-toc\s*\{[\s\S]*?overflow-clip-margin:\s*0px;/,
+      /@media \(max-width: 959\.98px\)\s*\{\s*\.akari-toc\s*\{[\s\S]*?height:\s*0;[\s\S]*?max-height:\s*0;[\s\S]*?overflow-clip-margin:\s*0px;/,
     )
     expect(source).toMatch(/\.akari-toc__track\s*\{[\s\S]*?padding:\s*16px;/)
     expect(source).toMatch(/\.akari-toc__indicator\s*\{[\s\S]*?inset-inline:\s*16px;/)
+  })
+
+  it('debounces contentObserver height-resize ticks before recomputing active heading', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const observers: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = []
+    class FakeResizeObserver {
+      callback: ResizeObserverCallback
+      targets: Element[] = []
+      constructor(cb: ResizeObserverCallback) {
+        this.callback = cb
+        observers.push(this)
+      }
+      observe(el: Element) {
+        this.targets.push(el)
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    const rafQueue: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+
+    const root = document.createElement('div')
+    const main = document.createElement('main')
+    main.id = 'toc-debounce-main'
+    const h1 = document.createElement('h2')
+    h1.id = 'sec-1'
+    h1.textContent = 'First'
+    const h2 = document.createElement('h2')
+    h2.id = 'sec-2'
+    h2.textContent = 'Second'
+    main.append(h1, h2)
+    const tocMount = document.createElement('div')
+    root.append(main, tocMount)
+    document.body.appendChild(root)
+
+    const rectSpy1 = vi.spyOn(h1, 'getBoundingClientRect').mockReturnValue({
+      top: 0, bottom: 20, left: 0, right: 200, width: 200, height: 20, x: 0, y: 0, toJSON() {},
+    } as DOMRect)
+    const rectSpy2 = vi.spyOn(h2, 'getBoundingClientRect').mockReturnValue({
+      top: 300, bottom: 320, left: 0, right: 200, width: 200, height: 20, x: 0, y: 300, toJSON() {},
+    } as DOMRect)
+
+    const app = createApp(
+      defineComponent({
+        render: () => h(TocRail, { overline: 'Outline', contentSelector: '#toc-debounce-main' }),
+      }),
+    )
+    cleanups.push(() => {
+      app.unmount()
+      root.remove()
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    })
+    app.mount(tocMount)
+    await nextTick()
+    await nextTick()
+    await Promise.resolve()
+    rectSpy1.mockClear()
+    rectSpy2.mockClear()
+
+    const contentObs = observers.find((obs) => obs.targets.includes(main))!
+    expect(contentObs).toBeDefined()
+    const rafBefore = rafQueue.length
+    contentObs.callback([], contentObs as unknown as ResizeObserver)
+    vi.advanceTimersByTime(60)
+    contentObs.callback([], contentObs as unknown as ResizeObserver)
+    vi.advanceTimersByTime(60)
+    expect(rafQueue.length).toBe(rafBefore)
+    expect(rectSpy1).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(60)
+    expect(rafQueue.length).toBe(rafBefore + 1)
+    rafQueue.pop()!(16)
+    await nextTick()
+    expect(rectSpy1).toHaveBeenCalled()
   })
 })
 

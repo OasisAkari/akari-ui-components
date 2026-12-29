@@ -2534,7 +2534,8 @@ describe('ghost topbar SearchTrigger regressions', () => {
       expect(src, `${name} flow-spin`).not.toContain('akari-search-flow-spin')
     }
     expect(triggerSrc).not.toMatch(/akari-search-trigger[^\n{]*::(?:before|after)/)
-    expect(triggerSrc).toContain('translate3d(0, -1.5px, 0)')
+    expect(triggerSrc).not.toContain('translate3d(0, -1.5px, 0)')
+    expect(triggerSrc).not.toContain('translate3d(0, -2.5px, 0)')
     expect(triggerSrc).toContain('translate3d(\n    calc(var(--akari-light-x')
     expect(triggerSrc).toContain('ellipse closest-side')
     expect(triggerSrc).toContain('container-type: size;')
