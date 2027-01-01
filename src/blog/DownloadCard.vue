@@ -271,15 +271,20 @@ function onDownload(source: ResolvedDownloadSource): void {
 }
 
 .akari-download-card__halo-spot {
-  --_lit-shift: color-mix(
+  --_lit-bleed-light: color-mix(
     in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+    #ffffff 40%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
   );
-  --_lit-spark: color-mix(
+  --_lit-halo-core: color-mix(
     in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+    var(--akari-light-halo-core, color-mix(in oklab, #ffffff 44%, var(--akari-energy-shift))),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-halo-tail: color-mix(
+    in oklab,
+    var(--akari-light-halo-tail, color-mix(in oklab, #ffffff 50%, var(--akari-energy-spark))),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
   position: absolute;
   top: 0;
@@ -292,10 +297,10 @@ function onDownload(source: ResolvedDownloadSource): void {
   will-change: transform, opacity;
   background: radial-gradient(
     ellipse closest-side,
-    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
-    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
-    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    color-mix(in oklab, var(--_lit-halo-core) 24%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-halo-core) 18%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-halo-tail) 10%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-halo-tail) 3%, transparent) 78%,
     transparent 100%
   );
 }
@@ -303,6 +308,16 @@ function onDownload(source: ResolvedDownloadSource): void {
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-download-card--type-luminous
   .akari-download-card__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
@@ -341,6 +356,49 @@ function onDownload(source: ResolvedDownloadSource): void {
 }
 
 .akari-download-card__rim-spot {
+  --_lit-bleed-light: color-mix(
+    in oklab,
+    #ffffff 34%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
+  );
+  --_lit-rim-vivid: color-mix(
+    in oklab,
+    var(--akari-light-rim-vivid, color-mix(in oklab, #ffffff 30%, var(--akari-energy-shift))),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-rim-core: color-mix(
+    in oklab,
+    #ffffff 42%,
+    var(--_lit-rim-vivid)
+  );
+  --_lit-rim-tail: color-mix(
+    in oklab,
+    var(--akari-light-rim-tail, color-mix(in oklab, #ffffff 36%, var(--akari-energy-spark))),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-rim-core) 76%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-rim-vivid) 66%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-rim-tail) 38%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-rim-tail) 12%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-download-card--type-luminous
+  .akari-download-card__rim-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -353,24 +411,14 @@ function onDownload(source: ResolvedDownloadSource): void {
   );
   --_lit-bevel-hi: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-white, 54%),
+    #ffffff var(--akari-energy-bevel-white, 26%),
     var(--_lit-shift)
   );
   --_lit-bevel-shoulder: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    #ffffff var(--akari-energy-bevel-shoulder-white, 14%),
     var(--_lit-shift)
   );
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 104px;
-  height: 104px;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transform-origin: 50% 50%;
-  will-change: transform, opacity;
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
@@ -525,12 +573,12 @@ function onDownload(source: ResolvedDownloadSource): void {
 .akari-download-card__checksum code {
   padding: 1px 4px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 8%, transparent);
+  background: color-mix(in oklab, var(--md-sys-color-on-surface, #1d1b20) 8%, transparent);
   font-size: 11px;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-download-card__checksum code {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface, #e6e0e9) 14%, transparent);
+  background: color-mix(in oklab, var(--md-sys-color-on-surface, #e6e0e9) 14%, transparent);
 }
 
 .akari-download-card__actions {
@@ -544,7 +592,7 @@ function onDownload(source: ResolvedDownloadSource): void {
   margin-inline-start: 6px;
   padding: 1px 6px;
   border-radius: var(--md-sys-shape-corner-full, 999px);
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  background: color-mix(in oklab, currentColor 14%, transparent);
   font-size: 11px;
   font-weight: 600;
 }
@@ -565,6 +613,10 @@ function onDownload(source: ResolvedDownloadSource): void {
   .akari-download-card__rim,
   .akari-download-card__sheen {
     display: none;
+  }
+
+  .akari-download-card--type-tonal {
+    border-color: CanvasText;
   }
 }
 </style>

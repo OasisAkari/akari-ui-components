@@ -3,6 +3,7 @@ export type GpuTier = 'GOOD' | 'BAD' | (string & {})
 export interface GpuProbeSnapshot {
   webgl1: boolean
   webgl2: boolean
+  hardwareAccelerated?: boolean
   vendor: string
   renderer: string
   userAgent: string
@@ -72,6 +73,7 @@ export function probeGpuEnvironment(): GpuProbeSnapshot {
     return {
       webgl1: false,
       webgl2: false,
+      hardwareAccelerated: false,
       vendor: '',
       renderer: '',
       userAgent: '',
@@ -87,15 +89,17 @@ export function probeGpuEnvironment(): GpuProbeSnapshot {
 
   let webgl1 = false
   let webgl2 = false
+  let hardwareAccelerated = true
   let vendor = ''
   let renderer = ''
 
   try {
     const canvas = document.createElement('canvas')
     let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null
+    const hwAttrs: WebGLContextAttributes = { failIfMajorPerformanceCaveat: true }
 
     if (window.WebGL2RenderingContext) {
-      gl = canvas.getContext('webgl2') as WebGL2RenderingContext | null
+      gl = canvas.getContext('webgl2', hwAttrs) as WebGL2RenderingContext | null
       if (gl) {
         webgl2 = true
         webgl1 = true
@@ -103,9 +107,28 @@ export function probeGpuEnvironment(): GpuProbeSnapshot {
     }
 
     if (!gl && window.WebGLRenderingContext) {
-      gl = canvas.getContext('webgl') as WebGLRenderingContext | null
+      gl = canvas.getContext('webgl', hwAttrs) as WebGLRenderingContext | null
       if (gl) {
         webgl1 = true
+      }
+    }
+
+    if (!gl && (window.WebGL2RenderingContext || window.WebGLRenderingContext)) {
+      const fallbackCanvas = document.createElement('canvas')
+      if (window.WebGL2RenderingContext) {
+        gl = fallbackCanvas.getContext('webgl2') as WebGL2RenderingContext | null
+        if (gl) {
+          webgl2 = true
+          webgl1 = true
+          hardwareAccelerated = false
+        }
+      }
+      if (!gl && window.WebGLRenderingContext) {
+        gl = fallbackCanvas.getContext('webgl') as WebGLRenderingContext | null
+        if (gl) {
+          webgl1 = true
+          hardwareAccelerated = false
+        }
       }
     }
 
@@ -132,6 +155,7 @@ export function probeGpuEnvironment(): GpuProbeSnapshot {
   return {
     webgl1,
     webgl2,
+    hardwareAccelerated,
     vendor,
     renderer,
     userAgent,
@@ -177,6 +201,13 @@ export async function detectGpuTier(options: GpuDetectOptions = {}): Promise<Gpu
     return withSnapshot({ tier: 'BAD', reason: 'Not supporting WebGL 2.0' }, snapshot)
   }
 
+  if (snapshot.hardwareAccelerated === false) {
+    return withSnapshot(
+      { tier: 'BAD', reason: 'Software renderer (major performance caveat)' },
+      snapshot,
+    )
+  }
+
   const model = snapshot.renderer
   const userAgent = snapshot.userAgent
 
@@ -184,7 +215,7 @@ export async function detectGpuTier(options: GpuDetectOptions = {}): Promise<Gpu
   logDebug(model, debug)
   logDebug(userAgent, debug)
 
-  if (/(SwiftShader|Basic Render|llvmpipe)/i.test(model)) {
+  if (/(SwiftShader|Basic Render|llvmpipe|softpipe|WARP|Subzero|Apple Software|Mesa OffScreen)/i.test(model)) {
     return withSnapshot({ tier: 'BAD', reason: 'Software renderer' }, snapshot)
   }
 

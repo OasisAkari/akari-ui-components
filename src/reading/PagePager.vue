@@ -114,7 +114,7 @@ function onLinkClick(href: string | undefined, event: Event): void {
       <span
         v-if="resolvedVariant.type === 'luminous'"
         class="akari-page-pager__halo"
-      data-akari-halo-shell
+        data-akari-halo-shell
         aria-hidden="true"
       >
         <span
@@ -167,6 +167,7 @@ function onLinkClick(href: string | undefined, event: Event): void {
       <span
         v-if="resolvedVariant.type === 'luminous'"
         class="akari-page-pager__halo"
+        data-akari-halo-shell
         aria-hidden="true"
       >
         <span
@@ -216,17 +217,29 @@ function onLinkClick(href: string | undefined, event: Event): void {
 .akari-page-pager__card {
   min-width: 0;
   --m3e-filled-card-container-color: var(
-    --md-sys-color-surface-container-low,
-    #f7f2fa
+    --md-sys-color-surface-container,
+    #f3edf7
   );
+  --m3e-outlined-card-outline-color: transparent;
+  --m3e-outlined-card-outline-thickness: 0px;
   --m3e-card-shape: var(--md-sys-shape-corner-large-increased, 20px);
+  border-radius: var(--m3e-card-shape, var(--md-sys-shape-corner-large-increased, 20px));
+  outline: 3px solid transparent;
+  outline-offset: 0px;
+  transition:
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1)),
+    outline-color var(--md-sys-motion-duration-short-4, 180ms)
+      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    outline-offset var(--md-sys-motion-spring-fast-spatial, 260ms cubic-bezier(0.27, 1.06, 0.18, 1));
 }
 
 .akari-page-pager[data-type='minimal'] .akari-page-pager__card {
-  --m3e-outlined-card-outline-color: var(
-    --md-sys-color-outline-variant,
-    #cac4d0
+  --m3e-outlined-card-container-color: var(
+    --md-sys-color-surface-container,
+    #f3edf7
   );
+  --m3e-outlined-card-outline-color: transparent;
+  --m3e-outlined-card-outline-thickness: 0px;
   --m3e-card-shape: var(--md-sys-shape-corner-medium, 12px);
 }
 
@@ -239,24 +252,139 @@ function onLinkClick(href: string | undefined, event: Event): void {
   --akari-energy-radius: var(--md-sys-shape-corner-large-increased, 20px);
   --m3e-filled-card-container-color: transparent;
   --m3e-card-container-color: transparent;
+  --m3e-card-container-elevation: none;
+  --m3e-card-hover-container-elevation: none;
+  --m3e-card-focus-container-elevation: none;
+  --m3e-card-pressed-container-elevation: none;
+  --m3e-filled-card-container-elevation: none;
+  --m3e-filled-card-hover-container-elevation: none;
+  --m3e-filled-card-focus-container-elevation: none;
+  --m3e-filled-card-pressed-container-elevation: none;
+  --m3e-outlined-card-container-elevation: none;
+  --m3e-outlined-card-hover-container-elevation: none;
+  --m3e-outlined-card-focus-container-elevation: none;
+  --m3e-outlined-card-pressed-container-elevation: none;
   --m3e-card-shape: var(--md-sys-shape-corner-large-increased, 20px);
   border: none;
   border-radius: var(--md-sys-shape-corner-large-increased, 20px);
   background: transparent;
   overflow: visible;
   box-shadow: none;
-  transition:
-    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1));
+}
+
+.akari-page-pager[data-type='luminous'] .akari-page-pager__card::after {
+  transition: box-shadow var(--md-sys-motion-duration-medium-1, 250ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+:root[data-akari-vt-capturing]
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card::after,
+:root[data-akari-light-settling='flight']
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card::after,
+:root[data-akari-light-settling='hold']
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card::after {
+  transition: none;
 }
 
 .akari-page-pager[data-type='luminous']
   .akari-page-pager__card:is(:hover, :focus-visible) {
-  transform: translateY(-2px);
+  transform: none;
 }
 
 .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:is(:hover, :focus-visible)::after {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 82%, transparent),
+    inset 0 -1.5px 1.5px
+      color-mix(
+        in oklab,
+        var(--md-sys-color-shadow, #000) 7%,
+        var(--akari-energy-base, var(--md-sys-color-primary)) 2.5%
+      ),
+    0 12px 30px -12px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base, var(--md-sys-color-primary)) 10%,
+        color-mix(in oklab, var(--md-sys-color-shadow, #000) 9%, transparent)
+      ),
+    0 4px 14px -8px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary)) 7%,
+        transparent
+      );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:is(:hover, :focus-visible)::after {
+  box-shadow:
+    inset 0 1px 0.5px
+      color-mix(
+        in oklab,
+        #ffffff 22%,
+        var(--akari-energy-shift, var(--md-sys-color-primary)) 6%
+      ),
+    inset 0 -1px 1.5px color-mix(in oklab, #000000 32%, transparent),
+    0 14px 32px -12px
+      color-mix(
+        in oklab,
+        #000000 50%,
+        var(--akari-energy-base, var(--md-sys-color-primary)) 12%
+      ),
+    0 4px 16px -8px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary)) 10%,
+        transparent
+      );
+}
+
+.akari-page-pager .akari-page-pager__card:active,
+.akari-page-pager[data-type='luminous'] .akari-page-pager__card:active {
+  transform: scale(0.992);
+  outline: 3px solid
+    color-mix(in oklab, var(--md-sys-color-primary, #6750a4) 84%, transparent);
+  outline-offset: 3px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager
+  .akari-page-pager__card:active,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
   .akari-page-pager__card:active {
-  transform: translateY(-1px) scale(0.99);
+  outline-color: color-mix(
+    in oklab,
+    var(--md-sys-color-primary, #d0bcff) 88%,
+    transparent
+  );
+}
+
+[data-akari-energy] .akari-page-pager .akari-page-pager__card:active,
+.akari-page-pager[data-type='luminous'] .akari-page-pager__card:active {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 84%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  [data-akari-energy]
+  .akari-page-pager
+  .akari-page-pager__card:active,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:active {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 88%,
+    transparent
+  );
 }
 
 .akari-page-pager__halo {
@@ -264,15 +392,20 @@ function onLinkClick(href: string | undefined, event: Event): void {
 }
 
 .akari-page-pager__halo-spot {
-  --_lit-shift: color-mix(
+  --_lit-bleed-light: color-mix(
     in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+    #ffffff 40%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
   );
-  --_lit-spark: color-mix(
+  --_lit-halo-core: color-mix(
     in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+    var(--akari-light-halo-core),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-halo-tail: color-mix(
+    in oklab,
+    var(--akari-light-halo-tail),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
   position: absolute;
   top: 0;
@@ -284,10 +417,10 @@ function onLinkClick(href: string | undefined, event: Event): void {
   transform-origin: 50% 50%;
   background: radial-gradient(
     ellipse closest-side,
-    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
-    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
-    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    color-mix(in oklab, var(--_lit-halo-core) 24%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-halo-core) 18%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-halo-tail) 10%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-halo-tail) 3%, transparent) 78%,
     transparent 100%
   );
 }
@@ -295,6 +428,16 @@ function onLinkClick(href: string | undefined, event: Event): void {
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-pager[data-type='luminous']
   .akari-page-pager__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
@@ -333,6 +476,48 @@ function onLinkClick(href: string | undefined, event: Event): void {
 }
 
 .akari-page-pager__rim-spot {
+  --_lit-bleed-light: color-mix(
+    in oklab,
+    #ffffff 34%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
+  );
+  --_lit-rim-vivid: color-mix(
+    in oklab,
+    var(--akari-light-rim-vivid),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-rim-core: color-mix(
+    in oklab,
+    #ffffff 42%,
+    var(--_lit-rim-vivid)
+  );
+  --_lit-rim-tail: color-mix(
+    in oklab,
+    var(--akari-light-rim-tail),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-rim-core) 76%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-rim-vivid) 66%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-rim-tail) 38%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-rim-tail) 12%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__rim-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -345,23 +530,14 @@ function onLinkClick(href: string | undefined, event: Event): void {
   );
   --_lit-bevel-hi: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-white, 54%),
+    #ffffff var(--akari-energy-bevel-white, 26%),
     var(--_lit-shift)
   );
   --_lit-bevel-shoulder: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    #ffffff var(--akari-energy-bevel-shoulder-white, 14%),
     var(--_lit-shift)
   );
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 104px;
-  height: 104px;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transform-origin: 50% 50%;
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
@@ -543,8 +719,54 @@ function onLinkClick(href: string | undefined, event: Event): void {
   }
 }
 
+html[data-akari-gpu-tier='bad'] .akari-page-pager .akari-page-pager__card,
+html[data-akari-gpu-tier='bad']
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card::after {
+  transition: none;
+  will-change: auto;
+}
+
+html[data-akari-gpu-tier='bad']
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card::after {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 78%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base, var(--md-sys-color-primary)) 14%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:is(:hover, :focus-visible)::after {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 82%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary)) 26%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card::after {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift, var(--md-sys-color-primary)) 8%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary)) 20%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 32%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-pager[data-type='luminous']
+  .akari-page-pager__card:is(:hover, :focus-visible)::after {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 22%, var(--akari-energy-shift, var(--md-sys-color-primary)) 10%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary)) 34%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 36%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .akari-page-pager .akari-page-pager__card,
   .akari-page-pager[data-type='luminous'] .akari-page-pager__card,
+  .akari-page-pager[data-type='luminous'] .akari-page-pager__card::after,
   .akari-page-pager__halo-spot,
   .akari-page-pager__rim-spot,
   .akari-page-pager__sheen,
@@ -553,13 +775,33 @@ function onLinkClick(href: string | undefined, event: Event): void {
     will-change: auto;
   }
 
+  .akari-page-pager .akari-page-pager__card:active,
   .akari-page-pager[data-type='luminous']
-    .akari-page-pager__card:is(:hover, :focus-visible) {
+    .akari-page-pager__card:is(:hover, :focus-visible, :active) {
     transform: none;
   }
 }
 
 @media (forced-colors: active) {
+  .akari-page-pager[data-type='minimal'] .akari-page-pager__card {
+    --m3e-outlined-card-outline-color: CanvasText;
+    --m3e-outlined-card-outline-thickness: 1px;
+  }
+
+  .akari-page-pager .akari-page-pager__card:active,
+  .akari-page-pager[data-type='luminous'] .akari-page-pager__card:active {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+
+  .akari-page-pager[data-type='luminous']
+    .akari-page-pager__card:is(:hover, :focus-visible)::after,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-pager[data-type='luminous']
+    .akari-page-pager__card:is(:hover, :focus-visible)::after {
+    box-shadow: none;
+  }
+
   .akari-page-pager__halo,
   .akari-page-pager__rim,
   .akari-page-pager__sheen {

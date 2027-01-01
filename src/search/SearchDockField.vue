@@ -354,7 +354,7 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   padding-inline: var(--md-sys-measurement-space150, 12px);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full);
   background-color: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
@@ -370,16 +370,16 @@ onUnmounted(() => {
 }
 
 .akari-search-field:hover {
-  border-color: var(--md-sys-color-outline);
-  background-color: var(--md-sys-color-surface-container-highest);
+  border-color: transparent;
+  background-color: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
 }
 
 .akari-search-field:focus-within {
-  border-color: var(--md-sys-color-primary);
-  background-color: var(--md-sys-color-surface-container-highest);
+  border-color: transparent;
+  background-color: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
-  box-shadow: var(--akari-ui-elevation-level2);
+  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
 }
 
 .akari-search-field__icon {
@@ -475,7 +475,7 @@ onUnmounted(() => {
 }
 
 .akari-search-field__clear:hover {
-  background-color: color-mix(in srgb, currentColor 12%, transparent);
+  background-color: color-mix(in oklab, currentColor 12%, transparent);
 }
 
 .akari-search-field__clear m3e-icon {
@@ -491,8 +491,9 @@ onUnmounted(() => {
   min-inline-size: 24px;
   block-size: 20px;
   padding-inline: 6px;
-  border: 1px solid color-mix(in srgb, currentColor 34%, transparent);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface-container-highest);
   color: inherit;
   font-family: inherit;
   font-size: var(--md-sys-typescale-label-small-font-size);
@@ -538,10 +539,10 @@ onUnmounted(() => {
   max-width: none;
   max-height: min(24rem, calc(100dvh - 32px));
   overflow: hidden;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   border-radius: 20px;
-  background-color: var(--md-sys-color-surface-container);
-  box-shadow: var(--akari-ui-elevation-level2);
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: var(--akari-ui-elevation-level3);
   color: var(--md-sys-color-on-surface);
   cursor: default;
 }
@@ -951,10 +952,26 @@ onUnmounted(() => {
   }
 }
 
+html[data-akari-gpu-tier='bad'] .akari-search-field::after {
+  display: none;
+  animation: none;
+  will-change: auto;
+}
+
 @media (forced-colors: active) {
   .akari-search-field[data-akari-lit='custom']::before,
   .akari-search-field[data-searching]::after {
     display: none;
+  }
+
+  .akari-search-field,
+  .akari-search-field__panel,
+  .akari-search-field__kbd {
+    border-color: ButtonBorder;
+  }
+
+  .akari-search-field:focus-within {
+    border-color: Highlight;
   }
 
   .akari-search-field[data-akari-lit='custom'],

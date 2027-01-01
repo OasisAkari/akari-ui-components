@@ -3,6 +3,7 @@ import './blog.css'
 export {
   default as PostCard,
   type PostCardType,
+  type PostCardSurface,
   type PostCardCoverPosition,
   type PostCardNavigatePayload,
   type PostCardProps,

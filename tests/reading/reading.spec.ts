@@ -1481,4 +1481,250 @@ describe('decoupled hero layouts and textless mode', () => {
     expect(layoutCss).not.toContain('!important')
     expect(layoutCss).not.toMatch(/:is\([^)]*::(?:before|after)/)
   })
+
+  it('parses hero.video as string, { src }, or { light, dark } and omits unset keys', () => {
+    const plain = resolveHero({ hero: '/a.png' }, 'en-US')!
+    expect('videoSrc' in plain).toBe(false)
+    expect('videoDarkSrc' in plain).toBe(false)
+
+    const strVideo = resolveHero({ hero: { image: '/a.png', video: ' /hero.webm ' } }, 'en-US')!
+    expect(strVideo.videoSrc).toBe('/hero.webm')
+    expect('videoDarkSrc' in strVideo).toBe(false)
+
+    const objSrc = resolveHero({ hero: { image: '/a.png', video: { src: '/alt.webm' } } }, 'en-US')!
+    expect(objSrc.videoSrc).toBe('/alt.webm')
+    expect('videoDarkSrc' in objSrc).toBe(false)
+
+    const paired = resolveHero(
+      { hero: { image: '/a.png', video: { light: '/l.webm', dark: '/d.webm' } } },
+      'en-US',
+    )!
+    expect(paired.videoSrc).toBe('/l.webm')
+    expect(paired.videoDarkSrc).toBe('/d.webm')
+
+    const dedup = resolveHero(
+      { hero: { image: '/a.png', video: { light: '/same.webm', dark: '/same.webm' } } },
+      'en-US',
+    )!
+    expect(dedup.videoSrc).toBe('/same.webm')
+    expect('videoDarkSrc' in dedup).toBe(false)
+
+    const blank = resolveHero({ hero: { image: '/a.png', video: '   ' } }, 'en-US')!
+    expect('videoSrc' in blank).toBe(false)
+    expect('videoDarkSrc' in blank).toBe(false)
+  })
+
+  it('manages PageHero background video lifecycle (deferred arm, IO, visibility, reduced-motion, bad GPU, error, slot override)', async () => {
+    vi.useFakeTimers()
+    const motion = mockMatchMedia(false)
+
+    let ioCallback: IntersectionObserverCallback | null = null
+    const ioObserve = vi.fn()
+    const ioDisconnect = vi.fn()
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        ioCallback = cb
+      }
+      observe = ioObserve
+      disconnect = ioDisconnect
+      unobserve = vi.fn()
+      takeRecords = vi.fn(() => [])
+      root = null
+      rootMargin = ''
+      thresholds = []
+    }
+    const origIO = globalThis.IntersectionObserver
+    const origRaf = globalThis.requestAnimationFrame
+    const origCancelRaf = globalThis.cancelAnimationFrame
+    const origRIC = (window as Window & { requestIdleCallback?: unknown }).requestIdleCallback
+    const origCIC = (window as Window & { cancelIdleCallback?: unknown }).cancelIdleCallback
+
+    globalThis.IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) =>
+      setTimeout(() => cb(0), 16) as unknown as number) as typeof requestAnimationFrame
+    globalThis.cancelAnimationFrame = ((id: number) => clearTimeout(id)) as typeof cancelAnimationFrame
+    Reflect.deleteProperty(window, 'requestIdleCallback')
+    Reflect.deleteProperty(window, 'cancelIdleCallback')
+
+    cleanups.push(() => {
+      globalThis.IntersectionObserver = origIO
+      globalThis.requestAnimationFrame = origRaf
+      globalThis.cancelAnimationFrame = origCancelRaf
+      if (origRIC !== undefined) {
+        (window as Window & { requestIdleCallback?: unknown }).requestIdleCallback = origRIC
+      }
+      if (origCIC !== undefined) {
+        (window as Window & { cancelIdleCallback?: unknown }).cancelIdleCallback = origCIC
+      }
+      delete document.documentElement.dataset.akariGpuTier
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+    })
+
+    const videoHero = resolveHero(
+      {
+        hero: {
+          image: { light: '/l.png', dark: '/d.png', alt: 'Art' },
+          video: { light: '/l.webm', dark: '/d.webm' },
+        },
+      },
+      'en-US',
+    )!
+
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    cleanups.push(() => host.remove())
+
+    const scheme = ref<'light' | 'dark'>('light')
+    const overrideVideo = ref<string | undefined>(undefined)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          provideUiContext({ resolveUrl: (p) => `/docs${p}` })
+          return () =>
+            h(PageHero, {
+              hero: videoHero,
+              title: 'Video Hero',
+              scheme: scheme.value,
+              videoSrc: overrideVideo.value,
+            })
+        },
+      }),
+    )
+    app.mount(host)
+    await nextTick()
+
+    let video = host.querySelector('video') as HTMLVideoElement | null
+    expect(video).not.toBeNull()
+    expect(video!.getAttribute('src')).toBeNull()
+    expect(video!.getAttribute('preload')).toBe('none')
+    expect(ioObserve).toHaveBeenCalledWith(video)
+
+    // Advance past rAF (16ms) + fallback timer (150ms) to arm video download.
+    vi.advanceTimersByTime(200)
+    await nextTick()
+    expect(video!.getAttribute('src')).toBe('/docs/l.webm')
+    expect(video!.getAttribute('preload')).toBe('auto')
+    expect(video!.getAttribute('poster')).toBe('/docs/l.png')
+
+    const playSpy = vi.spyOn(video!, 'play').mockRejectedValue(new Error('Autoplay blocked'))
+    const pauseSpy = vi.spyOn(video!, 'pause').mockImplementation(() => {})
+
+    // loadeddata marks ready & invokes play (autoplay rejection swallowed safely).
+    video!.dispatchEvent(new Event('loadeddata'))
+    await nextTick()
+    expect(video!.classList.contains('is-ready')).toBe(true)
+    expect(playSpy).toHaveBeenCalledTimes(1)
+
+    // Leaving viewport pauses playback; re-entering resumes.
+    ioCallback!([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver)
+    expect(pauseSpy).toHaveBeenCalledTimes(1)
+    ioCallback!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+    expect(playSpy).toHaveBeenCalledTimes(2)
+
+    // Page hidden pauses playback; visible resumes.
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(pauseSpy).toHaveBeenCalledTimes(2)
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(playSpy).toHaveBeenCalledTimes(3)
+
+    // Dark scheme swaps to dark video URL resolved via uiContext.resolveUrl.
+    scheme.value = 'dark'
+    await nextTick()
+    video = host.querySelector('video')
+    expect(video!.getAttribute('src')).toBe('/docs/d.webm')
+    expect(video!.getAttribute('poster')).toBe('/docs/d.png')
+
+    // Explicit videoSrc prop overrides hero.videoSrc.
+    scheme.value = 'light'
+    overrideVideo.value = 'https://cdn.example.com/override.webm'
+    await nextTick()
+    video = host.querySelector('video')
+    expect(video!.getAttribute('src')).toBe('https://cdn.example.com/override.webm')
+
+    // Error hides video and preserves static image underneath.
+    video!.dispatchEvent(new Event('error'))
+    await nextTick()
+    expect(host.querySelector('video')).toBeNull()
+    expect(host.querySelector('img.akari-page-hero__image--light')).not.toBeNull()
+
+    // Switching scheme resets videoFailed state.
+    scheme.value = 'dark'
+    await nextTick()
+    expect(host.querySelector('video')).not.toBeNull()
+
+    // Reduced motion hides video, turning it off restores video.
+    motion.set(true)
+    await nextTick()
+    expect(host.querySelector('video')).toBeNull()
+    motion.set(false)
+    await nextTick()
+    expect(host.querySelector('video')).not.toBeNull()
+
+    // Bad GPU tier via MutationObserver removes video immediately.
+    document.documentElement.dataset.akariGpuTier = 'bad'
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+    expect(host.querySelector('video')).toBeNull()
+
+    app.unmount()
+
+    // Bad GPU tier present before mount never renders or arms video.
+    const badHost = document.createElement('div')
+    document.body.appendChild(badHost)
+    cleanups.push(() => badHost.remove())
+    const badApp = createApp(
+      defineComponent({
+        render: () => h(PageHero, { hero: videoHero, title: 'Bad GPU Hero' }),
+      }),
+    )
+    badApp.mount(badHost)
+    vi.advanceTimersByTime(500)
+    await nextTick()
+    expect(badHost.querySelector('video')).toBeNull()
+    expect(badHost.querySelector('img')).not.toBeNull()
+    badApp.unmount()
+
+    // Custom #media slot overrides both default img and video.
+    delete document.documentElement.dataset.akariGpuTier
+    const slotHost = document.createElement('div')
+    document.body.appendChild(slotHost)
+    cleanups.push(() => slotHost.remove())
+    const slotApp = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            PageHero,
+            { hero: videoHero, title: 'Custom Media Hero' },
+            { media: () => h('div', { class: 'custom-media-slot' }, 'Custom') },
+          ),
+      }),
+    )
+    slotApp.mount(slotHost)
+    await nextTick()
+    expect(slotHost.querySelector('.custom-media-slot')).not.toBeNull()
+    expect(slotHost.querySelector('video')).toBeNull()
+    expect(slotHost.querySelector('img')).toBeNull()
+    slotApp.unmount()
+  })
+
+  it('absorbs pearl scrims, light-mode calibration, aurora hover easing, and VT inner-relief rules cleanly', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/reading/PageHero.vue'), 'utf-8')
+    expect(source).toContain('--akari-light-rim-vivid')
+    expect(source).toContain('--akari-light-halo-core')
+    expect(source).toContain('--_hero-veil-bottom: 84%;')
+    expect(source).toContain('var(--md-sys-color-primary-container, #eaddff) 24%')
+    expect(source).toContain('var(--md-sys-color-primary-fixed, #eaddff) 24%')
+    expect(source).toContain(':root:not([data-akari-vt-capturing]):not([data-akari-light-settling])')
+    expect(source).toContain('akari-page-hero__rim-spot[data-akari-light-rim]')
+    expect(source).toContain('.akari-article-header__chip')
+    expect(source).toContain('.akari-page-hero__video.is-ready')
+    expect(source).not.toContain('in srgb')
+    expect(source).not.toContain('!important')
+    expect(source).not.toContain('-webkit-mask-image')
+    expect(source).not.toMatch(/:is\([^)]*::(?:before|after)/)
+    expect(source).not.toContain('filter: blur(')
+  })
 })

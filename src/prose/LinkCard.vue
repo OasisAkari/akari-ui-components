@@ -317,7 +317,7 @@ const rootTag = computed(() => {
   );
   --_link-accent: var(--akari-link-accent, var(--md-sys-color-primary, #6750a4));
   --link-card-bg: color-mix(
-    in srgb,
+    in oklab,
     var(--_link-accent) 5%,
     var(--md-sys-color-surface-container, #f3edf7)
   );
@@ -332,14 +332,17 @@ const rootTag = computed(() => {
   border-radius: var(--link-card-radius);
   background: var(--link-card-bg);
   box-shadow:
-    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent),
-    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+    0 1px 3px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
   color: var(--link-card-fg);
   text-decoration: none;
   overflow: visible;
   transition:
-    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
-    transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90));
+    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 320ms cubic-bezier(0.38, 1.21, 0.22, 1)),
+    outline-color var(--md-sys-motion-duration-short-4, 180ms)
+      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    outline-offset var(--md-sys-motion-spring-fast-spatial, 260ms cubic-bezier(0.27, 1.06, 0.18, 1));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .link-card {
@@ -348,40 +351,24 @@ const rootTag = computed(() => {
     var(--akari-link-accent, var(--md-sys-color-primary, #d0bcff))
   );
   --link-card-bg: color-mix(
-    in srgb,
+    in oklab,
     var(--_link-accent) 7%,
     var(--md-sys-color-surface-container, #211f26)
   );
   box-shadow:
-    0 1px 3px color-mix(in srgb, var(--md-sys-color-shadow, #000) 18%, transparent),
-    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
+    0 1px 3px color-mix(in oklab, var(--md-sys-color-shadow, #000) 18%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 24%, transparent);
+}
+
+a.link-card {
+  outline: 3px solid transparent;
+  outline-offset: 0px;
 }
 
 a.link-card:not(.link-card--surface-luminous)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow:
-    0 14px 32px -8px color-mix(
-      in srgb,
-      var(--_link-accent) 20%,
-      color-mix(in srgb, var(--md-sys-color-shadow, #000) 16%, transparent)
-    ),
-    0 6px 14px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent);
-  transition: opacity var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
-}
-
-:is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:not(.link-card--surface-luminous)::after {
-  box-shadow:
-    0 16px 36px -8px color-mix(in srgb, var(--md-sys-color-shadow, #000) 52%, transparent),
-    0 6px 16px -4px color-mix(
-      in srgb,
-      var(--_link-accent) 22%,
-      color-mix(in srgb, var(--md-sys-color-shadow, #000) 34%, transparent)
-    );
+  content: none;
+  display: none;
+  box-shadow: none;
 }
 
 a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
@@ -390,11 +377,7 @@ a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
     var(--_link-accent) 16%,
     var(--md-sys-color-surface-container, #f3edf7)
   );
-  transform: translateY(-2px);
-}
-
-a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible)::after {
-  opacity: 1;
+  transform: none;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
@@ -405,13 +388,46 @@ a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible)::after 
   );
 }
 
-a.link-card:active {
-  transform: translateY(0) scale(0.992);
-}
-
 a.link-card:focus-visible {
   outline: 3px solid var(--_link-accent);
   outline-offset: 2px;
+}
+
+a.link-card:active {
+  transform: scale(0.992);
+  outline: 3px solid
+    color-mix(
+      in oklab,
+      var(--_link-accent, var(--md-sys-color-primary)) 84%,
+      transparent
+    );
+  outline-offset: 3px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:active {
+  outline-color: color-mix(
+    in oklab,
+    var(--_link-accent, var(--md-sys-color-primary)) 88%,
+    transparent
+  );
+}
+
+a.link-card.link-card--surface-luminous:active,
+[data-akari-energy] a.link-card:active {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--_link-accent, var(--md-sys-color-primary))) 84%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) a.link-card.link-card--surface-luminous:active,
+:is([scheme='dark'], [data-theme='dark'], .dark) [data-akari-energy] a.link-card:active {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--_link-accent, var(--md-sys-color-primary))) 88%,
+    transparent
+  );
 }
 
 /* Surface: luminous (borderless outward energy + composited direct-drive rig) */
@@ -444,7 +460,7 @@ a.link-card:focus-visible {
 }
 
 a.link-card--surface-luminous:is(:hover, :focus-visible) {
-  transform: translateY(-2px);
+  transform: none;
 }
 
 .link-card__halo {
@@ -452,15 +468,20 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
 }
 
 .link-card__halo-spot {
-  --_lit-shift: color-mix(
+  --_lit-bleed-light: color-mix(
     in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+    #ffffff 40%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
   );
-  --_lit-spark: color-mix(
+  --_lit-halo-core: color-mix(
     in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+    var(--akari-light-halo-core),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-halo-tail: color-mix(
+    in oklab,
+    var(--akari-light-halo-tail),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
   position: absolute;
   top: 0;
@@ -473,10 +494,10 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
   will-change: transform, opacity;
   background: radial-gradient(
     ellipse closest-side,
-    color-mix(in oklab, var(--_lit-shift) 27%, transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) 24%, transparent) 22%,
-    color-mix(in oklab, var(--_lit-spark) 14%, transparent) 50%,
-    color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 76%,
+    color-mix(in oklab, var(--_lit-halo-core) 24%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-halo-core) 18%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-halo-tail) 10%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-halo-tail) 3%, transparent) 78%,
     transparent 100%
   );
 }
@@ -484,6 +505,16 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .link-card--surface-luminous
   .link-card__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
@@ -522,6 +553,49 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
 }
 
 .link-card__rim-spot {
+  --_lit-bleed-light: color-mix(
+    in oklab,
+    #ffffff 34%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
+  );
+  --_lit-rim-vivid: color-mix(
+    in oklab,
+    var(--akari-light-rim-vivid),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-rim-core: color-mix(
+    in oklab,
+    #ffffff 42%,
+    var(--_lit-rim-vivid)
+  );
+  --_lit-rim-tail: color-mix(
+    in oklab,
+    var(--akari-light-rim-tail),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-rim-core) 76%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-rim-vivid) 66%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-rim-tail) 38%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-rim-tail) 12%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .link-card--surface-luminous
+  .link-card__rim-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -534,24 +608,14 @@ a.link-card--surface-luminous:is(:hover, :focus-visible) {
   );
   --_lit-bevel-hi: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-white, 54%),
+    #ffffff var(--akari-energy-bevel-white, 26%),
     var(--_lit-shift)
   );
   --_lit-bevel-shoulder: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    #ffffff var(--akari-energy-bevel-shoulder-white, 14%),
     var(--_lit-shift)
   );
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 104px;
-  height: 104px;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transform-origin: 50% 50%;
-  will-change: transform, opacity;
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
@@ -956,8 +1020,14 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
   transition: opacity var(--akari-light-settle-fade-ms, 380ms) cubic-bezier(0.2, 0, 0, 1);
 }
 
+html[data-akari-gpu-tier='bad'] a.link-card {
+  transition: none;
+  will-change: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .link-card,
+  a.link-card,
   a.link-card::after,
   .link-card__footer :deep(m3e-icon),
   .link-card__halo-spot,
@@ -976,6 +1046,11 @@ a.link-card:hover .link-card__footer :deep(m3e-icon) {
 }
 
 @media (forced-colors: active) {
+  a.link-card:active {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+
   .link-card__halo,
   .link-card__rim,
   .link-card__sheen {

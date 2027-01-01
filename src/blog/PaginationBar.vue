@@ -231,7 +231,7 @@ function commitDraft(): void {
 
 .akari-pagination--type-pill .akari-pagination__bar {
   background: var(--md-sys-color-surface-container, #f3edf7);
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border: 1px solid transparent;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-pagination--type-pill .akari-pagination__bar {
@@ -290,9 +290,9 @@ function commitDraft(): void {
   min-inline-size: 2.5rem;
   block-size: 36px;
   padding: 0 8px;
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-small, 8px);
-  background: var(--md-sys-color-surface-container-lowest, #fff);
+  background: var(--md-sys-color-surface-container-highest, #e6e0e9);
   color: var(--md-sys-color-on-surface, #1d1b20);
   font-family: inherit;
   font-size: 14px;
@@ -305,7 +305,7 @@ function commitDraft(): void {
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-pagination__input {
-  background: var(--md-sys-color-surface-container-low, #1d1b20);
+  background: var(--md-sys-color-surface-container-highest, #36343b);
 }
 
 .akari-pagination__input:focus-visible {
@@ -342,6 +342,14 @@ function commitDraft(): void {
 @media (prefers-reduced-motion: reduce) {
   .akari-pagination__input {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-pagination--type-pill .akari-pagination__bar,
+  .akari-pagination__input {
+    border-color: ButtonText;
+    background-color: transparent;
   }
 }
 </style>

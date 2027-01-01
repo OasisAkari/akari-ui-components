@@ -260,6 +260,52 @@ describe('PostCard', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.akari-post-card--type-luminous \.akari-post-card__chip::before/)
     expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.akari-post-card--type-luminous \.akari-post-card__chip::before/)
   })
+
+  it('supports surface="clean" via prop and preset, flat hover + ringed active press, and light-mode rim/halo calibration', () => {
+    const propMount = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(PostCard, {
+              title: 'Clean Card',
+              url: '/posts/clean',
+              type: 'filled',
+              surface: 'clean',
+              cover: '/img/banner.png',
+              categories: ['Docs'],
+            })
+        },
+      }),
+    )
+    const propCard = propMount.container.querySelector('.akari-post-card') as HTMLElement
+    expect(propCard.getAttribute('data-surface')).toBe('clean')
+    expect(propCard.classList.contains('akari-post-card--surface-clean')).toBe(true)
+
+    const presetMount = mountApp(
+      defineComponent({
+        setup() {
+          provideUiVariants({ PostCard: { type: 'filled', surface: 'clean', coverPosition: 'top' } })
+          return () => h(PostCard, { title: 'Clean Preset', url: '/posts/clean-preset' })
+        },
+      }),
+    )
+    const presetCard = presetMount.container.querySelector('.akari-post-card') as HTMLElement
+    expect(presetCard.getAttribute('data-type')).toBe('filled')
+    expect(presetCard.getAttribute('data-surface')).toBe('clean')
+    expect(presetCard.classList.contains('akari-post-card--surface-clean')).toBe(true)
+
+    const css = readFileSync(resolve(process.cwd(), 'src/blog/PostCard.vue'), 'utf8')
+    expect(css).toContain('var(--akari-light-halo-core,')
+    expect(css).toContain('var(--akari-light-rim-vivid,')
+    expect(css).not.toContain('translateY(-2px)')
+    expect(css).toMatch(/\.akari-post-card--clickable:hover\s*\{\s*transform:\s*none;\s*\}/)
+    expect(css).toMatch(
+      /\.akari-post-card\.akari-post-card--clickable:active:not\(:has\(\.akari-post-card__chip:active\)\)\s*\{[\s\S]*?outline:\s*3px solid/,
+    )
+    expect(css).toMatch(/\.akari-post-card--surface-clean\.akari-post-card--cover-top \.akari-post-card__media\s*\{[\s\S]*?aspect-ratio:\s*2\.8\s*\/\s*1;/)
+    expect(css).toMatch(/html\[data-akari-gpu-tier='bad'\]\s*\.akari-post-card--surface-clean\.akari-post-card--has-cover\s*\.akari-post-card__chip\s*\{[\s\S]*?backdrop-filter:\s*none;/)
+    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*?\.akari-post-card--surface-clean \.akari-post-card__chip/)
+  })
 })
 
 describe('PostCardGrid', () => {
@@ -651,6 +697,77 @@ describe('SiteNotice', () => {
     const customAside = customWarning.container.querySelector('.akari-site-notice') as HTMLElement
     expect(customAside.getAttribute('data-kind')).toBe('warning')
     expect(customAside.getAttribute('style')).toContain('--akari-notice-accent: #9c4146')
+  })
+
+  it('uses rounded filled medallion icons and supports hiding the floating progress bar via prop or preset', async () => {
+    const propHidden = mountApp(
+      defineComponent({
+        setup() {
+          return () =>
+            h(SiteNotice, {
+              type: 'floating',
+              showProgressBar: false,
+              notices: ['First', 'Second'],
+            })
+        },
+      }),
+    )
+    expect(propHidden.container.querySelector('.akari-site-notice__progress-bar')).toBeNull()
+    const icon = propHidden.container.querySelector('.akari-site-notice__icon') as HTMLElement & {
+      variant?: string
+      filled?: boolean
+      updateComplete?: Promise<boolean>
+    }
+    await icon.updateComplete
+    expect(icon.variant).toBe('rounded')
+    expect(icon.getAttribute('variant')).toBe('rounded')
+    expect(icon.filled).toBe(true)
+    expect(icon.hasAttribute('filled')).toBe(true)
+
+    const presetHidden = mountApp(
+      defineComponent({
+        setup() {
+          provideUiVariants({ SiteNotice: { type: 'floating', showProgressBar: false } })
+          return () => h(SiteNotice, { notices: ['One', 'Two'] })
+        },
+      }),
+    )
+    expect(presetHidden.container.querySelector('.akari-site-notice')?.getAttribute('data-type')).toBe('floating')
+    expect(presetHidden.container.querySelector('.akari-site-notice__progress-bar')).toBeNull()
+
+    const customIconMount = mountApp(
+      defineComponent({
+        setup() {
+          return () => h(SiteNotice, { notices: [{ icon: 'star', text: 'Custom icon' }] })
+        },
+      }),
+    )
+    const customIcon = customIconMount.container.querySelector('.akari-site-notice__icon') as HTMLElement & {
+      variant?: string
+      filled?: boolean
+      updateComplete?: Promise<boolean>
+    }
+    await customIcon.updateComplete
+    expect(customIcon.variant).toBe('outlined')
+    expect(customIcon.getAttribute('variant')).toBe('outlined')
+    expect(customIcon.filled).toBe(true)
+    expect(customIcon.hasAttribute('filled')).toBe(true)
+
+    const blogFiles = [
+      'PostCard.vue',
+      'SiteNotice.vue',
+      'ArticleSurface.vue',
+      'ArticleHeader.vue',
+      'LicenseCard.vue',
+      'DownloadCard.vue',
+      'PaginationBar.vue',
+    ]
+    for (const file of blogFiles) {
+      const src = readFileSync(resolve(process.cwd(), 'src/blog', file), 'utf8')
+      expect(src, `${file} must not use color-mix(in srgb)`).not.toMatch(/color-mix\(\s*in srgb\b/)
+      expect(src, `${file} must not use !important`).not.toContain('!important')
+      expect(src, `${file} must not put pseudo-elements inside :is()`).not.toMatch(/:is\([^)]*::(?:before|after)/)
+    }
   })
 })
 

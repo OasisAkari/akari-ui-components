@@ -21,6 +21,8 @@ export interface PageHeroProps {
   align?: AkariHeroAlign
   scrim?: AkariHeroScrim
   height?: string
+  videoSrc?: string
+  videoDarkSrc?: string
   backdrop?: string | false
   backdropProps?: Record<string, unknown>
   embedded?: boolean
@@ -57,6 +59,8 @@ const props = withDefaults(defineProps<PageHeroProps>(), {
   align: undefined,
   scrim: undefined,
   height: undefined,
+  videoSrc: undefined,
+  videoDarkSrc: undefined,
   backdrop: undefined,
   backdropProps: undefined,
   embedded: false,
@@ -146,11 +150,25 @@ const resolveMeta = computed(
   () => props.resolveMediaMeta ?? uiContext.value.resolveMediaMeta,
 )
 
-const src = computed(() => heroImageHref(props.hero.src, resolveUrl.value))
+const src = computed(() => (props.hero.src ? heroImageHref(props.hero.src, resolveUrl.value) : ''))
 const darkSrc = computed(() =>
   props.hero.darkSrc ? heroImageHref(props.hero.darkSrc, resolveUrl.value) : '',
 )
-const hasMedia = computed(() => Boolean(src.value || darkSrc.value || slots.media))
+const rawLightVideoSrc = computed(() =>
+  (props.videoSrc !== undefined ? props.videoSrc : props.hero.videoSrc ?? '').trim(),
+)
+const rawDarkVideoSrc = computed(() =>
+  (props.videoDarkSrc !== undefined ? props.videoDarkSrc : props.hero.videoDarkSrc ?? '').trim(),
+)
+const resolvedVideoSrc = computed(() =>
+  rawLightVideoSrc.value ? heroImageHref(rawLightVideoSrc.value, resolveUrl.value) : '',
+)
+const resolvedDarkVideoSrc = computed(() =>
+  rawDarkVideoSrc.value ? heroImageHref(rawDarkVideoSrc.value, resolveUrl.value) : '',
+)
+const hasMedia = computed(() =>
+  Boolean(src.value || darkSrc.value || resolvedVideoSrc.value || resolvedDarkVideoSrc.value || slots.media),
+)
 
 const anchorId = computed(() => props.sharedId || uiContext.value.pagePath)
 const anchorsEnabled = computed(() => Boolean(props.sharedTransition && anchorId.value))
@@ -274,6 +292,140 @@ function readSchemeFromDom(): 'light' | 'dark' {
 }
 
 let schemeObserver: MutationObserver | null = null
+let gpuTierObserver: MutationObserver | null = null
+let motionQuery: MediaQueryList | null = null
+let intersectionObserver: IntersectionObserver | null = null
+let armRaf = 0
+let armIdleHandle: number | null = null
+let armTimer: ReturnType<typeof setTimeout> | null = null
+
+const prefersReducedMotion = ref(false)
+const isBadGpu = ref(false)
+const videoReady = ref(false)
+const videoFailed = ref(false)
+const videoLoadArmed = ref(false)
+const isInViewport = ref(true)
+const isPageVisible = ref(true)
+const videoRef = ref<HTMLVideoElement | null>(null)
+
+const activeVideoSrc = computed(() =>
+  effectiveScheme.value === 'dark' && resolvedDarkVideoSrc.value
+    ? resolvedDarkVideoSrc.value
+    : resolvedVideoSrc.value,
+)
+const hasVideo = computed(() => Boolean(activeVideoSrc.value))
+const showVideo = computed(
+  () =>
+    hasVideo.value &&
+    !prefersReducedMotion.value &&
+    !isBadGpu.value &&
+    !videoFailed.value,
+)
+const videoPoster = computed(() => {
+  const poster = effectiveScheme.value === 'dark' && darkSrc.value ? darkSrc.value : src.value
+  return poster || undefined
+})
+
+function cancelVideoArm(): void {
+  if (armRaf && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(armRaf)
+  }
+  armRaf = 0
+  if (armIdleHandle !== null && typeof window !== 'undefined') {
+    const cancelIdle = (
+      window as Window & { cancelIdleCallback?: (id: number) => void }
+    ).cancelIdleCallback
+    cancelIdle?.(armIdleHandle)
+    armIdleHandle = null
+  }
+  if (armTimer !== null) {
+    clearTimeout(armTimer)
+    armTimer = null
+  }
+}
+
+function scheduleVideoArm(): void {
+  if (videoLoadArmed.value || typeof window === 'undefined') return
+  cancelVideoArm()
+  const arm = () => {
+    armIdleHandle = null
+    armTimer = null
+    videoLoadArmed.value = true
+  }
+  const requestIdle = (
+    window as Window & {
+      requestIdleCallback?: (
+        cb: () => void,
+        opts?: { timeout?: number },
+      ) => number
+    }
+  ).requestIdleCallback
+  const afterPaint = () => {
+    armRaf = 0
+    if (typeof requestIdle === 'function') {
+      armIdleHandle = requestIdle(arm, { timeout: 300 })
+    } else {
+      armTimer = setTimeout(arm, 150)
+    }
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    armRaf = requestAnimationFrame(afterPaint)
+  } else {
+    armTimer = setTimeout(arm, 150)
+  }
+}
+
+function syncPlayback(): void {
+  const el = videoRef.value
+  if (!el || !videoLoadArmed.value) return
+  if (showVideo.value && isInViewport.value && isPageVisible.value) {
+    const promise = el.play()
+    if (promise && typeof promise.catch === 'function') {
+      promise.catch(() => {
+        // Autoplay blocked by browser policy; static image stays visible underneath.
+      })
+    }
+  } else {
+    el.pause()
+  }
+}
+
+function onVideoReady(): void {
+  videoReady.value = true
+  syncPlayback()
+}
+
+function onVideoError(): void {
+  videoFailed.value = true
+  videoReady.value = false
+}
+
+function onMotionChange(event: MediaQueryListEvent): void {
+  prefersReducedMotion.value = event.matches
+  syncPlayback()
+}
+
+function onVisibilityChange(): void {
+  if (typeof document === 'undefined') return
+  isPageVisible.value = !document.hidden
+  syncPlayback()
+}
+
+function observeVideo(el: HTMLVideoElement | null): void {
+  intersectionObserver?.disconnect()
+  intersectionObserver = null
+  if (!el || typeof IntersectionObserver === 'undefined') return
+  intersectionObserver = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[0]
+      if (!entry) return
+      isInViewport.value = entry.isIntersecting
+      syncPlayback()
+    },
+    { rootMargin: '240px 0px 240px 0px', threshold: 0 },
+  )
+  intersectionObserver.observe(el)
+}
 
 const activeHeroSrc = computed(() =>
   effectiveScheme.value === 'dark' && props.hero.darkSrc
@@ -372,6 +524,13 @@ function checkComplete(): void {
 onMounted(() => {
   mounted.value = true
   detectedScheme.value = readSchemeFromDom()
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    prefersReducedMotion.value = motionQuery.matches
+    if (typeof motionQuery.addEventListener === 'function') {
+      motionQuery.addEventListener('change', onMotionChange)
+    }
+  }
   if (typeof MutationObserver !== 'undefined') {
     schemeObserver = new MutationObserver(() => {
       detectedScheme.value = readSchemeFromDom()
@@ -386,12 +545,78 @@ onMounted(() => {
       schemeObserver.observe(scoped, opts)
     }
   }
+  if (typeof document !== 'undefined') {
+    isBadGpu.value = document.documentElement.dataset.akariGpuTier === 'bad'
+    if (typeof MutationObserver !== 'undefined') {
+      gpuTierObserver = new MutationObserver(() => {
+        const nextBad = document.documentElement.dataset.akariGpuTier === 'bad'
+        if (nextBad !== isBadGpu.value) {
+          isBadGpu.value = nextBad
+          if (nextBad) {
+            cancelVideoArm()
+          }
+          syncPlayback()
+        }
+      })
+      gpuTierObserver.observe(document.documentElement, {
+        subtree: false,
+        attributes: true,
+        attributeFilter: ['data-akari-gpu-tier'],
+      })
+    }
+    isPageVisible.value = !document.hidden
+    document.addEventListener('visibilitychange', onVisibilityChange)
+  }
+  observeVideo(videoRef.value)
+  if (showVideo.value) {
+    scheduleVideoArm()
+  }
+  if (videoRef.value && videoRef.value.readyState >= 2) {
+    videoReady.value = true
+    syncPlayback()
+  }
   checkComplete()
 })
 
 onBeforeUnmount(() => {
+  cancelVideoArm()
+  if (typeof motionQuery?.removeEventListener === 'function') {
+    motionQuery.removeEventListener('change', onMotionChange)
+  }
+  motionQuery = null
   schemeObserver?.disconnect()
   schemeObserver = null
+  gpuTierObserver?.disconnect()
+  gpuTierObserver = null
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+  }
+  intersectionObserver?.disconnect()
+  intersectionObserver = null
+})
+
+watch(activeVideoSrc, () => {
+  videoReady.value = false
+  videoFailed.value = false
+})
+
+watch(videoRef, (el) => {
+  observeVideo(el)
+  if (el && el.readyState >= 2) {
+    videoReady.value = true
+    syncPlayback()
+  }
+})
+
+watch(showVideo, (allowed) => {
+  if (allowed) {
+    if (!videoLoadArmed.value) {
+      scheduleVideoArm()
+    }
+  } else {
+    cancelVideoArm()
+  }
+  syncPlayback()
 })
 
 watch([src, darkSrc], async () => {
@@ -556,7 +781,15 @@ watch([src, darkSrc], async () => {
         </span>
       </template>
 
-      <slot name="media" :hero="hero" :src="src" :dark-src="darkSrc" :loaded="loaded">
+      <slot
+        name="media"
+        :hero="hero"
+        :src="src"
+        :dark-src="darkSrc"
+        :video-src="activeVideoSrc"
+        :video-ready="videoReady"
+        :loaded="loaded"
+      >
         <template v-if="darkSrc">
           <img
             ref="lightImage"
@@ -582,7 +815,7 @@ watch([src, darkSrc], async () => {
           />
         </template>
         <img
-          v-else
+          v-else-if="src"
           ref="lightImage"
           class="akari-page-hero__image"
           :src="src"
@@ -594,9 +827,29 @@ watch([src, darkSrc], async () => {
           @error="markLightLoaded"
         />
 
+        <video
+          v-if="showVideo"
+          ref="videoRef"
+          :key="activeVideoSrc"
+          class="akari-page-hero__image akari-page-hero__video"
+          :class="{ 'is-ready': videoReady }"
+          :src="videoLoadArmed ? activeVideoSrc : undefined"
+          :poster="videoPoster"
+          autoplay
+          loop
+          muted
+          playsinline
+          :preload="videoLoadArmed ? 'auto' : 'none'"
+          aria-hidden="true"
+          tabindex="-1"
+          @loadeddata="onVideoReady"
+          @canplay="onVideoReady"
+          @error="onVideoError"
+        />
+
         <Transition name="akari-media-fade">
           <span
-            v-if="mounted && !loaded"
+            v-if="mounted && !loaded && (src || darkSrc)"
             class="akari-page-hero__loading"
             :style="overlayStyle"
             aria-hidden="true"
@@ -854,6 +1107,83 @@ watch([src, darkSrc], async () => {
     color-mix(in oklab, var(--_lit-bevel-shoulder) 40%, transparent) 22%,
     color-mix(in oklab, var(--_lit-shift) 26%, transparent) 48%,
     color-mix(in oklab, var(--_lit-spark) 11%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+/* Light-mode luminous edge calibration (uses energy.css tokens with safe fallbacks). */
+:root:not(.dark):not([data-theme='dark']):not([scheme='dark'])
+  .akari-page-hero[data-type='aurora']:not([data-scheme='dark'])
+  .akari-page-hero__halo-spot[data-akari-light-halo] {
+  --_lit-bleed-light: color-mix(
+    in oklab,
+    #ffffff 40%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
+  );
+  --_lit-halo-core: color-mix(
+    in oklab,
+    var(--akari-light-halo-core, color-mix(in oklab, #ffffff 44%, var(--akari-energy-shift))),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-halo-tail: color-mix(
+    in oklab,
+    var(--akari-light-halo-tail, color-mix(in oklab, #ffffff 50%, var(--akari-energy-spark))),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-halo-core) 24%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-halo-core) 18%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-halo-tail) 10%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-halo-tail) 3%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+:root:not(.dark):not([data-theme='dark']):not([scheme='dark'])
+  .akari-page-hero[data-type='aurora']:not([data-scheme='dark'])
+  .akari-page-hero__rim-spot[data-akari-light-rim] {
+  --_lit-bleed-light: color-mix(
+    in oklab,
+    #ffffff 34%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
+  );
+  --_lit-rim-vivid: color-mix(
+    in oklab,
+    var(--akari-light-rim-vivid, color-mix(in oklab, #ffffff 30%, var(--akari-energy-shift))),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-rim-core: color-mix(
+    in oklab,
+    #ffffff 42%,
+    var(--_lit-rim-vivid)
+  );
+  --_lit-rim-tail: color-mix(
+    in oklab,
+    var(--akari-light-rim-tail, color-mix(in oklab, #ffffff 36%, var(--akari-energy-spark))),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-rim-core) 76%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-rim-vivid) 66%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-rim-tail) 38%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-rim-tail) 12%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+:root:not(.dark):not([data-theme='dark']):not([scheme='dark'])
+  .akari-page-hero[data-type='aurora']:not([data-scheme='dark'])
+  .akari-page-hero__text
+  > .akari-page-hero__rim
+  > .akari-page-hero__rim-spot[data-akari-light-rim] {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-rim-core) 82%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-rim-vivid) 72%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-rim-tail) 42%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-rim-tail) 14%, transparent) 78%,
     transparent 100%
   );
 }
@@ -1718,15 +2048,37 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media) {
   --_hero-scrim-light: color-mix(
     in oklab,
-    var(--md-sys-color-surface-bright, #fdfbff) 68%,
+    var(--md-sys-color-primary-container, #eaddff) 24%,
     #ffffff
   );
-  --_hero-scrim-forced-light: color-mix(in oklab, #f8f5fc 45%, #ffffff);
+  --_hero-scrim-forced-light: color-mix(
+    in oklab,
+    var(--md-sys-color-primary-container, #eaddff) 24%,
+    #ffffff
+  );
+  --_hero-veil-bottom: 84%;
+  --_hero-veil-low: 72%;
+  --_hero-veil-mid: 44%;
+  --_hero-veil-high: 14%;
+  --_hero-veil-focal: 34%;
+  --_hero-veil-focal-mid: 14%;
+  --_hero-veil-center-core: 82%;
+  --_hero-veil-center-mid: 60%;
+  --_hero-veil-center-edge: 22%;
   --_scrim-focal-x: 14%;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(var(--akari-hero-height, clamp(300px, 38cqi, 460px)), auto);
   grid-auto-rows: auto;
   gap: 0;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media) {
+  --_hero-scrim-forced-light: color-mix(
+    in oklab,
+    var(--md-sys-color-primary-fixed, #eaddff) 24%,
+    #ffffff
+  );
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='end']:not(.akari-page-hero--no-media) {
@@ -1747,6 +2099,37 @@ watch([src, darkSrc], async () => {
   z-index: 1;
   min-height: 100%;
   border-radius: calc(var(--_radius) - var(--_inset));
+}
+
+/* Ease hover box-shadow across all aurora hero layouts while deferring to VT settling. */
+:root:not([data-akari-vt-capturing]):not([data-akari-light-settling])
+  .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__media {
+  transition: box-shadow var(--md-sys-motion-duration-medium-1, 250ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+:root:not([data-akari-vt-capturing])
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media):not([data-embedded='true']):hover
+  > .akari-page-hero__media {
+  box-shadow:
+    0 18px 40px -10px color-mix(in oklab, var(--akari-energy-base) calc(34% * var(--akari-light-settle-gain, 1)), transparent),
+    0 0 38px -6px color-mix(in oklab, var(--akari-energy-shift) calc(28% * var(--akari-light-settle-gain, 1)), transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark):not([data-akari-vt-capturing])
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media):not([data-embedded='true']):hover
+  > .akari-page-hero__media {
+  box-shadow:
+    0 20px 46px -10px color-mix(in oklab, var(--akari-energy-base) calc(50% * var(--akari-light-settle-gain, 1)), transparent),
+    0 0 46px -6px color-mix(in oklab, var(--akari-energy-shift) calc(40% * var(--akari-light-settle-gain, 1)), transparent);
+}
+
+:root[data-akari-hover]:not([data-akari-vt-capturing]):not([data-akari-light-settling='flight']):not([data-akari-light-settling='hold'])
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media):hover
+  > .akari-page-hero__media
+  > .akari-page-hero__light {
+  opacity: 1;
 }
 
 .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
@@ -1858,21 +2241,23 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
   > .akari-page-hero__media
   > .akari-page-hero__scrim {
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
   background-image:
     radial-gradient(
-      ellipse 88% 78% at var(--_scrim-focal-x, 14%) 92%,
-      color-mix(in oklab, var(--_hero-scrim-light) 56%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-light) 26%, transparent) 58%,
+      ellipse 78% 64% at var(--_scrim-focal-x, 14%) 92%,
+      color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-focal, 34%), transparent) 0%,
+      color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-focal-mid, 14%), transparent) 54%,
       transparent 100%
     ),
     linear-gradient(
       to top,
-      color-mix(in oklab, var(--_hero-scrim-light) 97%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-light) 92%, transparent) 24%,
-      color-mix(in oklab, var(--_hero-scrim-light) 78%, transparent) 46%,
-      color-mix(in oklab, var(--_hero-scrim-light) 42%, transparent) 68%,
-      color-mix(in oklab, var(--_hero-scrim-light) 14%, transparent) 86%,
-      transparent 100%
+      color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-bottom, 84%), transparent) 0%,
+      color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-low, 72%), transparent) 24%,
+      color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-mid, 44%), transparent) 44%,
+      color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-high, 14%), transparent) 62%,
+      transparent 76%
     );
 }
 
@@ -1881,15 +2266,16 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__date {
   color: color-mix(
     in oklab,
-    var(--md-sys-color-on-surface, #1d1b20) 90%,
+    var(--md-sys-color-on-surface, #1d1b20) 92%,
     var(--md-sys-color-on-surface-variant, #49454f)
   );
+  text-shadow: 0 1px 8px color-mix(in oklab, #ffffff 45%, transparent);
 }
 
 .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
   > .akari-page-hero__text
   .akari-page-hero__title {
-  text-shadow: 0 1px 18px color-mix(in oklab, #ffffff 82%, transparent);
+  text-shadow: 0 1px 12px color-mix(in oklab, #ffffff 55%, transparent);
 }
 
 .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
@@ -1897,9 +2283,10 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__tagline {
   color: color-mix(
     in oklab,
-    var(--md-sys-color-on-surface, #1d1b20) 90%,
+    var(--md-sys-color-on-surface, #1d1b20) 92%,
     var(--md-sys-color-on-surface-variant, #49454f)
   );
+  text-shadow: 0 1px 8px color-mix(in oklab, #ffffff 45%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -1934,6 +2321,7 @@ watch([src, darkSrc], async () => {
   > .akari-page-hero__text
   .akari-page-hero__date {
   color: color-mix(in oklab, #f8f6fc 92%, transparent);
+  text-shadow: none;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -1961,21 +2349,13 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-align='center']:not(.akari-page-hero--no-media)
   > .akari-page-hero__media
   > .akari-page-hero__scrim {
-  background-image:
-    radial-gradient(
-      ellipse 86% 80% at 50% 50%,
-      color-mix(in oklab, var(--_hero-scrim-light) 95%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-light) 86%, transparent) 34%,
-      color-mix(in oklab, var(--_hero-scrim-light) 58%, transparent) 64%,
-      color-mix(in oklab, var(--_hero-scrim-light) 20%, transparent) 86%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to top,
-      color-mix(in oklab, var(--_hero-scrim-light) 44%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-light) 18%, transparent) 52%,
-      transparent 100%
-    );
+  background-image: radial-gradient(
+    ellipse 80% 72% at 50% 50%,
+    color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-center-core, 82%), transparent) 0%,
+    color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-center-mid, 60%), transparent) 38%,
+    color-mix(in oklab, var(--_hero-scrim-light) var(--_hero-veil-center-edge, 22%), transparent) 66%,
+    transparent 86%
+  );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -2041,6 +2421,7 @@ watch([src, darkSrc], async () => {
   > .akari-page-hero__text
   .akari-page-hero__date {
   color: color-mix(in oklab, #f8f6fc 92%, transparent);
+  text-shadow: none;
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
@@ -2075,19 +2456,18 @@ watch([src, darkSrc], async () => {
   > .akari-page-hero__scrim {
   background-image:
     radial-gradient(
-      ellipse 88% 78% at var(--_scrim-focal-x, 14%) 92%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 60%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 28%, transparent) 58%,
+      ellipse 78% 64% at var(--_scrim-focal-x, 14%) 92%,
+      color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-focal, 34%), transparent) 0%,
+      color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-focal-mid, 14%), transparent) 54%,
       transparent 100%
     ),
     linear-gradient(
       to top,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 98%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 94%, transparent) 24%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 82%, transparent) 46%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 46%, transparent) 68%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 16%, transparent) 86%,
-      transparent 100%
+      color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-bottom, 84%), transparent) 0%,
+      color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-low, 72%), transparent) 24%,
+      color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-mid, 44%), transparent) 44%,
+      color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-high, 14%), transparent) 62%,
+      transparent 76%
     );
 }
 
@@ -2098,21 +2478,13 @@ watch([src, darkSrc], async () => {
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light'][data-hero-align='center']:not(.akari-page-hero--no-media)
   > .akari-page-hero__media
   > .akari-page-hero__scrim {
-  background-image:
-    radial-gradient(
-      ellipse 86% 80% at 50% 50%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 96%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 88%, transparent) 34%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 62%, transparent) 64%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 24%, transparent) 86%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to top,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 48%, transparent) 0%,
-      color-mix(in oklab, var(--_hero-scrim-forced-light) 20%, transparent) 52%,
-      transparent 100%
-    );
+  background-image: radial-gradient(
+    ellipse 80% 72% at 50% 50%,
+    color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-center-core, 82%), transparent) 0%,
+    color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-center-mid, 60%), transparent) 38%,
+    color-mix(in oklab, var(--_hero-scrim-forced-light) var(--_hero-veil-center-edge, 22%), transparent) 66%,
+    transparent 86%
+  );
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
@@ -2131,6 +2503,7 @@ watch([src, darkSrc], async () => {
   > .akari-page-hero__text
   .akari-page-hero__date {
   color: #242029;
+  text-shadow: 0 1px 8px color-mix(in oklab, #ffffff 45%, transparent);
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
@@ -2141,7 +2514,7 @@ watch([src, darkSrc], async () => {
   > .akari-page-hero__text
   .akari-page-hero__title {
   color: #1d1b20;
-  text-shadow: 0 1px 18px color-mix(in oklab, #ffffff 84%, transparent);
+  text-shadow: 0 1px 12px color-mix(in oklab, #ffffff 55%, transparent);
 }
 
 .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
@@ -2151,8 +2524,8 @@ watch([src, darkSrc], async () => {
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='light']:not(.akari-page-hero--no-media)
   > .akari-page-hero__text
   .akari-page-hero__tagline {
-  color: color-mix(in oklab, #1d1b20 90%, transparent);
-  text-shadow: none;
+  color: color-mix(in oklab, #1d1b20 92%, transparent);
+  text-shadow: 0 1px 8px color-mix(in oklab, #ffffff 45%, transparent);
 }
 
 /* Forced scrim="none" */
@@ -2163,6 +2536,7 @@ watch([src, darkSrc], async () => {
   .akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='none']:not(.akari-page-hero--no-media)
   > .akari-page-hero__media
   > .akari-page-hero__scrim {
+  background: none;
   display: none;
 }
 
@@ -2194,8 +2568,26 @@ watch([src, darkSrc], async () => {
 
 .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
   > .akari-page-hero__text::before,
+.akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text::after,
+.akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text::before,
+.akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text::after,
+:root[data-akari-style='clean-docs']
+  .akari-page-hero[data-type='minimal']
+  > .akari-page-hero__text::before,
+:root[data-akari-style='clean-docs']
+  .akari-page-hero[data-type='minimal']
+  > .akari-page-hero__text::after,
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]::before,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]::before,
+:is([scheme='dark'], [data-theme='dark'], .dark)[data-akari-style='clean-docs']
+  .akari-page-hero[data-type='minimal']
   > .akari-page-hero__text[data-akari-lit-active]::before {
   content: none;
 }
@@ -2206,11 +2598,41 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
   > .akari-page-hero__text[data-akari-lit-active]
   > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+.akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:root[data-akari-style='clean-docs']
+  .akari-page-hero[data-type='minimal']
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
 .akari-page-hero[data-type='aurora'][data-hero-layout='minimal']:not([data-has-backdrop='true'])
   > .akari-page-hero__text
   > .akari-page-hero__text-plate,
 .akari-page-hero[data-type='aurora'][data-hero-layout='minimal']:not([data-has-backdrop='true'])
   > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text[data-akari-lit-active]
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)[data-akari-style='clean-docs']
+  .akari-page-hero[data-type='minimal']
+  > .akari-page-hero__text
   > .akari-page-hero__text-plate,
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-page-hero[data-type='aurora'][data-hero-layout='minimal']:not([data-has-backdrop='true'])
@@ -2227,6 +2649,13 @@ watch([src, darkSrc], async () => {
 
 .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
   > .akari-page-hero__text
+  > :is(.akari-page-hero__halo, .akari-page-hero__rim),
+.akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > :is(.akari-page-hero__halo, .akari-page-hero__rim),
+:root[data-akari-style='clean-docs']
+  .akari-page-hero[data-type='minimal']
+  > .akari-page-hero__text
   > :is(.akari-page-hero__halo, .akari-page-hero__rim) {
   display: none;
 }
@@ -2234,7 +2663,61 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-hero-layout='minimal']:not([data-has-backdrop='true'])
   > .akari-page-hero__text
   > .akari-page-hero__text-plate
-  > :is(.akari-page-hero__pattern, .akari-page-hero__light) {
+  > :is(.akari-page-hero__pattern, .akari-page-hero__light, .akari-page-hero__backdrop),
+.akari-page-hero[data-type='minimal']:not([data-has-backdrop='true'])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate
+  > :is(.akari-page-hero__pattern, .akari-page-hero__light, .akari-page-hero__backdrop),
+:root[data-akari-style='clean-docs']
+  .akari-page-hero[data-type='minimal']
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate
+  > :is(.akari-page-hero__pattern, .akari-page-hero__light, .akari-page-hero__backdrop) {
+  display: none;
+}
+
+/* Clean Docs full-bleed geometry and no-media reset */
+:root[data-akari-style='clean-docs']
+  .akari-page-hero[data-hero-layout='full-bleed'] {
+  --_radius: var(--md-sys-shape-corner-extra-large, 28px);
+}
+
+:root[data-akari-style='clean-docs']
+  .akari-page-hero.akari-page-hero--no-media
+  > .akari-page-hero__text {
+  min-height: 0;
+  padding: 0;
+}
+
+:root[data-akari-style='clean-docs']
+  .akari-page-hero.akari-page-hero--no-media[data-embedded='true']
+  > .akari-page-hero__text {
+  padding: 24px 28px 8px;
+}
+
+:root[data-akari-style='clean-docs']
+  .akari-page-hero.akari-page-hero--no-media
+  > .akari-page-hero__text::before,
+:root[data-akari-style='clean-docs']
+  .akari-page-hero.akari-page-hero--no-media
+  > .akari-page-hero__text::after {
+  content: none;
+}
+
+:root[data-akari-style='clean-docs']
+  .akari-page-hero.akari-page-hero--no-media
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-akari-style='clean-docs']
+  .akari-page-hero.akari-page-hero--no-media
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate
+  > :is(.akari-page-hero__pattern, .akari-page-hero__light, .akari-page-hero__backdrop) {
   display: none;
 }
 
@@ -2271,8 +2754,15 @@ watch([src, darkSrc], async () => {
 .akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media)
   > .akari-page-hero__text::before,
 .akari-page-hero[data-hero-layout='image-only']:not(.akari-page-hero--no-media)
-  > .akari-page-hero__text::before {
+  > .akari-page-hero__text::before,
+.akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > :is(.akari-page-hero__halo, .akari-page-hero__rim),
+.akari-page-hero[data-hero-layout='image-only']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > :is(.akari-page-hero__halo, .akari-page-hero__rim) {
   content: none;
+  display: none;
 }
 
 .akari-page-hero[data-hero-textless]:not(.akari-page-hero--no-media) > .akari-page-hero__media,
@@ -2344,6 +2834,137 @@ watch([src, darkSrc], async () => {
   }
 }
 
+/* Preserve static 1.5px inner relief on aurora PageHero text plates and media
+ * frames across VT capture and flight while keeping outer shadows, halos, and
+ * dynamic pointer-tracking rim spots suppressed. */
+:root[data-akari-vt-capturing]
+  .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:root[data-akari-light-settling='flight']
+  .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background:
+    radial-gradient(
+        ellipse 78% 72% at 12% 16%,
+        color-mix(in oklab, var(--akari-energy-base) 4%, transparent) 0%,
+        transparent 66%
+      )
+      padding-box,
+    radial-gradient(
+        ellipse 72% 68% at 88% 20%,
+        color-mix(in oklab, var(--akari-energy-shift) 4.5%, transparent) 0%,
+        transparent 64%
+      )
+      padding-box,
+    linear-gradient(
+        140deg var(--akari-in-oklab),
+        color-mix(
+          in oklab,
+          var(--akari-energy-base) 2%,
+          var(--akari-ui-hero-text-color, var(--md-sys-color-surface-container-low, #f7f2fa))
+        ),
+        color-mix(
+          in oklab,
+          var(--akari-energy-shift) 2%,
+          var(--md-sys-color-surface-container, #f3edf7)
+        )
+      )
+      padding-box,
+    linear-gradient(
+        175deg,
+        color-mix(in oklab, #ffffff 74%, transparent) 0%,
+        color-mix(in oklab, #ffffff 20%, transparent) 42%,
+        color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 100%
+      )
+      border-box;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)[data-akari-vt-capturing]
+  .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate,
+:is([scheme='dark'], [data-theme='dark'], .dark)[data-akari-light-settling='flight']
+  .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+  > .akari-page-hero__text
+  > .akari-page-hero__text-plate {
+  background:
+    radial-gradient(
+        ellipse 78% 72% at 12% 16%,
+        color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 0%,
+        transparent 66%
+      )
+      padding-box,
+    radial-gradient(
+        ellipse 72% 68% at 88% 20%,
+        color-mix(in oklab, var(--akari-energy-shift) 6%, transparent) 0%,
+        transparent 64%
+      )
+      padding-box,
+    linear-gradient(
+        140deg var(--akari-in-oklab),
+        color-mix(
+          in oklab,
+          var(--akari-energy-base) 3%,
+          var(--akari-ui-hero-text-color, var(--md-sys-color-surface-container-low, #1d1b20))
+        ),
+        color-mix(
+          in oklab,
+          var(--akari-energy-shift) 3%,
+          var(--md-sys-color-surface-container, #211f26)
+        )
+      )
+      padding-box,
+    linear-gradient(
+        175deg,
+        color-mix(in oklab, #ffffff 16%, transparent) 0%,
+        color-mix(in oklab, #ffffff 7%, var(--akari-energy-shift) 3%) 48%,
+        color-mix(in oklab, #000000 10%, transparent) 100%
+      )
+      border-box;
+}
+
+:root[data-akari-light-settling='hold']
+  .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+  > .akari-page-hero__text
+  > .akari-page-hero__rim,
+:root[data-akari-vt-capturing]
+  .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__media
+  > .akari-page-hero__rim,
+:root[data-akari-light-settling='flight']
+  .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__media
+  > .akari-page-hero__rim,
+:root[data-akari-light-settling='hold']
+  .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__media
+  > .akari-page-hero__rim {
+  visibility: visible;
+  opacity: 1;
+}
+
+:root[data-akari-vt-capturing]
+  .akari-page-hero[data-type='aurora']
+  > :is(.akari-page-hero__text, .akari-page-hero__media)
+  > .akari-page-hero__rim
+  > .akari-page-hero__rim-spot[data-akari-light-rim],
+:root[data-akari-light-settling='flight']
+  .akari-page-hero[data-type='aurora']
+  > :is(.akari-page-hero__text, .akari-page-hero__media)
+  > .akari-page-hero__rim
+  > .akari-page-hero__rim-spot[data-akari-light-rim],
+:root[data-akari-light-settling='hold']
+  .akari-page-hero[data-type='aurora']
+  > :is(.akari-page-hero__text, .akari-page-hero__media)
+  > .akari-page-hero__rim
+  > .akari-page-hero__rim-spot[data-akari-light-rim] {
+  visibility: hidden;
+  opacity: 0;
+  will-change: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .akari-page-hero__pattern {
     animation: none;
@@ -2358,6 +2979,9 @@ watch([src, darkSrc], async () => {
 
   .akari-page-hero__light,
   .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+  :root:not([data-akari-vt-capturing]):not([data-akari-light-settling])
+    .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media,
   .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate,
   :root[data-akari-light-settling='fade']
     .akari-page-hero[data-type='aurora']
@@ -2375,6 +2999,53 @@ watch([src, darkSrc], async () => {
   }
 }
 
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-type='aurora'] .akari-page-hero__glow,
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-type='aurora'] .akari-page-hero__rim-spot,
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-type='aurora'] .akari-page-hero__halo {
+  display: none;
+  will-change: auto;
+}
+
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate,
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-embedded='true'][data-type='aurora'] .akari-page-hero__text-plate,
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-type='aurora'] .akari-page-hero__media:hover,
+html[data-akari-gpu-tier='bad']:not([data-akari-vt-capturing])
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media):not([data-embedded='true']):hover
+  > .akari-page-hero__media,
+html[data-akari-gpu-tier='bad'] .akari-page-hero[data-embedded='true'][data-type='aurora'] .akari-page-hero__media {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 78%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base, var(--md-sys-color-primary)) 14%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
+  transition: none;
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__text-plate,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-embedded='true'][data-type='aurora']
+  .akari-page-hero__text-plate,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-type='aurora']
+  .akari-page-hero__media:hover,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark):not([data-akari-vt-capturing])
+  .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media):not([data-embedded='true']):hover
+  > .akari-page-hero__media,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-embedded='true'][data-type='aurora']
+  .akari-page-hero__media {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift, var(--md-sys-color-primary)) 8%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary)) 20%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 32%, transparent);
+  transition: none;
+}
+
 @media (forced-colors: active) {
   .akari-page-hero__pattern,
   .akari-page-hero__light {
@@ -2385,6 +3056,7 @@ watch([src, darkSrc], async () => {
   .akari-page-hero__rim-spot,
   .akari-page-hero__light,
   .akari-page-hero__glow {
+    background: none;
     will-change: auto;
   }
 
@@ -2399,18 +3071,57 @@ watch([src, darkSrc], async () => {
 
   .akari-page-hero[data-type='aurora'] .akari-page-hero__text::before,
   .akari-page-hero__halo,
-  .akari-page-hero__rim {
+  .akari-page-hero__rim,
+  :root[data-akari-light-settling='hold']
+    .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+    > .akari-page-hero__text
+    > .akari-page-hero__rim,
+  :root[data-akari-vt-capturing]
+    .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media
+    > .akari-page-hero__rim,
+  :root[data-akari-light-settling='flight']
+    .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media
+    > .akari-page-hero__rim,
+  :root[data-akari-light-settling='hold']
+    .akari-page-hero[data-type='aurora']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media
+    > .akari-page-hero__rim {
     display: none;
   }
 
-  .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate {
+  .akari-page-hero[data-type='aurora'] .akari-page-hero__text-plate,
+  :root[data-akari-vt-capturing]
+    .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+    > .akari-page-hero__text
+    > .akari-page-hero__text-plate,
+  :root[data-akari-light-settling='flight']
+    .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+    > .akari-page-hero__text
+    > .akari-page-hero__text-plate,
+  :is([scheme='dark'], [data-theme='dark'], .dark)[data-akari-vt-capturing]
+    .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+    > .akari-page-hero__text
+    > .akari-page-hero__text-plate,
+  :is([scheme='dark'], [data-theme='dark'], .dark)[data-akari-light-settling='flight']
+    .akari-page-hero[data-type='aurora']:not([data-hero-layout='full-bleed']):not([data-hero-layout='minimal']):not([data-hero-layout='image-only']):not([data-hero-textless])
+    > .akari-page-hero__text
+    > .akari-page-hero__text-plate {
     border-color: CanvasText;
     background: Canvas;
     box-shadow: none;
   }
 
-  .akari-page-hero[data-type='aurora'] .akari-page-hero__media {
+  .akari-page-hero[data-type='aurora'] .akari-page-hero__media,
+  :root:not([data-akari-vt-capturing])
+    .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media):not([data-embedded='true']):hover
+    > .akari-page-hero__media,
+  :is([scheme='dark'], [data-theme='dark'], .dark):not([data-akari-vt-capturing])
+    .akari-page-hero[data-type='aurora'][data-hero-layout='full-bleed']:not(.akari-page-hero--no-media):not([data-embedded='true']):hover
+    > .akari-page-hero__media {
     box-shadow: none;
+    transition: none;
   }
 
   .akari-page-hero[data-type='aurora'] .akari-page-hero__media::before,
@@ -2420,7 +3131,12 @@ watch([src, darkSrc], async () => {
 
   .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
     > .akari-page-hero__media
+    > .akari-page-hero__scrim,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__media
     > .akari-page-hero__scrim {
+    background: none;
     display: none;
   }
 
@@ -2445,8 +3161,23 @@ watch([src, darkSrc], async () => {
 
   .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
     > .akari-page-hero__text
+    .akari-page-hero__date,
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
     .akari-page-hero__title,
   .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    .akari-page-hero__tagline,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    .akari-page-hero__date,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    .akari-page-hero__title,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
     > .akari-page-hero__text
     .akari-page-hero__tagline {
     text-shadow: none;
@@ -2465,5 +3196,170 @@ watch([src, darkSrc], async () => {
   .akari-page-hero:not([data-scheme])
   .akari-page-hero__image--dark {
   display: none;
+}
+
+/* Slotted #media elements do not receive PageHero's scoped data-v attribute,
+ * so keep absolute overlay, fit, scheme visibility, and video rules unscoped. */
+.akari-page-hero__media > .akari-page-hero__image,
+.akari-page-hero__media > .akari-page-hero__video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.akari-page-hero__media[data-fit='contain'] > .akari-page-hero__image,
+.akari-page-hero__media[data-fit='contain'] > .akari-page-hero__video {
+  padding: clamp(16px, 3cqi, 40px);
+  object-fit: contain;
+}
+
+.akari-page-hero[data-type='aurora'] .akari-page-hero__media > .akari-page-hero__video {
+  inset: 1.5px;
+  z-index: 1;
+  width: calc(100% - 3px);
+  height: calc(100% - 3px);
+  border-radius: calc(var(--_radius) - var(--_inset) - 1.5px);
+}
+
+.akari-page-hero[data-scheme='dark'] .akari-page-hero__media > .akari-page-hero__image--light,
+.akari-page-hero[data-scheme='light'] .akari-page-hero__media > .akari-page-hero__image--dark {
+  display: none;
+}
+
+.akari-page-hero__video {
+  z-index: 1;
+  opacity: 0;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short-4, 200ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.akari-page-hero__video.is-ready {
+  opacity: 1;
+}
+
+/* Slotted ArticleHeader metadata/chips overlaid on full-bleed heroes. */
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  > .akari-article-header__hero-categories {
+  position: relative;
+  z-index: 1;
+  max-inline-size: min(64ch, 100%);
+  pointer-events: auto;
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  :is(.akari-article-header__meta, .akari-article-header__updated) {
+  color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #1d1b20) 90%,
+    var(--md-sys-color-on-surface-variant, #49454f)
+  );
+  text-shadow: 0 1px 8px color-mix(in oklab, #ffffff 45%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  :is(.akari-article-header__meta, .akari-article-header__updated),
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  :is(.akari-article-header__meta, .akari-article-header__updated),
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  :is(.akari-article-header__meta, .akari-article-header__updated) {
+  color: color-mix(in oklab, #ffffff 88%, transparent);
+  text-shadow: 0 1px 8px color-mix(in oklab, #000000 50%, transparent);
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-surface, #fef7ff) 90%,
+    transparent
+  );
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+.akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-surface, #fef7ff) 96%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip {
+  background-color: color-mix(in oklab, #000000 66%, transparent);
+  color: #ffffff;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip:hover,
+.akari-page-hero[data-hero-layout='full-bleed'][data-scheme='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip:hover,
+.akari-page-hero[data-hero-layout='full-bleed'][data-hero-scrim='dark']:not(.akari-page-hero--no-media)
+  > .akari-page-hero__text
+  .akari-article-header__chip:hover {
+  background-color: color-mix(in oklab, #000000 76%, transparent);
+}
+
+html[data-akari-gpu-tier='bad'] .akari-page-hero__video {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akari-page-hero__video {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    :is(.akari-article-header__meta, .akari-article-header__updated),
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    :is(.akari-article-header__meta, .akari-article-header__updated) {
+    text-shadow: none;
+  }
+
+  .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    .akari-article-header__chip,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-page-hero[data-hero-layout='full-bleed']:not(.akari-page-hero--no-media)
+    > .akari-page-hero__text
+    .akari-article-header__chip {
+    border: 1px solid ButtonText;
+    background-color: Canvas;
+    color: ButtonText;
+    backdrop-filter: none;
+    text-shadow: none;
+  }
 }
 </style>

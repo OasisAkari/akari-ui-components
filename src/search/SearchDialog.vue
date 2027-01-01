@@ -1084,7 +1084,7 @@ function parts(text: string | undefined, result: AkariSearchResult) {
    * so the host draws fill and outline and its container stays clear.
    */
   box-sizing: border-box;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-color: var(--md-sys-color-surface-container-high);
   transition:
@@ -1100,8 +1100,8 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 }
 
 .akari-search-dialog__bar:hover {
-  border-color: var(--md-sys-color-outline);
-  background-color: var(--md-sys-color-surface-container-highest);
+  border-color: transparent;
+  background-color: var(--md-sys-color-surface-container-high);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1249,14 +1249,26 @@ function parts(text: string | undefined, result: AkariSearchResult) {
 .akari-search-result {
   --_list-item-top-container-shape: 0px;
   --_list-item-bottom-container-shape: 0px;
-  min-height: var(--m3e-list-item-two-line-height, 72px);
+  /*
+   * M3eListActionElement wraps `<m3e-list-item-button class="button">` without
+   * propagating host `min-height`; drive row height through the inner button's
+   * line-height tokens so adjacent options touch flush edge-to-edge.
+   */
+  flex: none;
+  min-height: 0;
+  --m3e-list-item-one-line-height: 72px;
+  --m3e-list-item-two-line-height: 72px;
   transition:
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1)),
     color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.8, 0.34, 1));
 }
 
 .akari-search-result[data-has-excerpt] {
-  min-height: var(--m3e-list-item-three-line-height, 88px);
+  flex: none;
+  min-height: 0;
+  --m3e-list-item-one-line-height: 88px;
+  --m3e-list-item-two-line-height: 88px;
+  --m3e-list-item-three-line-height: 88px;
 }
 
 .akari-search-result:first-child {
@@ -1342,9 +1354,9 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   justify-content: center;
   box-sizing: border-box;
   padding-inline: var(--md-sys-measurement-space50, 4px);
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-extra-small);
-  background-color: transparent;
+  background-color: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
   font-family: inherit;
   font-size: var(--md-sys-typescale-label-small-font-size);
@@ -2882,7 +2894,30 @@ function parts(text: string | undefined, result: AkariSearchResult) {
   }
 }
 
+html[data-akari-gpu-tier='bad'] .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__aura,
+html[data-akari-gpu-tier='bad'] .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__bar-field,
+html[data-akari-gpu-tier='bad'] .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__bar-ring,
+html[data-akari-gpu-tier='bad']
+  .akari-search-dialog[data-surface='luminous']:is([data-searching], [data-flow-running]):not([data-layout='fullscreen'])
+  .akari-search-dialog__aura-glow,
+html[data-akari-gpu-tier='bad']
+  .akari-search-dialog[data-surface='luminous']:is([data-searching], [data-flow-running]):not([data-layout='fullscreen'])
+  .akari-search-dialog__aura-dot-mask,
+html[data-akari-gpu-tier='bad']
+  .akari-search-dialog[data-surface='luminous']:is([data-searching], [data-flow-running]):not([data-layout='fullscreen'])
+  .akari-search-dialog__aura-laser {
+  display: none;
+  animation: none;
+  will-change: auto;
+}
+
 @media (forced-colors: active) {
+  .akari-search-dialog:not([data-layout='fullscreen']) .akari-search-dialog__bar,
+  .akari-search-dialog__hints kbd,
+  .akari-search-state__hint kbd {
+    border-color: ButtonBorder;
+  }
+
   .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__aura,
   .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__bar-field,
   .akari-search-dialog[data-surface='luminous'] .akari-search-dialog__bar-ring,

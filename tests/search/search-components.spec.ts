@@ -2667,6 +2667,55 @@ describe('ghost topbar SearchTrigger regressions', () => {
     expect(dialog.querySelector('.akari-search-dialog__bar-ring')).toBeNull()
   })
 
+  it('includes bad-GPU cutbacks and flush search-result row-height tokens across search SFCs', () => {
+    const triggerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchTrigger.vue'),
+      'utf8',
+    )
+    const fieldSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockField.vue'),
+      'utf8',
+    )
+    const dialogSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDialog.vue'),
+      'utf8',
+    )
+    const layerSrc = readFileSync(
+      resolve(process.cwd(), 'src/search/SearchDockLayer.vue'),
+      'utf8',
+    )
+
+    expect(triggerSrc).toMatch(
+      /html\[data-akari-gpu-tier='bad'\]\s+\.akari-search-trigger\s+\.akari-search-trigger__laser,\s*html\[data-akari-gpu-tier='bad'\]\s+\.akari-search-trigger\s+\.akari-search-trigger__field\s*\{\s*display:\s*none;\s*animation:\s*none;\s*will-change:\s*auto;\s*\}/,
+    )
+    expect(fieldSrc).toMatch(
+      /html\[data-akari-gpu-tier='bad'\]\s+\.akari-search-field::after\s*\{\s*display:\s*none;\s*animation:\s*none;\s*will-change:\s*auto;\s*\}/,
+    )
+    expect(dialogSrc).toContain('html[data-akari-gpu-tier=\'bad\'] .akari-search-dialog[data-surface=\'luminous\'] .akari-search-dialog__aura')
+    expect(dialogSrc).toContain('html[data-akari-gpu-tier=\'bad\'] .akari-search-dialog[data-surface=\'luminous\'] .akari-search-dialog__bar-field')
+    expect(dialogSrc).toContain('html[data-akari-gpu-tier=\'bad\'] .akari-search-dialog[data-surface=\'luminous\'] .akari-search-dialog__bar-ring')
+    expect(dialogSrc).toMatch(
+      /\.akari-search-result\s*\{[\s\S]*?flex:\s*none;\s*min-height:\s*0;\s*--m3e-list-item-one-line-height:\s*72px;\s*--m3e-list-item-two-line-height:\s*72px;/,
+    )
+    expect(dialogSrc).toMatch(
+      /\.akari-search-result\[data-has-excerpt\]\s*\{[\s\S]*?flex:\s*none;\s*min-height:\s*0;\s*--m3e-list-item-one-line-height:\s*88px;\s*--m3e-list-item-two-line-height:\s*88px;\s*--m3e-list-item-three-line-height:\s*88px;/,
+    )
+    expect(layerSrc).toMatch(
+      /\.akari-search-dock\[data-fading\]\s*\{\s*opacity:\s*0;\s*visibility:\s*hidden;\s*pointer-events:\s*none;\s*transition:\s*none;\s*\}/,
+    )
+
+    // Non-energy MD3 borderless tonal defaults + forced-colors restores (absorbed from theme base.css)
+    expect(triggerSrc).toContain('border: 1px solid transparent;')
+    expect(triggerSrc).toContain('color-mix(\n    in oklab,\n    var(--md-sys-color-on-surface) 8%,\n    var(--md-sys-color-surface-container-high)\n  )')
+    expect(triggerSrc).toContain('background-color: var(--md-sys-color-surface-container-highest);')
+    expect(fieldSrc).toContain('border: 1px solid transparent;')
+    expect(fieldSrc).toContain('box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);')
+    expect(fieldSrc).toContain('box-shadow: var(--akari-ui-elevation-level3);')
+    expect(fieldSrc).not.toContain('color-mix(in srgb')
+    expect(dialogSrc).toContain('border: 1px solid transparent;')
+    expect(dialogSrc).toContain('background-color: var(--md-sys-color-surface-container-highest);')
+  })
+
   it('establishes dynamic data-akari-energy scopes and removes hardcoded neon fallback hexes across search SFCs', () => {
     const triggerSrc = readFileSync(
       resolve(process.cwd(), 'src/search/SearchTrigger.vue'),

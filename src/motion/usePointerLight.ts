@@ -58,6 +58,14 @@ const FAST_SWEEP_SPEED_PX_S = 450
 const FAST_FRAME_MIN_INTERVAL_MS = 14
 const MAX_CONCURRENT_DECAYING_TRAILS = 3
 const LIGHT_RIG_ATTRIBUTE = 'data-akari-light-rig'
+const GPU_TIER_ATTRIBUTE = 'data-akari-gpu-tier'
+
+function isGpuTierBad(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    document.documentElement.dataset.akariGpuTier === 'bad'
+  )
+}
 
 interface LightRig {
   haloSpot: HTMLElement | null
@@ -849,7 +857,7 @@ export function usePointerLight(
 
   function stepRimTrails(frameNow: number): void {
     rimTrailFrame = 0
-    if (isLightSuppressed() || rimFadeMs <= 0 || prefersReducedMotion()) {
+    if (isGpuTierBad() || isLightSuppressed() || rimFadeMs <= 0 || prefersReducedMotion()) {
       clearLit()
       return
     }
@@ -957,8 +965,9 @@ export function usePointerLight(
 
   function stepSettleRamp(now: number): void {
     settleRampFrame = 0
-    if (isLightSuppressed()) {
+    if (isGpuTierBad() || isLightSuppressed()) {
       settleGain = 0
+      if (isGpuTierBad()) clearLit()
       return
     }
     if (settleRampStartAt < 0) settleRampStartAt = now
@@ -982,7 +991,37 @@ export function usePointerLight(
     }
   }
 
+  function syncGpuTierState(): void {
+    if (isGpuTierBad()) {
+      if (frame && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(frame)
+        frame = 0
+      }
+      cancelDecay()
+      cancelSettleRamp()
+      cancelRimTrails()
+      resetPointerVelocity()
+      pointer = null
+      pointerInsideScope = false
+      clearLit()
+      if (typeof document !== 'undefined') {
+        document.documentElement.removeAttribute(hoverAttribute)
+      }
+      lastHoverState = null
+      rebuildDeferred = true
+      return
+    }
+    if ((rebuildDeferred || tracked.size === 0) && attached) {
+      rebuildDeferred = false
+      rebuildTracked()
+    }
+  }
+
   function syncLightSettleState(): void {
+    if (isGpuTierBad()) {
+      syncGpuTierState()
+      return
+    }
     const vtCapturing =
       typeof document !== 'undefined' &&
       document.documentElement.hasAttribute(VT_CAPTURING_ATTRIBUTE)
@@ -1074,6 +1113,12 @@ export function usePointerLight(
 
   function stepDecay(now: number): void {
     decayFrame = 0
+    if (isGpuTierBad()) {
+      decaySnapshots.clear()
+      decayStartAt = -1
+      clearLit()
+      return
+    }
     if (decaySnapshots.size === 0) {
       decayStartAt = -1
       return
@@ -1164,6 +1209,22 @@ export function usePointerLight(
   }
 
   function rebuildTracked(): void {
+    if (isGpuTierBad()) {
+      const io = intersectionObserver
+      for (const element of new Set<HTMLElement>([...tracked, ...litSet, ...hoveredSet])) {
+        tracked.delete(element)
+        io?.unobserve(element)
+        nearViewport.delete(element)
+        rectCache.delete(element)
+        colorCache.delete(element)
+        cancelDecayFor(element)
+        litSet.delete(element)
+        hoveredSet.delete(element)
+        resetLightIntensity(element)
+      }
+      rebuildDeferred = true
+      return
+    }
     const nextTracked = new Set<HTMLElement>()
 
     if (attached) {
@@ -1341,9 +1402,12 @@ export function usePointerLight(
         rootObserver = new MutationObserver((records) => {
           let colorDirty = false
           let settleDirty = false
+          let gpuTierDirty = false
           for (const record of records) {
             const attr = record.attributeName
-            if (attr === VT_CAPTURING_ATTRIBUTE || attr === LIGHT_SETTLE_ATTRIBUTE) {
+            if (attr === GPU_TIER_ATTRIBUTE) {
+              gpuTierDirty = true
+            } else if (attr === VT_CAPTURING_ATTRIBUTE || attr === LIGHT_SETTLE_ATTRIBUTE) {
               settleDirty = true
             } else if (attr === 'class') {
               const isDark = document.documentElement.classList.contains('dark')
@@ -1356,6 +1420,7 @@ export function usePointerLight(
             }
           }
           if (colorDirty) colorCache.clear()
+          if (gpuTierDirty) syncGpuTierState()
           if (settleDirty) syncLightSettleState()
         })
         rootObserver.observe(document.documentElement, {
@@ -1366,6 +1431,7 @@ export function usePointerLight(
             'style',
             'scheme',
             'data-theme',
+            GPU_TIER_ATTRIBUTE,
             VT_CAPTURING_ATTRIBUTE,
             LIGHT_SETTLE_ATTRIBUTE,
           ],
@@ -1424,6 +1490,10 @@ export function usePointerLight(
 
   function apply(frameNow?: number): void {
     frame = 0
+    if (isGpuTierBad()) {
+      clearLit()
+      return
+    }
     if (!pointer || isLightSuppressed()) return
     const { target, x, y } = pointer
     const gain = settleGain
@@ -2096,6 +2166,16 @@ export function usePointerLight(
 
   function onPointer(event: PointerEvent): void {
     if (typeof document === 'undefined') return
+    if (isGpuTierBad()) {
+      if (lastHoverState !== false) {
+        document.documentElement.removeAttribute(hoverAttribute)
+        lastHoverState = null
+      }
+      if (litSet.size > 0 || hoveredSet.size > 0) {
+        clearLit()
+      }
+      return
+    }
     const isHoverPointer = event.pointerType === 'mouse' || event.pointerType === 'pen'
     if (lastHoverState !== isHoverPointer) {
       lastHoverState = isHoverPointer
@@ -2121,6 +2201,7 @@ export function usePointerLight(
   }
 
   function onMove(event: PointerEvent): void {
+    if (isGpuTierBad()) return
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
     if (!(event.target instanceof Element)) return
     lastClientPos = { x: event.clientX, y: event.clientY }

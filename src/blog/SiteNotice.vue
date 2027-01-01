@@ -27,10 +27,18 @@ export type SiteNoticeProps = {
   accentColor?: string
   accentColorDark?: string
   pattern?: AkariHeroPatternName | null
+  showProgressBar?: boolean
   type?: SiteNoticeType
 }
 
 const SITE_NOTICE_TYPES = ['inline', 'floating', 'pill', 'spotlight', 'aurora'] as const
+const ROUNDED_NOTICE_ICONS = new Set([
+  'campaign',
+  'rocket_launch',
+  'bolt',
+  'lightbulb',
+  'warning',
+])
 const DEFAULT_KIND_ICONS: Record<SiteNoticeKind, string> = {
   announcement: 'campaign',
   release: 'rocket_launch',
@@ -46,6 +54,11 @@ import '@m3e/icons/outlined/campaign'
 import '@m3e/icons/outlined/rocket_launch'
 import '@m3e/icons/outlined/bolt'
 import '@m3e/icons/outlined/warning'
+import '@m3e/icons/rounded/campaign'
+import '@m3e/icons/rounded/rocket_launch'
+import '@m3e/icons/rounded/bolt'
+import '@m3e/icons/rounded/lightbulb'
+import '@m3e/icons/rounded/warning'
 import '@m3e/icons/outlined/arrow_forward'
 import '@m3e/icons/outlined/chevron_left'
 import '@m3e/icons/outlined/chevron_right'
@@ -89,11 +102,15 @@ const variant = useUiVariant(
     get type() {
       return props.type
     },
+    get showProgressBar() {
+      return props.showProgressBar
+    },
   },
-  { type: 'inline' as SiteNoticeType },
+  { type: 'inline' as SiteNoticeType, showProgressBar: true },
   { type: SITE_NOTICE_TYPES },
 )
 const resolvedType = computed<SiteNoticeType>(() => variant.value.type)
+const resolvedShowProgressBar = computed<boolean>(() => Boolean(variant.value.showProgressBar))
 const { t } = useComponentI18n('blogNotice', BLOG_NOTICE_LOCALES)
 
 interface NormalizedNotice {
@@ -168,6 +185,10 @@ const activeNotice = computed<NormalizedNotice | null>(() => {
   if (list.length === 0) return null
   return list[safeActiveIndex.value] ?? null
 })
+
+const isRoundedEmblemIcon = computed<boolean>(() =>
+  Boolean(activeNotice.value && ROUNDED_NOTICE_ICONS.has(activeNotice.value.icon)),
+)
 
 const activeNodes = computed(() =>
   activeNotice.value
@@ -443,7 +464,13 @@ onBeforeUnmount(() => clearRotationTimer(false))
     ></span>
 
     <span :key="`${activeNotice.id}-${safeActiveIndex}`" class="akari-site-notice__emblem" aria-hidden="true">
-      <m3e-icon class="akari-site-notice__icon" :name="activeNotice.icon" aria-hidden="true"></m3e-icon>
+      <m3e-icon
+        class="akari-site-notice__icon"
+        :name="activeNotice.icon"
+        :variant="isRoundedEmblemIcon ? 'rounded' : undefined"
+        filled=""
+        aria-hidden="true"
+      ></m3e-icon>
     </span>
 
     <StateMorph class="akari-site-notice__morph" :state="safeActiveIndex" :curve="props.curve">
@@ -576,7 +603,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
     </div>
 
     <span
-      v-if="resolvedType === 'floating' && canRotate && props.intervalMs > 0"
+      v-if="resolvedShowProgressBar && resolvedType === 'floating' && canRotate && props.intervalMs > 0"
       :key="`bar-${safeActiveIndex}-${progressEpoch}`"
       class="akari-site-notice__progress-bar"
       aria-hidden="true"
@@ -588,7 +615,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
 .akari-site-notice {
   --_notice-accent: var(--akari-notice-accent, var(--md-sys-color-primary, #6750a4));
   --_notice-bg: color-mix(
-    in srgb,
+    in oklab,
     var(--_notice-accent) 9%,
     var(--md-sys-color-surface-container, #f3edf7)
   );
@@ -633,7 +660,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
     var(--akari-notice-accent, var(--md-sys-color-primary, #d0bcff))
   );
   --_notice-bg: color-mix(
-    in srgb,
+    in oklab,
     var(--_notice-accent) 13%,
     var(--md-sys-color-surface-container, #211f26)
   );
@@ -669,34 +696,35 @@ onBeforeUnmount(() => clearRotationTimer(false))
 /* Variant: floating */
 .akari-site-notice--type-floating {
   --_notice-bg: color-mix(
-    in srgb,
+    in oklab,
     var(--_notice-accent) 11%,
-    color-mix(in srgb, var(--md-sys-color-surface-container-low, #f7f2fa) 86%, transparent)
+    color-mix(in oklab, var(--md-sys-color-surface-container-low, #f7f2fa) 86%, transparent)
   );
+  padding-inline-start: 12px;
   border-radius: 22px;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow:
     0 14px 32px -10px color-mix(
-      in srgb,
+      in oklab,
       var(--_notice-accent) 24%,
-      color-mix(in srgb, var(--md-sys-color-shadow, #000) 16%, transparent)
+      color-mix(in oklab, var(--md-sys-color-shadow, #000) 16%, transparent)
     ),
-    0 4px 12px -4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent);
+    0 4px 12px -4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--type-floating {
   --_notice-bg: color-mix(
-    in srgb,
+    in oklab,
     var(--_notice-accent) 16%,
-    color-mix(in srgb, var(--md-sys-color-surface-container-high, #2b2930) 84%, transparent)
+    color-mix(in oklab, var(--md-sys-color-surface-container-high, #2b2930) 84%, transparent)
   );
   box-shadow:
-    0 16px 36px -10px color-mix(in srgb, var(--md-sys-color-shadow, #000) 56%, transparent),
+    0 16px 36px -10px color-mix(in oklab, var(--md-sys-color-shadow, #000) 56%, transparent),
     0 6px 16px -4px color-mix(
-      in srgb,
+      in oklab,
       var(--_notice-accent) 26%,
-      color-mix(in srgb, var(--md-sys-color-shadow, #000) 32%, transparent)
+      color-mix(in oklab, var(--md-sys-color-shadow, #000) 32%, transparent)
     );
 }
 
@@ -725,14 +753,14 @@ onBeforeUnmount(() => clearRotationTimer(false))
   padding: 14px 16px 14px 18px;
   border-radius: var(--md-sys-shape-corner-extra-large, 24px);
   box-shadow:
-    0 4px 18px -6px color-mix(in srgb, var(--_notice-accent) 16%, transparent),
-    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+    0 4px 18px -6px color-mix(in oklab, var(--_notice-accent) 16%, transparent),
+    0 1px 4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-site-notice--type-spotlight {
   box-shadow:
-    0 8px 24px -6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 42%, transparent),
-    0 2px 6px color-mix(in srgb, var(--_notice-accent) 18%, transparent);
+    0 8px 24px -6px color-mix(in oklab, var(--md-sys-color-shadow, #000) 42%, transparent),
+    0 2px 6px color-mix(in oklab, var(--_notice-accent) 18%, transparent);
 }
 
 /* Variant: aurora (borderless outward aurora energy + cursor 3D emboss) */
@@ -784,15 +812,20 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 .akari-site-notice__halo-spot {
-  --_lit-shift: color-mix(
+  --_lit-bleed-light: color-mix(
     in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+    #ffffff 40%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
   );
-  --_lit-spark: color-mix(
+  --_lit-halo-core: color-mix(
     in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+    var(--akari-light-halo-core, color-mix(in oklab, #ffffff 44%, var(--akari-energy-shift))),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-halo-tail: color-mix(
+    in oklab,
+    var(--akari-light-halo-tail, color-mix(in oklab, #ffffff 50%, var(--akari-energy-spark))),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
   position: absolute;
   top: 0;
@@ -811,10 +844,10 @@ onBeforeUnmount(() => clearRotationTimer(false))
     scale(calc(var(--akari-light-sx, 1) * 2.8), calc(var(--akari-light-sy, 1) * 2.8));
   background: radial-gradient(
     ellipse closest-side,
-    color-mix(in oklab, var(--_lit-shift) 31%, transparent) 0%,
-    color-mix(in oklab, var(--_lit-shift) 27.5%, transparent) 22%,
-    color-mix(in oklab, var(--_lit-spark) 16%, transparent) 50%,
-    color-mix(in oklab, var(--akari-energy-base) 5.5%, transparent) 76%,
+    color-mix(in oklab, var(--_lit-halo-core) 24%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-halo-core) 18%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-halo-tail) 10%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-halo-tail) 3%, transparent) 78%,
     transparent 100%
   );
 }
@@ -822,6 +855,16 @@ onBeforeUnmount(() => clearRotationTimer(false))
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-site-notice--type-aurora
   .akari-site-notice__halo-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-shift) 35%, transparent) 0%,
@@ -921,25 +964,25 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 .akari-site-notice__rim-spot {
-  --_lit-shift: color-mix(
+  --_lit-bleed-light: color-mix(
     in oklab,
-    var(--akari-energy-shift),
-    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+    #ffffff 34%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
   );
-  --_lit-spark: color-mix(
+  --_lit-rim-vivid: color-mix(
     in oklab,
-    var(--akari-energy-spark),
-    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+    var(--akari-light-rim-vivid, color-mix(in oklab, #ffffff 30%, var(--akari-energy-shift))),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
   );
-  --_lit-bevel-hi: color-mix(
+  --_lit-rim-core: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-white, 54%),
-    var(--_lit-shift)
+    #ffffff 42%,
+    var(--_lit-rim-vivid)
   );
-  --_lit-bevel-shoulder: color-mix(
+  --_lit-rim-tail: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
-    var(--_lit-shift)
+    var(--akari-light-rim-tail, color-mix(in oklab, #ffffff 36%, var(--akari-energy-spark))),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
   );
   position: absolute;
   top: 0;
@@ -957,6 +1000,39 @@ onBeforeUnmount(() => clearRotationTimer(false))
       0
     )
     scale(calc(var(--akari-light-sx, 1) * 3), calc(var(--akari-light-sy, 1) * 3));
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-rim-core) 76%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-rim-vivid) 66%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-rim-tail) 38%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-rim-tail) 12%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-site-notice--type-aurora
+  .akari-site-notice__rim-spot {
+  --_lit-shift: color-mix(
+    in oklab,
+    var(--akari-energy-shift),
+    var(--akari-light-bleed, var(--akari-energy-shift)) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-spark: color-mix(
+    in oklab,
+    var(--akari-energy-spark),
+    var(--akari-light-bleed, var(--akari-energy-spark)) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  --_lit-bevel-hi: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-white, 26%),
+    var(--_lit-shift)
+  );
+  --_lit-bevel-shoulder: color-mix(
+    in oklab,
+    #ffffff var(--akari-energy-bevel-shoulder-white, 14%),
+    var(--_lit-shift)
+  );
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
@@ -998,9 +1074,9 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 .akari-site-notice--type-aurora .akari-site-notice__emblem {
-  inline-size: 42px;
-  block-size: 42px;
-  border-radius: 14px;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
   background: linear-gradient(
     135deg var(--akari-in-oklch),
     var(--akari-energy-base),
@@ -1087,37 +1163,54 @@ onBeforeUnmount(() => clearRotationTimer(false))
   mask-image: radial-gradient(circle at 0% 50%, #000, transparent 68%);
 }
 
-/* Squircle icon emblem */
+/* Circular M3E tonal medallion emblem paired with filled rounded icons across all variants. */
 .akari-site-notice__emblem {
   flex: none;
   display: grid;
   place-items: center;
   inline-size: 36px;
   block-size: 36px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--_notice-accent) 16%, transparent);
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: color-mix(
+    in oklab,
+    var(--_notice-accent) 6%,
+    var(--md-sys-color-surface-container-lowest, #ffffff)
+  );
   color: var(--_notice-accent);
+  box-shadow:
+    0 1px 3px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 1px 2px color-mix(in oklab, var(--_notice-accent) 10%, transparent);
   animation: akari-notice-emblem-pop var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9)) both;
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-site-notice:not(.akari-site-notice--type-aurora)
+  .akari-site-notice__emblem {
+  background: color-mix(
+    in oklab,
+    var(--_notice-accent) 16%,
+    var(--md-sys-color-surface-container-lowest, #0f0d13)
+  );
+  color: var(--_notice-accent);
+  box-shadow: 0 1px 3px color-mix(in oklab, #000000 32%, transparent);
+}
+
 .akari-site-notice--type-pill .akari-site-notice__emblem {
-  inline-size: 30px;
-  block-size: 30px;
-  border-radius: 9999px;
+  inline-size: 32px;
+  block-size: 32px;
 }
 
 .akari-site-notice--type-spotlight .akari-site-notice__emblem {
-  inline-size: 42px;
-  block-size: 42px;
-  border-radius: 14px;
+  inline-size: 40px;
+  block-size: 40px;
 }
 
 .akari-site-notice__icon {
-  --m3e-icon-size: 19px;
+  --m3e-icon-size: 20px;
 }
 
 .akari-site-notice--type-pill .akari-site-notice__icon {
-  --m3e-icon-size: 17px;
+  --m3e-icon-size: 18px;
 }
 
 .akari-site-notice--type-spotlight .akari-site-notice__icon {
@@ -1195,13 +1288,13 @@ onBeforeUnmount(() => clearRotationTimer(false))
 
 .akari-site-notice__text {
   min-inline-size: 0;
-  color: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 88%, transparent);
+  color: color-mix(in oklab, var(--md-sys-color-on-surface, #1d1b20) 88%, transparent);
 }
 
 .akari-site-notice__code {
   padding: 1px 6px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--_notice-accent) 12%, transparent);
+  background: color-mix(in oklab, var(--_notice-accent) 12%, transparent);
   color: var(--_notice-accent);
   font-size: 0.88em;
   font-weight: 600;
@@ -1221,7 +1314,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
   align-items: center;
   padding: 3px 10px 3px 11px;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--_notice-accent) 14%, transparent);
+  background: color-mix(in oklab, var(--_notice-accent) 14%, transparent);
   color: var(--_notice-accent);
   font-size: 12.5px;
   font-weight: 600;
@@ -1233,7 +1326,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 .akari-site-notice__cta:hover {
-  background: color-mix(in srgb, var(--_notice-accent) 22%, transparent);
+  background: color-mix(in oklab, var(--_notice-accent) 22%, transparent);
 }
 
 .akari-site-notice__cta:focus-visible {
@@ -1278,7 +1371,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
   border: none;
   border-radius: 9999px;
   background: transparent;
-  color: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 72%, transparent);
+  color: color-mix(in oklab, var(--md-sys-color-on-surface, #1d1b20) 72%, transparent);
   cursor: pointer;
   transition:
     background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
@@ -1286,7 +1379,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 .akari-site-notice__step-arrow:hover {
-  background: color-mix(in srgb, var(--_notice-accent) 14%, transparent);
+  background: color-mix(in oklab, var(--_notice-accent) 14%, transparent);
   color: var(--_notice-accent);
 }
 
@@ -1312,7 +1405,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
   padding: 0;
   border: none;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--_notice-accent) 26%, transparent);
+  background: color-mix(in oklab, var(--_notice-accent) 26%, transparent);
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -1321,7 +1414,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
 }
 
 .akari-site-notice__dot:hover {
-  background: color-mix(in srgb, var(--_notice-accent) 44%, transparent);
+  background: color-mix(in oklab, var(--_notice-accent) 44%, transparent);
 }
 
 .akari-site-notice__dot:focus-visible {
@@ -1331,7 +1424,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
 
 .akari-site-notice__dot--active {
   inline-size: 26px;
-  background: color-mix(in srgb, var(--_notice-accent) 22%, transparent);
+  background: color-mix(in oklab, var(--_notice-accent) 22%, transparent);
 }
 
 .akari-site-notice__dot-fill {
@@ -1382,7 +1475,7 @@ onBeforeUnmount(() => clearRotationTimer(false))
   flex: none;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--md-sys-color-on-surface, #1d1b20) 70%, transparent);
+  color: color-mix(in oklab, var(--md-sys-color-on-surface, #1d1b20) 70%, transparent);
 }
 
 .akari-site-notice__actions {
@@ -1437,6 +1530,13 @@ onBeforeUnmount(() => clearRotationTimer(false))
   .akari-site-notice__sheen,
   .akari-site-notice__rim {
     display: none;
+  }
+
+  .akari-site-notice__emblem {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
   }
 }
 </style>

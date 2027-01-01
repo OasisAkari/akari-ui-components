@@ -530,7 +530,7 @@ defineExpose({
   inset: 0;
   z-index: -1;
   background-color: color-mix(
-    in srgb,
+    in oklab,
     var(--md-sys-color-scrim, #000) 32%,
     transparent
   );
@@ -800,6 +800,15 @@ defineExpose({
   }
 }
 
+.akari-fabs:not([data-type='luminous']) .akari-toc-sheet__indicator {
+  border-color: transparent;
+  background-color: var(--md-sys-color-secondary-container, #e8def8);
+}
+
+.akari-fabs:not([data-type='luminous']) .akari-toc-sheet__item[aria-current] {
+  color: var(--md-sys-color-on-secondary-container, #1d192b);
+}
+
 .akari-fabs[data-type='luminous'] .akari-fab,
 .akari-fabs[data-type='luminous'] .akari-toc-sheet {
   background-color: color-mix(
@@ -836,22 +845,206 @@ defineExpose({
       );
 }
 
-.akari-fabs[data-type='luminous'] .akari-toc-sheet__bar {
+.akari-fabs[data-type='luminous'] :is(.akari-fab, .akari-toc-sheet:not([data-open]))[data-akari-lit-hover] {
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4))
+          calc(var(--akari-light-soft, 0) * 18%),
+        transparent
+      ) 0%,
+      color-mix(
+        in oklab,
+        var(--akari-energy-spark, var(--md-sys-color-primary, #6750a4))
+          calc(var(--akari-light-soft, 0) * 9%),
+        transparent
+      ) 54%,
+      transparent 100%
+    ),
+    linear-gradient(
+      135deg in oklab,
+      color-mix(
+        in oklab,
+        var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 10%,
+        transparent
+      ),
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 13%,
+        transparent
+      )
+    );
+  background-size:
+    320px 320px,
+    100% 100%;
+  background-position:
+    calc(var(--akari-light-x, -999px) - 160px)
+      calc(var(--akari-light-y, -999px) - 160px),
+    0 0;
+  background-repeat: no-repeat;
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet__bar,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet__bar {
   background-color: transparent;
   color: inherit;
 }
 
+.akari-fabs[data-type='luminous'] .akari-fab:hover,
+.akari-fabs[data-type='luminous'] .akari-toc-sheet:not([data-open]):hover {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 86%, transparent),
+    inset 0 -1.5px 1.5px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent),
+    0 12px 28px -8px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 34%,
+        color-mix(in oklab, var(--md-sys-color-shadow, #000) 16%, transparent)
+      );
+}
+
 .akari-fabs[data-type='luminous'] .akari-toc-sheet__indicator {
-  border-color: color-mix(
-    in oklab,
-    var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 46%,
-    transparent
+  border-color: transparent;
+  background-color: transparent;
+  background-image: linear-gradient(
+    135deg in oklab,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 14%,
+      transparent
+    ),
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 10%,
+      transparent
+    )
   );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 72%, transparent),
+    0 4px 12px -6px
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 22%,
+        transparent
+      );
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet__item[aria-current] {
+  color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 82%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item {
+  isolation: isolate;
+  background-color: transparent;
+  background-image: none;
+  background-repeat: no-repeat;
+  background-origin: padding-box;
+  background-clip: padding-box;
+  outline: 2px solid transparent;
+  outline-offset: 0px;
+  transform: none;
+  transition:
+    color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    text-shadow var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 280ms cubic-bezier(0.38, 1.21, 0.22, 1)),
+    outline-color var(--md-sys-motion-duration-short-4, 180ms)
+      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    outline-offset var(--md-sys-motion-spring-fast-spatial, 260ms cubic-bezier(0.27, 1.06, 0.18, 1));
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item::before {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  z-index: -1;
+  pointer-events: none;
+  background-color: transparent;
+  background-image: radial-gradient(
+    circle closest-side,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 16%,
+      transparent
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-spark, var(--md-sys-color-primary, #6750a4)) 8%,
+      transparent
+    ) 54%,
+    transparent 100%
+  );
+  background-size: 260px 260px;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0.5px transparent,
+    inset 0 -1px 1px transparent;
+  opacity: 0;
+  transition:
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    background-color var(--md-sys-motion-spring-fast-effects, 180ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-fast-effects, 180ms cubic-bezier(0.31, 0.94, 0.34, 1));
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item[data-akari-lit-hover]::before {
+  background-position:
+    calc(var(--akari-light-x) - 130px)
+      calc(var(--akari-light-y) - 130px);
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:hover::before {
+  opacity: 1;
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:active {
+  transform: scale(0.975);
+  outline: 2px solid
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 76%,
+      transparent
+    );
+  outline-offset: 2px;
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:active::before {
   background-color: color-mix(
     in oklab,
-    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 10%,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 12%,
     transparent
   );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 10%,
+        transparent
+      );
+  opacity: 1;
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:focus-visible {
+  outline: 2px solid
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 76%,
+      transparent
+    );
+  outline-offset: 2px;
+}
+
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:hover:not([aria-current]),
+.akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:active:not([aria-current]) {
+  color: var(--md-sys-color-on-surface, #1d1b20);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -901,20 +1094,270 @@ defineExpose({
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-fabs[data-type='luminous']
+  :is(.akari-fab, .akari-toc-sheet:not([data-open]))[data-akari-lit-hover] {
+  background-image:
+    radial-gradient(
+      circle closest-side,
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff))
+          calc(var(--akari-light-soft, 0) * 24%),
+        transparent
+      ) 0%,
+      color-mix(
+        in oklab,
+        var(--akari-energy-spark, var(--md-sys-color-primary, #d0bcff))
+          calc(var(--akari-light-soft, 0) * 12%),
+        transparent
+      ) 54%,
+      transparent 100%
+    ),
+    linear-gradient(
+      135deg in oklab,
+      color-mix(
+        in oklab,
+        var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 13%,
+        transparent
+      ),
+      color-mix(
+        in oklab,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 16%,
+        transparent
+      )
+    );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-fab:hover,
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet:not([data-open]):hover {
+  box-shadow:
+    inset 0 1px 0.5px
+      color-mix(
+        in oklab,
+        #ffffff 28%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 12%
+      ),
+    inset 0 -1.5px 2px color-mix(in oklab, #000000 44%, transparent),
+    0 14px 32px -8px
+      color-mix(
+        in oklab,
+        #000000 58%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 28%
+      );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
   .akari-toc-sheet__indicator {
-  border-color: color-mix(
+  border-color: transparent;
+  background-color: transparent;
+  background-image: linear-gradient(
+    135deg in oklab,
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 22%,
+      transparent
+    ),
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 16%,
+      transparent
+    )
+  );
+  box-shadow:
+    inset 0 1px 0.5px
+      color-mix(
+        in oklab,
+        #ffffff 20%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 10%
+      ),
+    0 6px 14px -6px
+      color-mix(
+        in oklab,
+        #000000 46%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 18%
+      );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet__item[aria-current] {
+  color: color-mix(
     in oklab,
-    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 54%,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 68%,
+    var(--md-sys-color-on-surface, #e6e0e9)
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet
+  .akari-toc-sheet__item::before {
+  background-image: radial-gradient(
+    circle closest-side,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 22%,
+      transparent
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-spark, var(--md-sys-color-primary, #d0bcff)) 11%,
+      transparent
+    ) 54%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet
+  .akari-toc-sheet__item:active {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 86%,
     transparent
   );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet
+  .akari-toc-sheet__item:active::before {
   background-color: color-mix(
     in oklab,
-    var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 16%,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 18%,
+    transparent
+  );
+  box-shadow:
+    inset 0 1px 0.5px
+      color-mix(
+        in oklab,
+        #ffffff 20%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 10%
+      ),
+    inset 0 -1px 1.2px color-mix(in oklab, #000000 36%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet
+  .akari-toc-sheet__item:focus-visible {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 86%,
+    transparent
+  );
+}
+
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-fab,
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-toc-sheet,
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-toc-sheet__indicator {
+  background-image: none;
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 78%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 16%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+}
+
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-fab:hover,
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-toc-sheet:not([data-open]):hover,
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] :is(.akari-fab, .akari-toc-sheet:not([data-open]))[data-akari-lit-hover] {
+  background-image: none;
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 82%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 28%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-fab,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet__indicator {
+  background-image: none;
+  box-shadow:
+    inset 0 1px 0
+      color-mix(
+        in oklab,
+        #ffffff 18%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 10%
+      ),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 22%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 34%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-fab:hover,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet:not([data-open]):hover,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  :is(.akari-fab, .akari-toc-sheet:not([data-open]))[data-akari-lit-hover] {
+  background-image: none;
+  box-shadow:
+    inset 0 1px 0
+      color-mix(
+        in oklab,
+        #ffffff 24%,
+        var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 12%
+      ),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 34%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 38%, transparent);
+}
+
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item {
+  transition: none;
+}
+
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:active {
+  transform: none;
+}
+
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item::before,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet
+  .akari-toc-sheet__item::before {
+  background-image: none;
+  box-shadow: none;
+  transition: none;
+}
+
+html[data-akari-gpu-tier='bad'] .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:hover::before {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #6750a4)) 10%,
+    transparent
+  );
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-fabs[data-type='luminous']
+  .akari-toc-sheet
+  .akari-toc-sheet__item:hover::before {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 14%,
     transparent
   );
 }
 
 @media (forced-colors: active) {
+  .akari-fabs:not([data-type='luminous']) .akari-toc-sheet__indicator {
+    border-color: CanvasText;
+    background-color: transparent;
+  }
+
   .akari-fabs[data-type='luminous'] .akari-fab,
   .akari-fabs[data-type='luminous'] .akari-toc-sheet,
   :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -927,6 +1370,29 @@ defineExpose({
     box-shadow: none;
     border: 1px solid CanvasText;
   }
+
+  .akari-fabs[data-type='luminous'] .akari-toc-sheet__indicator,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-fabs[data-type='luminous']
+    .akari-toc-sheet__indicator {
+    background-image: none;
+    box-shadow: none;
+    border-color: CanvasText;
+  }
+
+  .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item::before,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-fabs[data-type='luminous']
+    .akari-toc-sheet
+    .akari-toc-sheet__item::before {
+    background-image: none;
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -937,8 +1403,14 @@ defineExpose({
   .akari-toc-sheet,
   .akari-toc-sheet__panel,
   .akari-toc-sheet__label,
+  .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item,
+  .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item::before,
   .akari-toc-sheet__indicator.is-animated {
     transition: none;
+  }
+
+  .akari-fabs[data-type='luminous'] .akari-toc-sheet .akari-toc-sheet__item:active {
+    transform: none;
   }
 }
 

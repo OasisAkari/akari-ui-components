@@ -22,6 +22,7 @@ import {
   springAt,
   springSettle,
   useCompositedDrawer,
+  usePointerLight,
 } from '../../src/motion'
 
 beforeAll(() => {
@@ -396,5 +397,92 @@ describe('useCompositedDrawer', () => {
     app.unmount()
     host.remove()
     expect(fakeRoot.adoptedStyleSheets.length).toBe(0)
+  })
+})
+
+describe('usePointerLight GPU tier degradation', () => {
+  it('skips tracking on bad GPU, clears existing lit state, and resumes on good GPU', async () => {
+    const rafQueue: Array<(now: number) => void> = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const flushRaf = (now = 16) => {
+      while (rafQueue.length) {
+        const cb = rafQueue.shift()!
+        cb(now)
+      }
+    }
+
+    const host = document.createElement('div')
+    const card = document.createElement('div')
+    card.setAttribute('data-akari-lit', '')
+    card.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 100,
+        width: 200,
+        height: 100,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect
+    host.getBoundingClientRect = card.getBoundingClientRect
+    host.appendChild(card)
+    document.body.appendChild(host)
+
+    const scopeRef = ref<HTMLElement | null>(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          usePointerLight(scopeRef)
+          return () => h('div')
+        },
+      }),
+    )
+    const mountEl = document.createElement('div')
+    document.body.appendChild(mountEl)
+    app.mount(mountEl)
+    cleanups.push(() => {
+      app.unmount()
+      mountEl.remove()
+      host.remove()
+    })
+
+    const fireMove = (target: Element, x: number, y: number) => {
+      const ev = new Event('pointermove', { bubbles: true }) as PointerEvent
+      Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(ev, 'clientX', { value: x })
+      Object.defineProperty(ev, 'clientY', { value: y })
+      target.dispatchEvent(ev)
+      flushRaf()
+    }
+
+    // Start in bad mode: pointer move must do nothing
+    document.documentElement.dataset.akariGpuTier = 'bad'
+    await Promise.resolve()
+    fireMove(card, 50, 50)
+    expect(card.hasAttribute('data-akari-lit-hover')).toBe(false)
+    expect(card.hasAttribute('data-akari-lit-active')).toBe(false)
+    expect(document.documentElement.hasAttribute('data-akari-hover')).toBe(false)
+
+    // Switch to good mode: tracking resumes
+    document.documentElement.dataset.akariGpuTier = 'good'
+    await Promise.resolve()
+    await nextTick()
+    fireMove(card, 50, 50)
+    expect(card.hasAttribute('data-akari-lit-hover')).toBe(true)
+    expect(document.documentElement.hasAttribute('data-akari-hover')).toBe(true)
+
+    // Toggle back to bad mode: existing lit & hover state clears immediately
+    document.documentElement.dataset.akariGpuTier = 'bad'
+    await Promise.resolve()
+    await nextTick()
+    expect(card.hasAttribute('data-akari-lit-hover')).toBe(false)
+    expect(card.hasAttribute('data-akari-lit-active')).toBe(false)
+    expect(document.documentElement.hasAttribute('data-akari-hover')).toBe(false)
   })
 })

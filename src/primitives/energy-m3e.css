@@ -2447,6 +2447,161 @@
 /* ---------------------------------------------------------------------------
  * Accessibility & reduced motion
  * ------------------------------------------------------------------------ */
+html[data-akari-gpu-tier='bad']
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(
+    m3e-button,
+    m3e-button[data-akari-prismatic],
+    m3e-icon-button,
+    m3e-button-segment,
+    m3e-card,
+    m3e-chip,
+    m3e-filter-chip,
+    m3e-assist-chip,
+    m3e-input-chip,
+    m3e-suggestion-chip
+  ) {
+  transition: none;
+}
+
+html[data-akari-gpu-tier='bad']
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(
+    m3e-button[variant='filled'],
+    m3e-button[variant='filled']:is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]),
+    m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]):is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]),
+    m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]):is(:hover, :focus-visible, :active, :state(--pressed), :--pressed)
+  ) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 42%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(
+    m3e-button[variant='filled'],
+    m3e-button[variant='filled']:is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]),
+    m3e-button[data-akari-prismatic]:not([disabled]):not([disabled-interactive]):is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]),
+    m3e-button[variant='outlined']:not([data-akari-prismatic]):not([disabled]):not([disabled-interactive]):is(:hover, :focus-visible, :active, :state(--pressed), :--pressed)
+  ) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 18%, var(--akari-energy-shift) 8%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 34%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-option-panel {
+  --m3e-option-panel-container-elevation:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 74%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
+    0 2px 4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-option-panel {
+  --m3e-option-panel-container-elevation:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 8%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent),
+    0 2px 4px color-mix(in oklab, #000000 36%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-menu {
+  --m3e-menu-container-elevation:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 74%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 16%, transparent),
+    0 2px 4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-menu {
+  --m3e-menu-container-elevation:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 8%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift) 22%, transparent),
+    0 2px 4px color-mix(in oklab, #000000 36%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(
+    m3e-icon-button[variant='tonal'],
+    m3e-icon-button[variant='tonal']:is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-icon-button[variant='outlined'],
+    m3e-icon-button[variant='outlined']:is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-chip:not([style*='--m3e-chip-container-color']),
+    m3e-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-filter-chip:not([style*='--m3e-chip-container-color']),
+    m3e-filter-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-assist-chip:not([style*='--m3e-chip-container-color']),
+    m3e-assist-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-input-chip:not([style*='--m3e-chip-container-color']),
+    m3e-input-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-suggestion-chip:not([style*='--m3e-chip-container-color']),
+    m3e-suggestion-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active)
+  ) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 72%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  :is(
+    m3e-icon-button[variant='tonal'],
+    m3e-icon-button[variant='tonal']:is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-icon-button[variant='outlined'],
+    m3e-icon-button[variant='outlined']:is(:hover, :focus-visible, :active, :state(--pressed), :--pressed),
+    m3e-chip:not([style*='--m3e-chip-container-color']),
+    m3e-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-filter-chip:not([style*='--m3e-chip-container-color']),
+    m3e-filter-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-assist-chip:not([style*='--m3e-chip-container-color']),
+    m3e-assist-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-input-chip:not([style*='--m3e-chip-container-color']),
+    m3e-input-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active),
+    m3e-suggestion-chip:not([style*='--m3e-chip-container-color']),
+    m3e-suggestion-chip:not([style*='--m3e-chip-container-color']):is(:hover, :focus-visible, :active)
+  ) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 8%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 32%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-card:not([data-akari-energy-surface]) {
+  --_m3e-card-rest:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 74%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base) 14%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+  --_m3e-card-hover: var(--_m3e-card-rest);
+  --_m3e-card-pressed: var(--_m3e-card-rest);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
+  m3e-card:not([data-akari-energy-surface]) {
+  --_m3e-card-rest:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 16%, var(--akari-energy-shift) 8%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift) 20%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 32%, transparent);
+  --_m3e-card-hover: var(--_m3e-card-rest);
+  --_m3e-card-pressed: var(--_m3e-card-rest);
+}
+
 @media (prefers-reduced-motion: reduce) {
   :is([data-akari-energy-m3e], [data-akari-energy]):not([data-akari-energy-m3e='off'])
     :is(

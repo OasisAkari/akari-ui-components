@@ -100,3 +100,31 @@ export function schemeScript(storageKey: string, fallback: AkariColorScheme): st
     .join(',')
   return `(${applySchemeBeforePaint.toString()})(${args})`
 }
+
+export const NESTED_THEME_SYNC_ATTR = 'data-akari-sync-scheme'
+
+/**
+ * Propagates the resolved site scheme to nested `<m3e-theme>` elements that did
+ * not explicitly pin `scheme="light"` or `scheme="dark"`.
+ */
+export function syncNestedThemeSchemes(
+  container: ParentNode | null | undefined,
+  scheme: AkariResolvedScheme | null,
+): HTMLElement[] {
+  if (!container || !scheme) return []
+  const synced: HTMLElement[] = []
+  for (const nested of container.querySelectorAll<HTMLElement>('m3e-theme')) {
+    const managed = nested.hasAttribute(NESTED_THEME_SYNC_ATTR)
+    const attr = nested.getAttribute('scheme')
+    if (managed || !attr || attr === 'auto') {
+      if (!managed) {
+        nested.setAttribute(NESTED_THEME_SYNC_ATTR, '')
+      }
+      if (attr !== scheme) {
+        nested.setAttribute('scheme', scheme)
+      }
+      synced.push(nested)
+    }
+  }
+  return synced
+}

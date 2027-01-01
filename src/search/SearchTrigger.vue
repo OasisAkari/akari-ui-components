@@ -146,7 +146,7 @@ onUnmounted(() => setTrigger(null, props.role))
   width: clamp(180px, 22vw, 300px);
   height: 40px;
   padding-inline: var(--md-sys-measurement-space150, 12px);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full);
   background-color: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
@@ -211,8 +211,12 @@ onUnmounted(() => setTrigger(null, props.role))
 }
 
 .akari-search-trigger:hover {
-  border-color: var(--md-sys-color-outline);
-  background-color: var(--md-sys-color-surface-container-highest);
+  border-color: transparent;
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface) 8%,
+    var(--md-sys-color-surface-container-high)
+  );
   color: var(--md-sys-color-on-surface);
 }
 
@@ -805,9 +809,9 @@ onUnmounted(() => setTrigger(null, props.role))
   min-block-size: var(--md-sys-measurement-space250, 20px);
   padding-inline: var(--md-sys-measurement-space100, 8px);
   overflow: hidden;
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full);
-  background-color: transparent;
+  background-color: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
   font-family: inherit;
   font-size: var(--md-sys-typescale-label-small-font-size);
@@ -1059,10 +1063,25 @@ onUnmounted(() => setTrigger(null, props.role))
   }
 }
 
+html[data-akari-gpu-tier='bad'] .akari-search-trigger .akari-search-trigger__laser,
+html[data-akari-gpu-tier='bad'] .akari-search-trigger .akari-search-trigger__field {
+  display: none;
+  animation: none;
+  will-change: auto;
+}
+
 @media (forced-colors: active) {
   .akari-search-trigger__field,
   .akari-search-trigger__laser {
     display: none;
+  }
+
+  .akari-search-trigger {
+    border-color: ButtonBorder;
+  }
+
+  .akari-search-trigger__kbd {
+    border-color: ButtonBorder;
   }
 
   .akari-search-trigger[data-preset-variant='luminous'] {

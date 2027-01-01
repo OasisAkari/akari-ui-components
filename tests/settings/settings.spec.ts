@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { provideUiContext, provideUiVariants, type AkariVariantMap } from '../../src/core'
 import {
   DEFAULT_SETTINGS,
+  NESTED_THEME_SYNC_ATTR,
   NIGHT_ENDS_AT,
   NIGHT_STARTS_AFTER,
   SETTINGS_LOCALES,
@@ -18,6 +19,7 @@ import {
   readStoredSettings,
   resolveScheme,
   schemeScript,
+  syncNestedThemeSchemes,
   systemScheme,
   usesClock,
   writeStoredSettings,
@@ -162,6 +164,50 @@ describe('scheme pure helpers', () => {
     new Function(script)()
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(document.documentElement.style.colorScheme).toBe('light')
+  })
+
+  it('syncs unpinned nested m3e-theme elements and preserves explicitly pinned schemes', () => {
+    expect(NESTED_THEME_SYNC_ATTR).toBe('data-akari-sync-scheme')
+    expect(syncNestedThemeSchemes(null, 'dark')).toEqual([])
+    expect(syncNestedThemeSchemes(undefined, 'light')).toEqual([])
+
+    const container = document.createElement('div')
+    const unattributed = document.createElement('m3e-theme')
+    const autoTheme = document.createElement('m3e-theme')
+    autoTheme.setAttribute('scheme', 'auto')
+    const pinnedLight = document.createElement('m3e-theme')
+    pinnedLight.setAttribute('scheme', 'light')
+    const pinnedDark = document.createElement('m3e-theme')
+    pinnedDark.setAttribute('scheme', 'dark')
+    container.append(unattributed, autoTheme, pinnedLight, pinnedDark)
+
+    expect(syncNestedThemeSchemes(container, null)).toEqual([])
+    expect(unattributed.hasAttribute('scheme')).toBe(false)
+
+    const first = syncNestedThemeSchemes(container, 'dark')
+    expect(first).toEqual([unattributed, autoTheme])
+    expect(unattributed.getAttribute('scheme')).toBe('dark')
+    expect(unattributed.hasAttribute(NESTED_THEME_SYNC_ATTR)).toBe(true)
+    expect(autoTheme.getAttribute('scheme')).toBe('dark')
+    expect(autoTheme.hasAttribute(NESTED_THEME_SYNC_ATTR)).toBe(true)
+    expect(pinnedLight.getAttribute('scheme')).toBe('light')
+    expect(pinnedLight.hasAttribute(NESTED_THEME_SYNC_ATTR)).toBe(false)
+    expect(pinnedDark.getAttribute('scheme')).toBe('dark')
+    expect(pinnedDark.hasAttribute(NESTED_THEME_SYNC_ATTR)).toBe(false)
+
+    // Re-syncing the same scheme skips redundant attribute writes
+    const setAttrSpy = vi.spyOn(unattributed, 'setAttribute')
+    expect(syncNestedThemeSchemes(container, 'dark')).toEqual([unattributed, autoTheme])
+    expect(setAttrSpy).not.toHaveBeenCalled()
+    setAttrSpy.mockRestore()
+
+    // Flipping scheme updates previously managed elements without touching pinned ones
+    const second = syncNestedThemeSchemes(container, 'light')
+    expect(second).toEqual([unattributed, autoTheme])
+    expect(unattributed.getAttribute('scheme')).toBe('light')
+    expect(autoTheme.getAttribute('scheme')).toBe('light')
+    expect(pinnedLight.getAttribute('scheme')).toBe('light')
+    expect(pinnedDark.getAttribute('scheme')).toBe('dark')
   })
 })
 

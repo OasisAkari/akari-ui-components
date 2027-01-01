@@ -194,46 +194,48 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   z-index: 1;
   border-radius: inherit;
   pointer-events: none;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant, #cac4d0) 55%, transparent);
+  border: 1px solid transparent;
   background: color-mix(
-    in srgb,
-    var(--_surface-accent) 3%,
-    var(--md-sys-color-surface-container-low, #f7f2fa)
+    in oklab,
+    var(--_surface-accent) 4%,
+    var(--md-sys-color-surface-container, #f3edf7)
   );
   box-shadow:
-    0 4px 18px -6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 10%, transparent),
-    0 1px 4px color-mix(in srgb, var(--md-sys-color-shadow, #000) 6%, transparent);
+    0 4px 18px -6px color-mix(in oklab, var(--md-sys-color-shadow, #000) 10%, transparent),
+    0 1px 4px color-mix(in oklab, var(--md-sys-color-shadow, #000) 6%, transparent);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-article-surface__plate {
   background: color-mix(
-    in srgb,
-    var(--_surface-accent) 5%,
-    var(--md-sys-color-surface-container-low, #1d1b20)
+    in oklab,
+    var(--_surface-accent) 6%,
+    var(--md-sys-color-surface-container, #211f26)
   );
   box-shadow:
-    0 6px 22px -6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 36%, transparent),
-    0 2px 6px color-mix(in srgb, var(--md-sys-color-shadow, #000) 24%, transparent);
+    0 6px 22px -6px color-mix(in oklab, var(--md-sys-color-shadow, #000) 36%, transparent),
+    0 2px 6px color-mix(in oklab, var(--md-sys-color-shadow, #000) 24%, transparent);
 }
 
 .akari-article-surface--type-filled .akari-article-surface__plate {
   border-color: transparent;
   box-shadow: none;
-  background: color-mix(
-    in srgb,
-    var(--_surface-accent) 7%,
-    var(--md-sys-color-surface-container-high, #ece6f0)
-  );
+  background: var(--md-sys-color-surface-container-high, #ece6f0);
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
   .akari-article-surface--type-filled
   .akari-article-surface__plate {
-  background: color-mix(
-    in srgb,
-    var(--_surface-accent) 10%,
-    var(--md-sys-color-surface-container-high, #2b2930)
-  );
+  background: var(--md-sys-color-surface-container-high, #2b2930);
+}
+
+.akari-article-surface--type-filled :deep(.akari-license-card--type-tonal) {
+  background-color: var(--md-sys-color-surface-container-low, #f7f2fa);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-surface--type-filled
+  :deep(.akari-license-card--type-tonal) {
+  background-color: var(--md-sys-color-surface-container-low, #1d1b20);
 }
 
 .akari-article-surface--type-outlined .akari-article-surface__plate {
@@ -298,6 +300,48 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 }
 
 .akari-article-surface__rim-spot {
+  --_lit-bleed-light: color-mix(
+    in oklab,
+    #ffffff 34%,
+    var(--akari-light-bleed, var(--akari-energy-shift))
+  );
+  --_lit-rim-vivid: color-mix(
+    in oklab,
+    var(--akari-light-rim-vivid, color-mix(in oklab, #ffffff 30%, var(--akari-energy-shift))),
+    var(--_lit-bleed-light) var(--akari-light-bleed-mix, 0%)
+  );
+  --_lit-rim-core: color-mix(
+    in oklab,
+    #ffffff 42%,
+    var(--_lit-rim-vivid)
+  );
+  --_lit-rim-tail: color-mix(
+    in oklab,
+    var(--akari-light-rim-tail, color-mix(in oklab, #ffffff 36%, var(--akari-energy-spark))),
+    var(--_lit-bleed-light) calc(var(--akari-light-bleed-mix, 0%) * 0.8)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in oklab, var(--_lit-rim-core) 76%, transparent) 0%,
+    color-mix(in oklab, var(--_lit-rim-vivid) 66%, transparent) 24%,
+    color-mix(in oklab, var(--_lit-rim-tail) 38%, transparent) 52%,
+    color-mix(in oklab, var(--_lit-rim-tail) 12%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-surface--type-luminous
+  .akari-article-surface__rim-spot {
   --_lit-shift: color-mix(
     in oklab,
     var(--akari-energy-shift),
@@ -310,23 +354,14 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
   );
   --_lit-bevel-hi: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-white, 54%),
+    #ffffff var(--akari-energy-bevel-white, 26%),
     var(--_lit-shift)
   );
   --_lit-bevel-shoulder: color-mix(
     in oklab,
-    #ffffff var(--akari-energy-bevel-shoulder-white, 36%),
+    #ffffff var(--akari-energy-bevel-shoulder-white, 14%),
     var(--_lit-shift)
   );
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 104px;
-  height: 104px;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transform-origin: 50% 50%;
   background: radial-gradient(
     ellipse closest-side,
     color-mix(in oklab, var(--_lit-bevel-hi) 38%, transparent) 0%,
@@ -494,11 +529,110 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
 :root[data-akari-vt-capturing] .akari-article-surface__sheen,
 :root[data-akari-light-settling='flight'] .akari-article-surface__rim,
 :root[data-akari-light-settling='flight'] .akari-article-surface__sheen,
-:root[data-akari-light-settling='hold'] .akari-article-surface__rim,
 :root[data-akari-light-settling='hold'] .akari-article-surface__sheen {
   visibility: hidden;
   opacity: 0;
   transition: none;
+  will-change: auto;
+}
+
+/* Preserve static 1.5px inner relief on luminous ArticleSurface across VT capture and flight. */
+:root[data-akari-vt-capturing]
+  .akari-article-surface--type-luminous
+  .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after,
+:root[data-akari-light-settling='flight']
+  .akari-article-surface--type-luminous
+  .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+        ellipse 520px 320px at 8% 0%,
+        color-mix(in oklab, var(--akari-energy-base) 3%, transparent) 0%,
+        transparent 65%
+      )
+      padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box,
+    linear-gradient(
+        to bottom,
+        color-mix(in oklab, #ffffff 74%, transparent) 0px,
+        color-mix(in oklab, #ffffff 18%, transparent) 160px,
+        transparent 320px
+      )
+      border-box,
+    linear-gradient(
+        to top,
+        color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent) 0px,
+        transparent 160px
+      )
+      border-box;
+}
+
+:root[data-akari-vt-capturing]:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-surface--type-luminous
+  .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after,
+:root[data-akari-light-settling='flight']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-surface--type-luminous
+  .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after {
+  background:
+    radial-gradient(
+        ellipse 520px 320px at 8% 0%,
+        color-mix(in oklab, var(--akari-energy-base) 4.5%, transparent) 0%,
+        transparent 65%
+      )
+      padding-box,
+    linear-gradient(var(--_energy-bg), var(--_energy-bg)) padding-box,
+    linear-gradient(
+        to bottom,
+        color-mix(in oklab, #ffffff 16%, transparent) 0px,
+        color-mix(in oklab, #ffffff 4%, transparent) 160px,
+        transparent 320px
+      )
+      border-box,
+    linear-gradient(
+        to top,
+        color-mix(in oklab, #000000 24%, transparent) 0px,
+        transparent 160px
+      )
+      border-box;
+}
+
+:root[data-akari-vt-capturing]
+  .akari-article-surface--type-luminous
+  .akari-article-surface__plate[data-akari-vt-target][data-akari-energy-surface='quiet'][data-akari-energy-composited]::after {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px
+      color-mix(in oklab, var(--md-sys-color-shadow, #000) 5%, var(--akari-energy-base) 1.5%);
+}
+
+:root[data-akari-vt-capturing]:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-article-surface--type-luminous
+  .akari-article-surface__plate[data-akari-vt-target][data-akari-energy-surface='quiet'][data-akari-energy-composited]::after {
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 12%, var(--akari-energy-shift) 4%),
+    inset 0 -1px 1px color-mix(in oklab, #000000 20%, transparent);
+}
+
+:root[data-akari-light-settling='hold']
+  .akari-article-surface--type-luminous
+  > .akari-article-surface__rim {
+  visibility: visible;
+  opacity: 1;
+}
+
+:root[data-akari-vt-capturing]
+  .akari-article-surface--type-luminous
+  > .akari-article-surface__rim
+  > .akari-article-surface__rim-spot,
+:root[data-akari-light-settling='flight']
+  .akari-article-surface--type-luminous
+  > .akari-article-surface__rim
+  > .akari-article-surface__rim-spot,
+:root[data-akari-light-settling='hold']
+  .akari-article-surface--type-luminous
+  > .akari-article-surface__rim
+  > .akari-article-surface__rim-spot {
+  visibility: hidden;
+  opacity: 0;
   will-change: auto;
 }
 
@@ -524,10 +658,44 @@ const accentStyle = computed<Record<string, string> | undefined>(() => {
     display: none;
   }
 
+  .akari-article-surface--type-elevated .akari-article-surface__plate,
+  .akari-article-surface--type-filled .akari-article-surface__plate {
+    border-color: CanvasText;
+  }
+
   .akari-article-surface--type-luminous .akari-article-surface__plate {
     border-color: CanvasText;
     background: Canvas;
     box-shadow: none;
+  }
+
+  :root[data-akari-vt-capturing]
+    .akari-article-surface--type-luminous
+    .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after,
+  :root[data-akari-light-settling='flight']
+    .akari-article-surface--type-luminous
+    .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after,
+  :root[data-akari-vt-capturing]:is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-article-surface--type-luminous
+    .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after,
+  :root[data-akari-light-settling='flight']:is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-article-surface--type-luminous
+    .akari-article-surface__plate[data-akari-energy-surface='quiet'][data-akari-energy-composited]::after,
+  :root[data-akari-vt-capturing]
+    .akari-article-surface--type-luminous
+    .akari-article-surface__plate[data-akari-vt-target][data-akari-energy-surface='quiet'][data-akari-energy-composited]::after,
+  :root[data-akari-vt-capturing]:is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-article-surface--type-luminous
+    .akari-article-surface__plate[data-akari-vt-target][data-akari-energy-surface='quiet'][data-akari-energy-composited]::after {
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  :root[data-akari-light-settling='hold']
+    .akari-article-surface--type-luminous
+    > .akari-article-surface__rim {
+    display: none;
   }
 
   .akari-article-surface--type-luminous .akari-article-surface__ambient {

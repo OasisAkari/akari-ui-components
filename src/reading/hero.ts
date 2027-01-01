@@ -80,6 +80,10 @@ export interface ResolvedHero {
   scrim?: AkariHeroScrim
   /** Custom minimum height CSS length for `banner`, `full-bleed`, or textless heroes. */
   height?: string
+  /** Optional background video URL (light/default scheme); the component applies URL resolution. */
+  videoSrc?: string
+  /** Optional background video URL for dark scheme when different from `videoSrc`. */
+  videoDarkSrc?: string
 }
 
 /** The patterns a page picks from when its metadata names none. */
@@ -231,6 +235,18 @@ export function resolveHero(
 
   const height = text(config.height)
 
+  const rawVideo = config.video
+  let videoSrc: string | undefined
+  let videoDarkSrc: string | undefined
+  if (typeof rawVideo === 'string') {
+    videoSrc = text(rawVideo)
+  } else if (isRecord(rawVideo)) {
+    const lightVideo = text(rawVideo.src) ?? text(rawVideo.light)
+    const darkVideo = text(rawVideo.dark)
+    videoSrc = lightVideo ?? darkVideo
+    videoDarkSrc = darkVideo && darkVideo !== videoSrc ? darkVideo : undefined
+  }
+
   return {
     src: src ?? '',
     darkSrc: darkSrc && darkSrc !== src ? darkSrc : undefined,
@@ -257,6 +273,8 @@ export function resolveHero(
     ...(align ? { align } : {}),
     ...(scrim ? { scrim } : {}),
     ...(height ? { height } : {}),
+    ...(videoSrc ? { videoSrc } : {}),
+    ...(videoDarkSrc ? { videoDarkSrc } : {}),
   }
 }
 

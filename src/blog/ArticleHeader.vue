@@ -632,7 +632,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 .akari-article-header--type-cover .akari-article-header__surface {
   background: color-mix(in oklab, var(--_accent) 7%, var(--md-sys-color-surface-container-low, #f7f2fa));
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border: 1px solid transparent;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark)
@@ -643,7 +643,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
 
 .akari-article-header--page-hero:not(.akari-article-header--embedded) .akari-article-header__surface {
   background: color-mix(in oklab, var(--_accent) 4%, var(--md-sys-color-surface-container-low, #f7f2fa));
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border: 1px solid transparent;
 }
 
 .akari-article-header__hero {
@@ -813,7 +813,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   order: 2;
   border-radius: var(--_media-radius);
   overflow: hidden;
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border: 1px solid transparent;
 }
 
 .akari-article-header--embedded.akari-article-header--type-editorial .akari-article-header__media {
@@ -926,7 +926,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
   align-items: center;
   gap: 4px;
   padding: 4px 12px;
-  border: 1px solid color-mix(in oklab, var(--_accent) 26%, transparent);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   background-color: color-mix(
     in oklab,
@@ -957,7 +957,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
     var(--_accent) 20%,
     var(--md-sys-color-surface-container-low, #f7f2fa)
   );
-  border-color: color-mix(in oklab, var(--_accent) 42%, transparent);
+  border-color: transparent;
   transform: translate3d(0, -1.5px, 0);
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 66%, transparent),
@@ -979,7 +979,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
     var(--_accent) 16%,
     var(--md-sys-color-surface-container-high, #2b2930)
   );
-  border-color: color-mix(in oklab, var(--_accent) 30%, transparent);
+  border-color: transparent;
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 16%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 32%, transparent),
@@ -992,7 +992,7 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
     var(--_accent) 24%,
     var(--md-sys-color-surface-container-high, #2b2930)
   );
-  border-color: color-mix(in oklab, var(--_accent) 46%, transparent);
+  border-color: transparent;
   box-shadow:
     inset 0 1px 0.5px color-mix(in oklab, #ffffff 24%, transparent),
     inset 0 -1px 1px color-mix(in oklab, #000000 38%, transparent),
@@ -1220,8 +1220,15 @@ useLazyMedia(mediaContainerRef, { selector: 'img' })
     display: none;
   }
 
-  .akari-article-header__chip {
-    border: 1px solid ButtonBorder;
+  .akari-article-header--type-cover .akari-article-header__surface,
+  .akari-article-header--page-hero:not(.akari-article-header--embedded) .akari-article-header__surface,
+  .akari-article-header--type-editorial .akari-article-header__media {
+    border-color: CanvasText;
+  }
+
+  .akari-article-header__chip,
+  .akari-article-header__chip:hover {
+    border: 1px solid ButtonText;
     background-color: Canvas;
     color: ButtonText;
     box-shadow: none;

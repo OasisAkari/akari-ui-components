@@ -287,7 +287,7 @@ describe('detectGpuTier classification', () => {
     expect(snapshot.renderer).toBe('NVIDIA GeForce RTX 4090')
     expect(env.createElement).toHaveBeenCalledTimes(1)
     expect(env.getContext).toHaveBeenCalledTimes(1)
-    expect(env.getContext).toHaveBeenCalledWith('webgl2')
+    expect(env.getContext).toHaveBeenCalledWith('webgl2', { failIfMajorPerformanceCaveat: true })
     expect(env.loseContext).toHaveBeenCalledTimes(1)
   })
 })
@@ -389,6 +389,63 @@ describe('gpu tier service', () => {
     const browser = await getGpuTier()
     expect(browser.tier).toBe('GOOD')
     expect(browser.reason).toBe('NVIDIA/AMD graphics')
+  })
+
+  it('flags software renderer when failIfMajorPerformanceCaveat rejects WebGL context', async () => {
+    const loseContext = vi.fn()
+    const debugInfo = { UNMASKED_VENDOR_WEBGL: 0x9245, UNMASKED_RENDERER_WEBGL: 0x9246 }
+    const gl = {
+      VENDOR: 0x1f00,
+      RENDERER: 0x1f01,
+      getExtension: (name: string) => {
+        if (name === 'WEBGL_debug_renderer_info') return debugInfo
+        if (name === 'WEBGL_lose_context') return { loseContext }
+        return null
+      },
+      getParameter: (param: number) =>
+        param === 0x1f00 || param === 0x9245
+          ? 'Google Inc. (Masked)'
+          : 'ANGLE (Masked Renderer)',
+    }
+    const getContext = vi.fn((type: string, attrs?: WebGLContextAttributes) => {
+      if (attrs?.failIfMajorPerformanceCaveat) return null
+      return type === 'webgl2' ? gl : null
+    })
+    const createElement = vi.fn(() => ({ getContext }))
+    const dataset: Record<string, string> = {}
+
+    vi.stubGlobal('document', { documentElement: { dataset }, createElement })
+    vi.stubGlobal('window', {
+      WebGLRenderingContext: {},
+      WebGL2RenderingContext: {},
+      navigator: { userAgent: 'Chrome/140.0.0.0', vendor: 'Google Inc.' },
+    })
+    vi.stubGlobal('navigator', { userAgent: 'Chrome/140.0.0.0', vendor: 'Google Inc.' })
+
+    const snapshot = probeGpuEnvironment()
+    expect(snapshot.webgl1).toBe(true)
+    expect(snapshot.webgl2).toBe(true)
+    expect(snapshot.hardwareAccelerated).toBe(false)
+    expect(snapshot.vendor).toBe('Google Inc. (Masked)')
+    expect(snapshot.renderer).toBe('ANGLE (Masked Renderer)')
+    expect(loseContext).toHaveBeenCalledTimes(1)
+
+    const result = await detectGpuTier({ undecided: 'GOOD' })
+    expect(result.tier).toBe('BAD')
+    expect(result.reason).toContain('major performance caveat')
+    expect(result.vendor).toBe('Google Inc. (Masked)')
+    expect(result.renderer).toBe('ANGLE (Masked Renderer)')
+  })
+
+  it.each([
+    'Microsoft WARP',
+    'softpipe',
+    'Apple Software Renderer',
+    'Mesa OffScreen',
+  ])('classifies expanded software renderer "%s" as BAD', async (renderer) => {
+    const result = await tierOf({ renderer })
+    expect(result.tier).toBe('BAD')
+    expect(result.reason).toBe('Software renderer')
   })
 })
 

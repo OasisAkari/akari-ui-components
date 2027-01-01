@@ -626,12 +626,184 @@ defineExpose({
   pointer-events: none;
 }
 
+.akari-toc[data-type='indicator'] .akari-toc__indicator {
+  border-color: transparent;
+  background-color: var(--md-sys-color-secondary-container, #e8def8);
+}
+
+.akari-toc[data-type='indicator'] .akari-toc__item[aria-current] {
+  color: var(--md-sys-color-on-secondary-container, #1d192b);
+}
+
 .akari-toc[data-type='luminous'] {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
 }
 
 .akari-toc[data-type='luminous'] .akari-toc__item[aria-current] {
   color: var(--akari-energy-base);
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item {
+  isolation: isolate;
+  background-color: transparent;
+  background-image: none;
+  background-repeat: no-repeat;
+  background-origin: padding-box;
+  background-clip: padding-box;
+  outline: 2px solid transparent;
+  outline-offset: 0px;
+  transform: none;
+  transition:
+    color var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    text-shadow var(--md-sys-motion-spring-slow-effects, 300ms cubic-bezier(0.34, 0.88, 0.34, 1)),
+    transform var(--md-sys-motion-spring-fast-spatial, 280ms cubic-bezier(0.38, 1.21, 0.22, 1)),
+    outline-color var(--md-sys-motion-duration-short-4, 180ms)
+      var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    outline-offset var(--md-sys-motion-spring-fast-spatial, 260ms cubic-bezier(0.27, 1.06, 0.18, 1));
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item::before {
+  --akari-light-x: inherit;
+  --akari-light-y: inherit;
+  z-index: -1;
+  pointer-events: none;
+  background-color: transparent;
+  background-image: radial-gradient(
+    circle closest-side,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary)) 16%,
+      transparent
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-spark, var(--md-sys-color-primary)) 8%,
+      transparent
+    ) 54%,
+    transparent 100%
+  );
+  background-size: 260px 260px;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0.5px transparent,
+    inset 0 -1px 1px transparent;
+  opacity: 0;
+  transition:
+    opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    background-color var(--md-sys-motion-spring-fast-effects, 180ms cubic-bezier(0.31, 0.94, 0.34, 1)),
+    box-shadow var(--md-sys-motion-spring-fast-effects, 180ms cubic-bezier(0.31, 0.94, 0.34, 1));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__item::before {
+  background-image: radial-gradient(
+    circle closest-side,
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary)) 22%,
+      transparent
+    ) 0%,
+    color-mix(
+      in oklab,
+      var(--akari-energy-spark, var(--md-sys-color-primary)) 11%,
+      transparent
+    ) 54%,
+    transparent 100%
+  );
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item[data-akari-lit-hover]::before {
+  background-position:
+    calc(var(--akari-light-x) - 130px)
+      calc(var(--akari-light-y) - 130px);
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item:hover::before {
+  opacity: 1;
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item:active {
+  transform: scale(0.975);
+  outline: 2px solid
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary)) 76%,
+      transparent
+    );
+  outline-offset: 2px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__item:active {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary)) 86%,
+    transparent
+  );
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item:active::before {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary)) 12%,
+    transparent
+  );
+  box-shadow:
+    inset 0 1px 0.5px color-mix(in oklab, #ffffff 68%, transparent),
+    inset 0 -1px 1px
+      color-mix(
+        in oklab,
+        var(--akari-energy-base, var(--md-sys-color-primary)) 10%,
+        transparent
+      );
+  opacity: 1;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__item:active::before {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary)) 18%,
+    transparent
+  );
+  box-shadow:
+    inset 0 1px 0.5px
+      color-mix(
+        in oklab,
+        #ffffff 20%,
+        var(--akari-energy-shift, var(--md-sys-color-primary)) 10%
+      ),
+    inset 0 -1px 1.2px color-mix(in oklab, #000000 36%, transparent);
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item:focus-visible {
+  outline: 2px solid
+    color-mix(
+      in oklab,
+      var(--akari-energy-shift, var(--md-sys-color-primary)) 76%,
+      transparent
+    );
+  outline-offset: 2px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__item:focus-visible {
+  outline-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary)) 86%,
+    transparent
+  );
+}
+
+.akari-toc[data-type='luminous'] .akari-toc__item:hover:not([aria-current]),
+.akari-toc[data-type='luminous'] .akari-toc__item:active:not([aria-current]) {
+  color: var(--md-sys-color-on-surface, #1d1b20);
 }
 
 .akari-toc[data-type='luminous'] .akari-toc__indicator {
@@ -663,6 +835,60 @@ defineExpose({
     box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1));
 }
 
+html[data-akari-gpu-tier='bad'] .akari-toc[data-type='luminous'] .akari-toc__item,
+html[data-akari-gpu-tier='bad'] .akari-toc[data-type='luminous'] .akari-toc__item::before,
+html[data-akari-gpu-tier='bad'] .akari-toc[data-type='luminous'] .akari-toc__indicator.is-animated {
+  transition: none;
+}
+
+html[data-akari-gpu-tier='bad'] .akari-toc[data-type='luminous'] .akari-toc__item:active {
+  transform: none;
+}
+
+html[data-akari-gpu-tier='bad'] .akari-toc[data-type='luminous'] .akari-toc__item::before,
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__item::before {
+  background-image: none;
+  box-shadow: none;
+}
+
+html[data-akari-gpu-tier='bad'] .akari-toc[data-type='luminous'] .akari-toc__item:hover::before {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary)) 10%,
+    transparent
+  );
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__item:hover::before {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary)) 14%,
+    transparent
+  );
+}
+
+html[data-akari-gpu-tier='bad'] .akari-toc[data-type='luminous'] .akari-toc__indicator {
+  background-image: none;
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 78%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-base, var(--md-sys-color-primary)) 16%, transparent),
+    0 1px 2px color-mix(in oklab, var(--md-sys-color-shadow, #000) 8%, transparent);
+}
+
+html[data-akari-gpu-tier='bad']:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-toc[data-type='luminous']
+  .akari-toc__indicator {
+  background-image: none;
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 18%, var(--akari-energy-shift, var(--md-sys-color-primary)) 10%),
+    0 0 0 1px color-mix(in oklab, var(--akari-energy-shift, var(--md-sys-color-primary)) 22%, transparent),
+    0 1px 2px color-mix(in oklab, #000000 34%, transparent);
+}
+
 /* Compact windows give the whole width to the article. */
 @media (max-width: 959.98px) {
   .akari-toc {
@@ -680,8 +906,14 @@ defineExpose({
   .akari-toc,
   .akari-toc__item,
   .akari-toc__item::before,
+  .akari-toc[data-type='luminous'] .akari-toc__item,
+  .akari-toc[data-type='luminous'] .akari-toc__item::before,
   .akari-toc__indicator.is-animated {
     transition: none;
+  }
+
+  .akari-toc[data-type='luminous'] .akari-toc__item:active {
+    transform: none;
   }
 }
 
@@ -690,8 +922,23 @@ defineExpose({
     text-shadow: none;
   }
 
-  .akari-toc__indicator {
+  .akari-toc__indicator,
+  .akari-toc[data-type='indicator'] .akari-toc__indicator {
     border-color: CanvasText;
+    background-color: transparent;
+  }
+
+  .akari-toc[data-type='luminous'] .akari-toc__item::before,
+  :is([scheme='dark'], [data-theme='dark'], .dark)
+    .akari-toc[data-type='luminous']
+    .akari-toc__item::before {
+    background-image: none;
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  .akari-toc[data-type='luminous'] .akari-toc__item:focus-visible {
+    outline-color: Highlight;
   }
 }
 </style>
