@@ -135,41 +135,45 @@ function optionDefault(option: ReferenceCliOption): string {
         </div>
       </dl>
 
-      <table v-else-if="options.length" class="akari-cli-options__table">
-        <thead>
-          <tr>
-            <th scope="col">{{ t('cliOptionColumn') }}</th>
-            <th scope="col">{{ t('cliValueColumn') }}</th>
-            <th v-if="hasDefaults" scope="col">{{ t('cliDefaultColumn') }}</th>
-            <th scope="col">{{ t('cliDescriptionColumn') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(option, index) in options" :key="optionNames(option) || index">
-            <td>
-              <span class="akari-cli-options__name">
-                <code class="akari-cli-options__code">{{ optionNames(option) }}</code>
-                <span v-if="option.required" class="akari-cli-options__tag">{{
-                  t('cliRequiredTag')
-                }}</span>
-              </span>
-            </td>
-            <td>
-              <span v-if="option.isFlag" class="akari-cli-options__flag">{{
-                t('cliFlagLabel')
-              }}</span>
-              <code v-else class="akari-cli-options__code">{{ optionValue(option) }}</code>
-            </td>
-            <td v-if="hasDefaults">
-              <code v-if="option.default" class="akari-cli-options__code">{{
-                optionDefault(option)
-              }}</code>
-              <span v-else>{{ t('placeholder') }}</span>
-            </td>
-            <td>{{ option.description || '' }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else-if="options.length" class="akari-cli-options__table-wrap">
+        <div class="akari-cli-options__table-scroll">
+          <table class="akari-cli-options__table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('cliOptionColumn') }}</th>
+                <th scope="col">{{ t('cliValueColumn') }}</th>
+                <th v-if="hasDefaults" scope="col">{{ t('cliDefaultColumn') }}</th>
+                <th scope="col">{{ t('cliDescriptionColumn') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(option, index) in options" :key="optionNames(option) || index">
+                <td>
+                  <span class="akari-cli-options__name">
+                    <code class="akari-cli-options__code">{{ optionNames(option) }}</code>
+                    <span v-if="option.required" class="akari-cli-options__tag">{{
+                      t('cliRequiredTag')
+                    }}</span>
+                  </span>
+                </td>
+                <td>
+                  <span v-if="option.isFlag" class="akari-cli-options__flag">{{
+                    t('cliFlagLabel')
+                  }}</span>
+                  <code v-else class="akari-cli-options__code">{{ optionValue(option) }}</code>
+                </td>
+                <td v-if="hasDefaults">
+                  <code v-if="option.default" class="akari-cli-options__code">{{
+                    optionDefault(option)
+                  }}</code>
+                  <span v-else>{{ t('placeholder') }}</span>
+                </td>
+                <td>{{ option.description || '' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </template>
   </div>
 </template>
@@ -201,18 +205,16 @@ function optionDefault(option: ReferenceCliOption): string {
   padding: 12px 16px;
   overflow-x: auto;
   white-space: pre;
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border: 0;
   border-radius: var(--md-sys-shape-corner-small, 8px);
   background-color: var(--md-sys-color-surface-container, #f3edf7);
   color: var(--md-sys-color-on-surface, #1d1b20);
   transition:
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
-    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__usage {
-  border-color: var(--md-sys-color-outline-variant, #49454f);
   background-color: var(--md-sys-color-surface-container, #211f26);
   color: var(--md-sys-color-on-surface, #e6e0e9);
 }
@@ -265,10 +267,20 @@ function optionDefault(option: ReferenceCliOption): string {
   font-size: 0.8125rem;
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__code {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+}
+
 .akari-cli-options__metavar {
   background-color: transparent;
   color: var(--md-sys-color-on-surface-variant, #49454f);
   padding-inline: 2px;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__metavar {
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
 }
 
 .akari-cli-options__name {
@@ -278,25 +290,93 @@ function optionDefault(option: ReferenceCliOption): string {
   align-items: center;
 }
 
+.akari-cli-options__table-wrap {
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
+  overflow: clip;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__table-wrap {
+  background-color: var(--md-sys-color-surface-container, #211f26);
+}
+
+.akari-cli-options__table-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: inherit;
+  scrollbar-width: thin;
+}
+
 .akari-cli-options__table {
   inline-size: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-size: var(--md-sys-typescale-body-medium-font-size, 0.875rem);
+  line-height: var(--md-sys-typescale-body-medium-line-height, 1.25rem);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking, 0.0179em);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__table {
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-cli-options__table th,
 .akari-cli-options__table td {
-  padding: 8px 12px;
-  border-block-end: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  padding: 12px 16px;
+  border: 0;
   text-align: start;
   vertical-align: top;
 }
 
-.akari-cli-options__table th {
+.akari-cli-options__table thead th {
+  padding-block: 14px;
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface-variant, #49454f);
-  font-weight: 600;
+  font-size: var(--md-sys-typescale-label-large-font-size, 0.875rem);
+  font-weight: var(--md-sys-typescale-label-large-font-weight, 500);
+  line-height: var(--md-sys-typescale-label-large-line-height, 1.25rem);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking, 0.00714em);
   white-space: nowrap;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__table thead th {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+}
+
+.akari-cli-options__table tbody td {
+  border-block-start: 1px solid
+    color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 42%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__table tbody td {
+  border-block-start-color: color-mix(
+    in oklab,
+    var(--md-sys-color-outline-variant, #49454f) 42%,
+    transparent
+  );
+}
+
+.akari-cli-options__table tbody tr {
+  transition: background-color var(--md-sys-motion-duration-short-3, 150ms) linear;
+}
+
+.akari-cli-options__table tbody tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #1d1b20) 8%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__table tbody tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #e6e0e9) 8%,
+    transparent
+  );
 }
 
 .akari-cli-options__list {
@@ -307,17 +387,14 @@ function optionDefault(option: ReferenceCliOption): string {
 
 .akari-cli-options__list-item {
   padding: 10px 14px;
-  border: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border: 0;
   border-radius: var(--md-sys-shape-corner-medium, 12px);
-  background: var(--md-sys-color-surface-container-low, #f7f2fa);
-  transition:
-    background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
-    border-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
+  transition: background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-cli-options__list-item {
-  border-color: var(--md-sys-color-outline-variant, #49454f);
-  background: var(--md-sys-color-surface-container-low, #1d1b20);
+  background-color: var(--md-sys-color-surface-container, #211f26);
 }
 
 .akari-cli-options__list-term {
@@ -369,8 +446,21 @@ function optionDefault(option: ReferenceCliOption): string {
 
 @media (prefers-reduced-motion: reduce) {
   .akari-cli-options__usage,
-  .akari-cli-options__list-item {
+  .akari-cli-options__list-item,
+  .akari-cli-options__table tbody tr {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-cli-options__table-wrap,
+  .akari-cli-options__usage,
+  .akari-cli-options__list-item {
+    border: 1px solid CanvasText;
+  }
+
+  .akari-cli-options__table thead th {
+    border-block-end: 1px solid CanvasText;
   }
 }
 </style>

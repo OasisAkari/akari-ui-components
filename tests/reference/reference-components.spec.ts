@@ -742,6 +742,7 @@ describe('reference subpackage zero-coupling guard', () => {
       'DependencyList.vue',
       'CliOptionsTable.vue',
       'ConfigSchemaTable.vue',
+      'CapabilityMatrix.vue',
       'FactLine.vue',
     ]
     for (const file of darkRequired) {
@@ -864,5 +865,69 @@ describe('reference subpackage zero-coupling guard', () => {
     expect(src).toMatch(/in oklab,[\s\S]*?--md-sys-color-primary[^)]*\)\s*5%/)
     expect(src).toMatch(/in oklab,[\s\S]*?--md-sys-color-primary[^)]*\)\s*7%/)
     expect(src).not.toMatch(/color-mix\(\s*in\s+srgb/i)
+  })
+
+  it('uses MD3 tonal rounded table wrappers with hover states and forced-colors fallbacks across reference tables', async () => {
+    const capHtml = await renderWithProviders(CapabilityMatrix, {
+      targets: [{ key: 'node', features: { esm: true } }],
+    })
+    expect(capHtml).toContain('akari-capability-matrix__table-wrap')
+    expect(capHtml).toContain('akari-capability-matrix__table-scroll')
+
+    const schemaHtml = await renderWithProviders(ConfigSchemaTable, {
+      fields: [{ name: 'host', type: 'string', default: 'localhost' }],
+    })
+    expect(schemaHtml).toContain('akari-config-schema__table-wrap')
+    expect(schemaHtml).toContain('akari-config-schema__table-scroll')
+
+    const cliHtml = await renderWithProviders(CliOptionsTable, {
+      data: { usage: 'run', options: [{ names: ['--opt'], description: 'Opt' }] },
+    })
+    expect(cliHtml).toContain('akari-cli-options__table-wrap')
+    expect(cliHtml).toContain('akari-cli-options__table-scroll')
+
+    const apiHtml = await renderWithProviders(ApiCatalog, {
+      groups: [{ name: 'Core', entries: [{ name: 'run', kind: 'function' }] }],
+      type: 'compact',
+    })
+    expect(apiHtml).toContain('akari-api-catalog__table-wrap')
+    expect(apiHtml).toContain('akari-api-catalog__table-scroll')
+
+    const files = [
+      'CapabilityMatrix.vue',
+      'ConfigSchemaTable.vue',
+      'CliOptionsTable.vue',
+      'ApiCatalog.vue',
+    ]
+    for (const file of files) {
+      const src = readFileSync(resolve(process.cwd(), 'src/reference', file), 'utf-8')
+      expect(src, `${file} should use border-collapse: separate`).toContain(
+        'border-collapse: separate;',
+      )
+      expect(src, `${file} should use surface-container for table wrapper`).toContain(
+        'var(--md-sys-color-surface-container,',
+      )
+      expect(src, `${file} should use surface-container-high for thead th`).toContain(
+        'var(--md-sys-color-surface-container-high,',
+      )
+      expect(src, `${file} should use 42% border-block-start row divider`).toMatch(
+        /border-block-start:\s*1px solid\s+color-mix\(in oklab,[\s\S]*?42%, transparent\)/,
+      )
+      expect(src, `${file} should use oklab hover state layer`).toMatch(
+        /tbody\s+tr:hover\s*\{\s*background-color:\s*color-mix\(\s*in oklab,/,
+      )
+      expect(src, `${file} should include forced-colors fallback`).toContain(
+        '@media (forced-colors: active)',
+      )
+      expect(src, `${file} should not keep raw outline-variant bottom borders`).not.toContain(
+        'border-block-end: 1px solid var(--md-sys-color-outline-variant',
+      )
+      expect(src, `${file} should not use color-mix(in srgb)`).not.toMatch(
+        /color-mix\(\s*in\s+srgb/i,
+      )
+    }
+
+    const morphSrc = readFileSync(resolve(process.cwd(), 'src/motion/MorphDialog.vue'), 'utf-8')
+    expect(morphSrc).toMatch(/\.akari-dialog__body\s*\{[\s\S]*?overflow-x:\s*hidden;/)
   })
 })

@@ -232,6 +232,7 @@ watch(
   min-height: 0;
   margin-inline: -4px;
   padding-inline: 4px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;

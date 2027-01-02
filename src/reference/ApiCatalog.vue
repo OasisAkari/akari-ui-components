@@ -91,40 +91,44 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
         :data-akari-lit="resolvedSurface === 'luminous' ? 'custom' : undefined"
       >
         <h2 class="akari-api-catalog__group-title">{{ group.name }}</h2>
-        <table class="akari-api-catalog__table">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('apiNameColumn') }}</th>
-              <th scope="col">{{ t('apiKindColumn') }}</th>
-              <th scope="col">{{ t('apiSignatureColumn') }}</th>
-              <th scope="col">{{ t('apiDescriptionColumn') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="entry in group.entries" :key="entry.name">
-              <td>
-                <code class="akari-api-catalog__code">{{ entry.name }}</code>
-              </td>
-              <td>
-                <span class="akari-api-catalog__kind" :data-kind="entry.kind">{{
-                  kindLabel(entry.kind)
-                }}</span>
-              </td>
-              <td>
-                <code v-if="entry.signature" class="akari-api-catalog__sig-inline">{{
-                  entry.signature
-                }}</code>
-                <span v-else>{{ t('placeholder') }}</span>
-              </td>
-              <td>
-                <span>{{ entry.description || '' }}</span>
-                <span v-if="entry.methods?.length" class="akari-api-catalog__members-count">
-                  {{ t('apiMethodsCount', { count: entry.methods.length }) }}
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="akari-api-catalog__table-wrap">
+          <div class="akari-api-catalog__table-scroll">
+            <table class="akari-api-catalog__table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('apiNameColumn') }}</th>
+                  <th scope="col">{{ t('apiKindColumn') }}</th>
+                  <th scope="col">{{ t('apiSignatureColumn') }}</th>
+                  <th scope="col">{{ t('apiDescriptionColumn') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="entry in group.entries" :key="entry.name">
+                  <td>
+                    <code class="akari-api-catalog__code">{{ entry.name }}</code>
+                  </td>
+                  <td>
+                    <span class="akari-api-catalog__kind" :data-kind="entry.kind">{{
+                      kindLabel(entry.kind)
+                    }}</span>
+                  </td>
+                  <td>
+                    <code v-if="entry.signature" class="akari-api-catalog__sig-inline">{{
+                      entry.signature
+                    }}</code>
+                    <span v-else>{{ t('placeholder') }}</span>
+                  </td>
+                  <td>
+                    <span>{{ entry.description || '' }}</span>
+                    <span v-if="entry.methods?.length" class="akari-api-catalog__members-count">
+                      {{ t('apiMethodsCount', { count: entry.methods.length }) }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </template>
 
@@ -227,11 +231,21 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
 .akari-api-catalog__entry,
 .akari-api-catalog__method {
   padding-block: 14px;
-  border-block-start: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border-block-start: 1px solid
+    color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 42%, transparent);
   transition:
     padding var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
     border-radius var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__entry,
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__method {
+  border-block-start-color: color-mix(
+    in oklab,
+    var(--md-sys-color-outline-variant, #49454f) 42%,
+    transparent
+  );
 }
 
 .akari-api-catalog__entry-title,
@@ -248,16 +262,26 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
   padding: 1px 6px;
   border: none;
   border-radius: var(--md-sys-shape-corner-extra-small, 6px);
-  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface, #1d1b20);
   font-family: var(--akari-ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.85em;
 }
 
+.akari-api-catalog__sig-inline {
+  overflow-wrap: anywhere;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__code,
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__sig-inline {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+}
+
 .akari-api-catalog__kind {
   padding: 1px 8px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--md-sys-color-surface-container, #f3edf7);
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface-variant, #49454f);
   font-size: 0.75rem;
   font-weight: 500;
@@ -266,6 +290,11 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00)),
     box-shadow var(--md-sys-motion-spring-slow-effects, 280ms cubic-bezier(0.34, 0.88, 0.34, 1.00)),
     color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__kind {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
 }
 
 .akari-api-catalog__type,
@@ -315,28 +344,105 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
   gap: 8px;
   margin-block-start: 12px;
   padding-inline-start: 14px;
-  border-inline-start: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  border-inline-start: 1px solid
+    color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 42%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__methods {
+  border-inline-start-color: color-mix(
+    in oklab,
+    var(--md-sys-color-outline-variant, #49454f) 42%,
+    transparent
+  );
+}
+
+.akari-api-catalog__table-wrap {
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
+  overflow: clip;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__table-wrap {
+  background-color: var(--md-sys-color-surface-container, #211f26);
+}
+
+.akari-api-catalog__table-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: inherit;
+  scrollbar-width: thin;
 }
 
 .akari-api-catalog__table {
   inline-size: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-size: var(--md-sys-typescale-body-medium-font-size, 0.875rem);
+  line-height: var(--md-sys-typescale-body-medium-line-height, 1.25rem);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking, 0.0179em);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__table {
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-api-catalog__table th,
 .akari-api-catalog__table td {
-  padding: 8px 12px;
-  border-block-end: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  padding: 12px 16px;
+  border: 0;
   text-align: start;
   vertical-align: top;
 }
 
-.akari-api-catalog__table th {
+.akari-api-catalog__table thead th {
+  padding-block: 14px;
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface-variant, #49454f);
-  font-weight: 600;
+  font-size: var(--md-sys-typescale-label-large-font-size, 0.875rem);
+  font-weight: var(--md-sys-typescale-label-large-font-weight, 500);
+  line-height: var(--md-sys-typescale-label-large-line-height, 1.25rem);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking, 0.00714em);
   white-space: nowrap;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__table thead th {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+}
+
+.akari-api-catalog__table tbody td {
+  border-block-start: 1px solid
+    color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 42%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__table tbody td {
+  border-block-start-color: color-mix(
+    in oklab,
+    var(--md-sys-color-outline-variant, #49454f) 42%,
+    transparent
+  );
+}
+
+.akari-api-catalog__table tbody tr {
+  transition: background-color var(--md-sys-motion-duration-short-3, 150ms) linear;
+}
+
+.akari-api-catalog__table tbody tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #1d1b20) 8%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-api-catalog__table tbody tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #e6e0e9) 8%,
+    transparent
+  );
 }
 
 .akari-api-catalog__empty {
@@ -368,9 +474,95 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
   z-index: 1;
 }
 
-.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__table th,
-.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__table td {
-  border-block-end-color: color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 45%, transparent);
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__table-wrap {
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background-color: transparent;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-api-catalog--surface-luminous.akari-api-catalog--compact
+  .akari-api-catalog__table-wrap {
+  background-color: transparent;
+}
+
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact .akari-api-catalog__table thead th {
+  border-block-end: 1px solid
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-outline-variant, #cac4d0)) 16%,
+      transparent
+    );
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 8%,
+    transparent
+  );
+  color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 44%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  font-weight: 600;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-api-catalog--surface-luminous.akari-api-catalog--compact
+  .akari-api-catalog__table
+  thead
+  th {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 13%,
+    transparent
+  );
+  color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 52%,
+    var(--md-sys-color-on-surface, #e6e0e9)
+  );
+}
+
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact
+  .akari-api-catalog__table
+  tbody
+  tr:first-child
+  td {
+  border-block-start: 0;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-api-catalog--surface-luminous.akari-api-catalog--compact
+  .akari-api-catalog__table
+  tbody
+  td {
+  border-block-start-color: color-mix(
+    in oklab,
+    var(--md-sys-color-outline-variant, #49454f) 32%,
+    transparent
+  );
+}
+
+.akari-api-catalog--surface-luminous.akari-api-catalog--compact
+  .akari-api-catalog__table
+  tbody
+  tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 7%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-api-catalog--surface-luminous.akari-api-catalog--compact
+  .akari-api-catalog__table
+  tbody
+  tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 11%,
+    transparent
+  );
 }
 
 .akari-api-catalog--surface-luminous .akari-api-catalog__kind {
@@ -398,8 +590,19 @@ function memberKindLabel(kind: 'method' | 'property' | undefined): string {
 @media (prefers-reduced-motion: reduce) {
   .akari-api-catalog__entry,
   .akari-api-catalog__method,
-  .akari-api-catalog__kind {
+  .akari-api-catalog__kind,
+  .akari-api-catalog__table tbody tr {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-api-catalog__table-wrap {
+    border: 1px solid CanvasText;
+  }
+
+  .akari-api-catalog__table thead th {
+    border-block-end: 1px solid CanvasText;
   }
 }
 

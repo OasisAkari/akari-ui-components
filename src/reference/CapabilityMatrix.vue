@@ -177,81 +177,84 @@ const singleStatuses = computed(() =>
       {{ t('capabilityMissing') }}
     </p>
 
-    <table v-else-if="singleRow" class="akari-capability-matrix__table">
-      <thead>
-        <tr>
-          <th scope="col">{{ t('capabilityColumn') }}</th>
-          <th scope="col">
-            <span class="akari-capability-matrix__cell">
-              <span>{{ t('statusColumn') }}</span>
-              <DocHint
-                v-for="(hint, idx) in tableHints"
-                :key="idx"
-                :kind="hint.kind"
-                :label="hint.label"
-                :text="hint.text"
-              />
-            </span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="entry in singleStatuses" :key="entry.key">
-          <td>{{ entry.name }}</td>
-          <td>
-            <span class="akari-capability-matrix__cell">
-              <span
-                :class="{
-                  'akari-capability-matrix__supported': entry.supported,
-                  'akari-capability-matrix__unsupported': !entry.supported,
-                }"
-                >{{ entry.status }}</span
-              >
-              <DocHint
-                v-if="entry.note"
-                :kind="entry.note.kind"
-                :label="entry.note.label"
-                :text="entry.note.text"
-              />
-            </span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="akari-capability-matrix__table-wrap">
+      <div class="akari-capability-matrix__table-scroll">
+        <table v-if="singleRow" class="akari-capability-matrix__table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('capabilityColumn') }}</th>
+              <th scope="col">
+                <span class="akari-capability-matrix__cell">
+                  <span>{{ t('statusColumn') }}</span>
+                  <DocHint
+                    v-for="(hint, idx) in tableHints"
+                    :key="idx"
+                    :kind="hint.kind"
+                    :label="hint.label"
+                    :text="hint.text"
+                  />
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="entry in singleStatuses" :key="entry.key">
+              <td>{{ entry.name }}</td>
+              <td>
+                <span class="akari-capability-matrix__cell">
+                  <span
+                    :class="{
+                      'akari-capability-matrix__supported': entry.supported,
+                      'akari-capability-matrix__unsupported': !entry.supported,
+                    }"
+                    >{{ entry.status }}</span
+                  >
+                  <DocHint
+                    v-if="entry.note"
+                    :kind="entry.note.kind"
+                    :label="entry.note.label"
+                    :text="entry.note.text"
+                  />
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-    <table v-else class="akari-capability-matrix__table">
-      <thead>
-        <tr>
-          <th scope="col">{{ t('targetColumn') }}</th>
-          <th v-for="key in featureKeys" :key="key" scope="col">
-            {{ featureLabel(key) }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="row in rows" :key="row.key">
-          <td>
-            <code class="akari-capability-matrix__code">{{ row.label ?? row.key }}</code>
-          </td>
-          <td v-for="key in featureKeys" :key="key">
-            <span
-              :class="{
-                'akari-capability-matrix__supported': row.features[key] === true,
-                'akari-capability-matrix__unsupported': row.features[key] !== true,
-              }"
-              >{{ statusOf(row, key) }}</span
-            >
-          </td>
-        </tr>
-      </tbody>
-    </table>
+        <table v-else class="akari-capability-matrix__table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('targetColumn') }}</th>
+              <th v-for="key in featureKeys" :key="key" scope="col">
+                {{ featureLabel(key) }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.key">
+              <td>
+                <code class="akari-capability-matrix__code">{{ row.label ?? row.key }}</code>
+              </td>
+              <td v-for="key in featureKeys" :key="key">
+                <span
+                  :class="{
+                    'akari-capability-matrix__supported': row.features[key] === true,
+                    'akari-capability-matrix__unsupported': row.features[key] !== true,
+                  }"
+                  >{{ statusOf(row, key) }}</span
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .akari-capability-matrix {
   margin-block: var(--akari-ui-capability-margin, 16px 24px);
-  overflow-x: auto;
   color: var(--md-sys-color-on-surface, #1d1b20);
   transition:
     padding var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.90)),
@@ -259,9 +262,18 @@ const singleStatuses = computed(() =>
     background-color var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix {
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+}
+
 .akari-capability-matrix__empty,
 .akari-capability-matrix__unsupported {
   color: var(--md-sys-color-on-surface-variant, #49454f);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__empty,
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__unsupported {
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
 }
 
 .akari-capability-matrix__supported {
@@ -269,25 +281,97 @@ const singleStatuses = computed(() =>
   font-weight: 500;
 }
 
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__supported {
+  color: var(--md-sys-color-primary, #d0bcff);
+}
+
+.akari-capability-matrix__table-wrap {
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
+  overflow: clip;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__table-wrap {
+  background-color: var(--md-sys-color-surface-container, #211f26);
+}
+
+.akari-capability-matrix__table-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: inherit;
+  scrollbar-width: thin;
+}
+
 .akari-capability-matrix__table {
   inline-size: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--md-sys-color-on-surface, #1d1b20);
+  font-size: var(--md-sys-typescale-body-medium-font-size, 0.875rem);
+  line-height: var(--md-sys-typescale-body-medium-line-height, 1.25rem);
+  letter-spacing: var(--md-sys-typescale-body-medium-tracking, 0.0179em);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__table {
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-capability-matrix__table th,
 .akari-capability-matrix__table td {
-  padding: 8px 12px;
-  border-block-end: 1px solid var(--md-sys-color-outline-variant, #cac4d0);
+  padding: 12px 16px;
+  border: 0;
   text-align: start;
   vertical-align: middle;
 }
 
-.akari-capability-matrix__table th {
+.akari-capability-matrix__table thead th {
+  padding-block: 14px;
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface-variant, #49454f);
-  font-weight: 600;
+  font-size: var(--md-sys-typescale-label-large-font-size, 0.875rem);
+  font-weight: var(--md-sys-typescale-label-large-font-weight, 500);
+  line-height: var(--md-sys-typescale-label-large-line-height, 1.25rem);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking, 0.00714em);
   white-space: nowrap;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__table thead th {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+}
+
+.akari-capability-matrix__table tbody td {
+  border-block-start: 1px solid
+    color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 42%, transparent);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__table tbody td {
+  border-block-start-color: color-mix(
+    in oklab,
+    var(--md-sys-color-outline-variant, #49454f) 42%,
+    transparent
+  );
+}
+
+.akari-capability-matrix__table tbody tr {
+  transition: background-color var(--md-sys-motion-duration-short-3, 150ms) linear;
+}
+
+.akari-capability-matrix__table tbody tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #1d1b20) 8%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__table tbody tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--md-sys-color-on-surface, #e6e0e9) 8%,
+    transparent
+  );
 }
 
 .akari-capability-matrix__cell {
@@ -300,10 +384,15 @@ const singleStatuses = computed(() =>
   padding: 1px 6px;
   border: none;
   border-radius: var(--md-sys-shape-corner-extra-small, 6px);
-  background: var(--md-sys-color-surface-container-high, #ece6f0);
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface, #1d1b20);
   font-family: var(--akari-ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.8125rem;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark) .akari-capability-matrix__code {
+  background-color: var(--md-sys-color-surface-container-high, #2b2930);
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-capability-matrix--single th:last-child,
@@ -314,10 +403,14 @@ const singleStatuses = computed(() =>
 .akari-capability-matrix--surface-luminous {
   --akari-energy-source: var(--md-sys-color-primary, #6750a4);
   --akari-energy-radius: var(--md-sys-shape-corner-large, 20px);
-  padding: 14px 18px;
+  padding: 1.5px;
   border-radius: var(--md-sys-shape-corner-large, 20px);
   background: transparent;
   overflow: visible;
+}
+
+.akari-capability-matrix--surface-luminous:has(> .akari-capability-matrix__empty) {
+  padding: 14px 18px;
 }
 
 .akari-capability-matrix--surface-luminous > * {
@@ -325,9 +418,88 @@ const singleStatuses = computed(() =>
   z-index: 1;
 }
 
-.akari-capability-matrix--surface-luminous .akari-capability-matrix__table th,
-.akari-capability-matrix--surface-luminous .akari-capability-matrix__table td {
-  border-block-end-color: color-mix(in oklab, var(--md-sys-color-outline-variant, #cac4d0) 45%, transparent);
+.akari-capability-matrix--surface-luminous .akari-capability-matrix__table-wrap {
+  border-radius: calc(var(--md-sys-shape-corner-large, 20px) - 1.5px);
+  background-color: transparent;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-capability-matrix--surface-luminous
+  .akari-capability-matrix__table-wrap {
+  background-color: transparent;
+}
+
+.akari-capability-matrix--surface-luminous .akari-capability-matrix__table thead th {
+  border-block-end: 1px solid
+    color-mix(
+      in oklab,
+      var(--akari-energy-base, var(--md-sys-color-outline-variant, #cac4d0)) 16%,
+      transparent
+    );
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 8%,
+    transparent
+  );
+  color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 44%,
+    var(--md-sys-color-on-surface, #1d1b20)
+  );
+  font-weight: 600;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-capability-matrix--surface-luminous
+  .akari-capability-matrix__table
+  thead
+  th {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 13%,
+    transparent
+  );
+  color: color-mix(
+    in oklab,
+    var(--akari-energy-shift, var(--md-sys-color-primary, #d0bcff)) 52%,
+    var(--md-sys-color-on-surface, #e6e0e9)
+  );
+}
+
+.akari-capability-matrix--surface-luminous .akari-capability-matrix__table tbody tr:first-child td {
+  border-block-start: 0;
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-capability-matrix--surface-luminous
+  .akari-capability-matrix__table
+  tbody
+  td {
+  border-block-start-color: color-mix(
+    in oklab,
+    var(--md-sys-color-outline-variant, #49454f) 32%,
+    transparent
+  );
+}
+
+.akari-capability-matrix--surface-luminous .akari-capability-matrix__table tbody tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #6750a4)) 7%,
+    transparent
+  );
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .akari-capability-matrix--surface-luminous
+  .akari-capability-matrix__table
+  tbody
+  tr:hover {
+  background-color: color-mix(
+    in oklab,
+    var(--akari-energy-base, var(--md-sys-color-primary, #d0bcff)) 11%,
+    transparent
+  );
 }
 
 .akari-capability-matrix--surface-luminous .akari-capability-matrix__supported {
@@ -335,8 +507,19 @@ const singleStatuses = computed(() =>
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .akari-capability-matrix {
+  .akari-capability-matrix,
+  .akari-capability-matrix__table tbody tr {
     transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .akari-capability-matrix__table-wrap {
+    border: 1px solid CanvasText;
+  }
+
+  .akari-capability-matrix__table thead th {
+    border-block-end: 1px solid CanvasText;
   }
 }
 </style>
