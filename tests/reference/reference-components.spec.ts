@@ -856,4 +856,13 @@ describe('reference subpackage zero-coupling guard', () => {
       /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.akari-dependency-list__trigger/,
     )
   })
+
+  it('uses low-saturation oklab tint and tonal code chips in FactLine', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/reference/FactLine.vue'), 'utf-8')
+    expect(src).not.toContain('primary-container, #eaddff) 55%')
+    expect(src).not.toContain('surface-container-lowest')
+    expect(src).toMatch(/in oklab,[\s\S]*?--md-sys-color-primary[^)]*\)\s*5%/)
+    expect(src).toMatch(/in oklab,[\s\S]*?--md-sys-color-primary[^)]*\)\s*7%/)
+    expect(src).not.toMatch(/color-mix\(\s*in\s+srgb/i)
+  })
 })

@@ -1230,8 +1230,24 @@ function terminalPrompt(role: string): string {
   .chat-transcript__row--align-end
   .chat-transcript__bubble:not(.chat-transcript__bubble--image) {
   border-end-end-radius: 6px;
-  background: var(--md-sys-color-primary-container, #eaddff);
-  color: var(--md-sys-color-on-primary-container, #21005d);
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-primary-container, #eaddff) 55%,
+    var(--md-sys-color-surface-container-high, #ece6f0)
+  );
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-im
+  .chat-transcript__row--align-end
+  .chat-transcript__bubble:not(.chat-transcript__bubble--image) {
+  background: color-mix(
+    in oklab,
+    var(--md-sys-color-primary-container, #4f378b) 48%,
+    var(--md-sys-color-surface-container-high, #2b2930)
+  );
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 /* Variant: luminous (unified energy surface + cursor glow + 1.5px optical bevel) */
@@ -1271,16 +1287,23 @@ function terminalPrompt(role: string): string {
   --akari-energy-radius: 18px;
   --akari-energy-surface-bg: color-mix(
     in oklab,
-    var(--akari-energy-base) 14%,
-    var(--md-sys-color-primary-container, #eaddff)
+    var(--akari-energy-base) 10%,
+    var(--md-sys-color-surface-container, #f3edf7)
   );
   --akari-energy-surface-bg-dark: color-mix(
     in oklab,
-    var(--akari-energy-base) 22%,
-    var(--md-sys-color-primary-container, #4f378b)
+    var(--akari-energy-base) 16%,
+    var(--md-sys-color-surface-container-high, #2b2930)
   );
   border-end-end-radius: 6px;
-  color: var(--md-sys-color-on-primary-container, #21005d);
+  color: var(--md-sys-color-on-surface, #1d1b20);
+}
+
+:is([scheme='dark'], [data-theme='dark'], .dark)
+  .chat-transcript--type-luminous
+  .chat-transcript__row--align-end
+  .chat-transcript__bubble:not(.chat-transcript__bubble--image) {
+  color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .chat-transcript__bubble.chat-transcript__bubble--image,

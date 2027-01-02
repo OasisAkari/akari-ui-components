@@ -91,30 +91,30 @@ const lines = computed<InlineNode[][]>(() => {
   padding: var(--akari-ui-fact-padding, 16px 18px);
   border: none;
   border-radius: var(--akari-ui-fact-radius, var(--md-sys-shape-corner-large, 20px));
-  background-color: var(--md-sys-color-surface-container-low, #f7f2fa);
+  background-color: var(--md-sys-color-surface-container, #f3edf7);
   color: var(--md-sys-color-on-surface, #1d1b20);
   transition: background-color
     var(--md-sys-motion-spring-default-effects, 200ms cubic-bezier(0.34, 0.80, 0.34, 1.00));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line {
-  background-color: var(--md-sys-color-surface-container-low, #1d1b20);
+  background-color: var(--md-sys-color-surface-container, #211f26);
   color: var(--md-sys-color-on-surface, #e6e0e9);
 }
 
 .akari-fact-line--tinted {
   background-color: color-mix(
     in oklab,
-    var(--md-sys-color-primary-container, #eaddff) 55%,
-    var(--md-sys-color-surface-container-low, #f7f2fa)
+    var(--md-sys-color-primary, #6750a4) 5%,
+    var(--md-sys-color-surface-container, #f3edf7)
   );
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line--tinted {
   background-color: color-mix(
     in oklab,
-    var(--md-sys-color-primary-container, #4f378b) 42%,
-    var(--md-sys-color-surface-container-low, #1d1b20)
+    var(--md-sys-color-primary, #d0bcff) 7%,
+    var(--md-sys-color-surface-container, #211f26)
   );
 }
 
@@ -165,14 +165,14 @@ const lines = computed<InlineNode[][]>(() => {
   padding: 2px 7px;
   border: none;
   border-radius: var(--md-sys-shape-corner-extra-small, 7px);
-  background-color: var(--md-sys-color-surface-container-lowest, #ffffff);
+  background-color: var(--md-sys-color-surface-container-high, #ece6f0);
   color: var(--md-sys-color-on-surface, #1d1b20);
   font-family: var(--akari-ui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.8125rem;
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .akari-fact-line__code {
-  background-color: var(--md-sys-color-surface-container, #211f26);
+  background-color: var(--md-sys-color-surface-container-highest, #36343b);
 }
 
 @media (prefers-reduced-motion: reduce) {

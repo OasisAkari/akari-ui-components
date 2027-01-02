@@ -92,6 +92,8 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   --_outline-variant: var(--md-sys-color-outline-variant, #cac4d0);
   --_primary: var(--md-sys-color-primary, #6750a4);
   --_on-primary: var(--md-sys-color-on-primary, #ffffff);
+  --_surface-container: var(--md-sys-color-surface-container, #f3edf7);
+  --_surface-track: var(--md-sys-color-surface-container-highest, #e6e0e9);
 
   display: grid;
   gap: 8px;
@@ -106,6 +108,8 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   --_outline-variant: var(--md-sys-color-outline-variant, #49454f);
   --_primary: var(--md-sys-color-primary, #d0bcff);
   --_on-primary: var(--md-sys-color-on-primary, #381e72);
+  --_surface-container: var(--md-sys-color-surface-container-high, #2b2930);
+  --_surface-track: var(--md-sys-color-surface-container-highest, #36343b);
 }
 
 .akari-review-settings__title {
@@ -139,11 +143,11 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
   height: 20px;
   align-items: center;
   padding: 2px;
-  border: 1px solid var(--_outline);
+  border: 0;
   border-radius: 999px;
+  background: var(--_surface-track);
   transition:
-    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
-    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
 .akari-review-settings__track i {
@@ -191,11 +195,11 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
 
 .akari-review-settings__item {
   padding: 8px 10px;
-  border: 1px solid var(--_outline-variant);
+  border: 0;
   border-radius: 12px;
+  background: var(--_surface-container);
   transition:
-    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
-    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
+    background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1));
 }
 
 .akari-review-settings__item blockquote {
@@ -239,19 +243,22 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
 .akari-review-settings__actions button {
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--_outline);
+  border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: var(--_surface-container);
   color: var(--_on-surface);
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
   transition:
     background-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
-    border-color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
     color var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
     opacity var(--md-sys-motion-spring-fast-effects, 150ms cubic-bezier(0.31, 0.94, 0.34, 1)),
     transform var(--md-sys-motion-spring-fast-spatial, 350ms cubic-bezier(0.42, 1.67, 0.21, 0.9));
+}
+
+.akari-review-settings__actions button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--_primary) 10%, var(--_surface-container));
 }
 
 .akari-review-settings__actions button:active:not(:disabled) {
@@ -261,6 +268,17 @@ const { t } = useComponentI18n('review', REVIEW_LOCALES)
 .akari-review-settings__actions button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+@media (forced-colors: active) {
+  .akari-review-settings__track,
+  .akari-review-settings__actions button {
+    border: 1px solid ButtonText;
+  }
+
+  .akari-review-settings__item {
+    border: 1px solid CanvasText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -176,7 +176,7 @@ function toggle(): void {
 .callout-box {
   --callout-color: var(--md-sys-color-primary, #6750a4);
   --callout-radius: var(--akari-ui-callout-radius, var(--md-sys-shape-corner-large-increased, 20px));
-  --callout-surface: var(--md-sys-color-surface-container-high, #ece6f0);
+  --callout-surface: var(--md-sys-color-surface-container, #f3edf7);
   margin: 16px 0;
   padding: 16px 20px;
   border-radius: var(--callout-radius);
@@ -213,16 +213,16 @@ function toggle(): void {
 /* Variant: tonal (default) */
 .callout-box--type-tonal {
   border: 1px solid transparent;
-  background: color-mix(in srgb, var(--callout-color) 10%, var(--callout-surface));
+  background: color-mix(in oklab, var(--callout-color) 6%, var(--callout-surface));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .callout-box--type-tonal {
-  background: color-mix(in srgb, var(--callout-color) 14%, var(--md-sys-color-surface-container-high, #2b2930));
+  background: color-mix(in oklab, var(--callout-color) 9%, var(--md-sys-color-surface-container, #211f26));
 }
 
 /* Variant: outlined */
 .callout-box--type-outlined {
-  border: 1px solid color-mix(in srgb, var(--callout-color) 42%, var(--md-sys-color-outline-variant, #cac4d0));
+  border: 1px solid color-mix(in oklab, var(--callout-color) 42%, var(--md-sys-color-outline-variant, #cac4d0));
   background: var(--md-sys-color-surface-container-low, #f7f2fa);
 }
 
@@ -233,11 +233,11 @@ function toggle(): void {
 /* Variant: accent-bar */
 .callout-box--type-accent-bar {
   border: 1px solid transparent;
-  background: color-mix(in srgb, var(--callout-color) 7%, var(--md-sys-color-surface-container-low, #f7f2fa));
+  background: color-mix(in oklab, var(--callout-color) 5%, var(--md-sys-color-surface-container, #f3edf7));
 }
 
 :is([scheme='dark'], [data-theme='dark'], .dark) .callout-box--type-accent-bar {
-  background: color-mix(in srgb, var(--callout-color) 11%, var(--md-sys-color-surface-container-low, #1d1b20));
+  background: color-mix(in oklab, var(--callout-color) 8%, var(--md-sys-color-surface-container, #211f26));
 }
 
 /* Variant: luminous (borderless outward energy + cursor-driven 3D emboss) */

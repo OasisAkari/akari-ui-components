@@ -425,8 +425,8 @@ function toggleOpen(): void {
   transform: translateY(-1px);
   background: color-mix(
     in oklab,
-    var(--md-sys-color-primary-container, #eaddff) 55%,
-    var(--md-sys-color-surface-container-lowest, #ffffff)
+    var(--md-sys-color-primary, #6750a4) 8%,
+    var(--md-sys-color-surface-container, #f3edf7)
   );
 }
 

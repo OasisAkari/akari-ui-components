@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createSSRApp, defineComponent, h, ref, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -331,5 +333,14 @@ describe('ReviewTool variants and ReviewSettings SSR', () => {
     expect(html).toContain('Annotations de page')
     expect(html).toContain('Tout copier')
     expect(html).toContain('Télécharger en Markdown')
+  })
+
+  it('uses borderless M3E tonal controls with forced-colors fallback in ReviewSettings', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/review/ReviewSettings.vue'), 'utf-8')
+    expect(src).toMatch(/\.akari-review-settings__track\s*\{[^}]*border:\s*0;/s)
+    expect(src).toMatch(/\.akari-review-settings__item\s*\{[^}]*border:\s*0;/s)
+    expect(src).toMatch(/\.akari-review-settings__actions button\s*\{[^}]*border:\s*0;/s)
+    expect(src).toMatch(/@media\s*\(forced-colors:\s*active\)/)
+    expect(src).not.toMatch(/color-mix\(\s*in\s+srgb/i)
   })
 })

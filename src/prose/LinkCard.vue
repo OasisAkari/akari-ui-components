@@ -318,7 +318,7 @@ const rootTag = computed(() => {
   --_link-accent: var(--akari-link-accent, var(--md-sys-color-primary, #6750a4));
   --link-card-bg: color-mix(
     in oklab,
-    var(--_link-accent) 5%,
+    var(--_link-accent) 3.5%,
     var(--md-sys-color-surface-container, #f3edf7)
   );
   --link-card-fg: var(--md-sys-color-on-surface, #1d1b20);
@@ -352,7 +352,7 @@ const rootTag = computed(() => {
   );
   --link-card-bg: color-mix(
     in oklab,
-    var(--_link-accent) 7%,
+    var(--_link-accent) 5%,
     var(--md-sys-color-surface-container, #211f26)
   );
   box-shadow:
@@ -374,7 +374,7 @@ a.link-card:not(.link-card--surface-luminous)::after {
 a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
   background-color: color-mix(
     in oklab,
-    var(--_link-accent) 16%,
+    var(--_link-accent) 9%,
     var(--md-sys-color-surface-container, #f3edf7)
   );
   transform: none;
@@ -383,7 +383,7 @@ a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
 :is([scheme='dark'], [data-theme='dark'], .dark) a.link-card:not(.link-card--surface-luminous):is(:hover, :focus-visible) {
   background-color: color-mix(
     in oklab,
-    var(--_link-accent) 22%,
+    var(--_link-accent) 13%,
     var(--md-sys-color-surface-container-high, #2b2930)
   );
 }
